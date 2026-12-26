@@ -13,7 +13,7 @@ import json
 from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Sum, Q
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
@@ -23,6 +23,7 @@ from django.views import View
 
 from decimal import Decimal
 
+from .validacion import (error_400, cargar_json, texto, entero, fecha_filtro, fecha_segura, parse_monto, DatoInvalido, lista_ids)
 from .models import (
     RecaudacionDiaria, DepositoBancario, AjusteSaldoFavor, ItemCobro, Cobro, PagoCobro,
     ComisionEntidad, CierreDiario,
@@ -475,91 +476,104 @@ class RegistrarRecaudacionAjax(LoginRequiredMixin, View):
       - 'sumar': el monto se suma al existente.
     """
     def post(self, request):
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido.'}, status=400)
+        from .permisos_cobranzas import PERM_REGISTRAR_DEPOSITOS, sin_permiso
+        denegado = sin_permiso(request.user, PERM_REGISTRAR_DEPOSITOS)
+        if denegado:
+            return denegado
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        entidad = data.get('entidad', '').strip()
+        entidad = texto(data.get('entidad'))
         if entidad not in ENTIDADES_VALIDAS:
             return JsonResponse({'error': 'Entidad inválida.'}, status=400)
 
-        fecha_raw = data.get('fecha', '').strip()
+        fecha_raw = texto(data.get('fecha'))
         if not fecha_raw:
             return JsonResponse({'error': 'La fecha es obligatoria.'}, status=400)
-        fecha = parse_date(fecha_raw)
+        fecha = fecha_segura(fecha_raw)
         if fecha is None:
             return JsonResponse({'error': 'Fecha inválida. Usá el formato AAAA-MM-DD.'}, status=400)
         if fecha > timezone.localdate():
             return JsonResponse({'error': 'La fecha no puede ser futura.'}, status=400)
 
         try:
-            monto = Decimal(str(data.get('monto', 0)))
-            if monto <= 0:
-                raise ValueError
-        except (ValueError, InvalidOperation):
-            return JsonResponse({'error': 'El monto debe ser mayor a cero.'}, status=400)
+            monto = parse_monto(data.get('monto'), 'Monto', estricto_positivo=True)
+        except DatoInvalido as e:
+            return error_400(e)
 
-        observaciones = data.get('observaciones', '').strip()
-        id_editar     = data.get('id')
+        observaciones = texto(data.get('observaciones'))
+        id_editar     = entero(data.get('id'))
+        if texto(data.get('id')) and id_editar is None:
+            return JsonResponse({'error': 'No se encontró la recaudación a editar.'}, status=404)
 
-        with transaction.atomic():
-            if id_editar:
-                # ── Edición explícita de un registro puntual ──
-                rec = RecaudacionDiaria.objects.filter(pk=id_editar, entidad=entidad).first()
-                if rec is None:
-                    return JsonResponse({'error': 'No se encontró la recaudación a editar.'}, status=404)
-                if rec.cubierta_por_id:
-                    return JsonResponse({
-                        'error': f'Esta recaudación ya fue cubierta por el depósito '
-                                 f'#{rec.cubierta_por_id}, no se puede editar.'
-                    }, status=400)
-                conflicto = (
-                    RecaudacionDiaria.objects
-                    .filter(entidad=entidad, fecha=fecha)
-                    .exclude(pk=rec.pk)
-                    .first()
-                )
-                if conflicto:
-                    return JsonResponse({
-                        'error': f'Ya existe otra recaudación (#{conflicto.pk}) para esa fecha.'
-                    }, status=400)
-                rec.fecha = fecha
-                rec.monto = monto
-                rec.observaciones = observaciones
-                rec.registrado_por = request.user
-                rec.save()
-                es_nueva = False
-            else:
-                # ── Upsert por (entidad, fecha), comportamiento de siempre ──
-                modo = data.get('modo', 'reemplazar')  # 'reemplazar' | 'sumar'
-                existente = RecaudacionDiaria.objects.filter(entidad=entidad, fecha=fecha).first()
-
-                if existente and existente.cubierta_por_id:
-                    return JsonResponse({
-                        'error': f'Esta recaudación ya fue cubierta por el depósito '
-                                 f'#{existente.cubierta_por_id}, no se puede modificar.'
-                    }, status=400)
-
-                if existente:
-                    if modo == 'sumar':
-                        existente.monto += monto
-                    else:
-                        existente.monto = monto
-                    if observaciones:
-                        existente.observaciones = observaciones
-                    existente.registrado_por = request.user
-                    existente.save()
-                    rec = existente
-                else:
-                    rec = RecaudacionDiaria.objects.create(
-                        entidad=entidad,
-                        fecha=fecha,
-                        monto=monto,
-                        observaciones=observaciones,
-                        registrado_por=request.user,
+        try:
+            with transaction.atomic():
+                if id_editar:
+                    # ── Edición explícita de un registro puntual ──
+                    rec = (RecaudacionDiaria.objects.select_for_update()
+                           .filter(pk=id_editar, entidad=entidad).first())
+                    if rec is None:
+                        return JsonResponse({'error': 'No se encontró la recaudación a editar.'}, status=404)
+                    if rec.cubierta_por_id:
+                        return JsonResponse({
+                            'error': f'Esta recaudación ya fue cubierta por el depósito '
+                                     f'#{rec.cubierta_por_id}, no se puede editar.'
+                        }, status=400)
+                    conflicto = (
+                        RecaudacionDiaria.objects
+                        .filter(entidad=entidad, fecha=fecha)
+                        .exclude(pk=rec.pk)
+                        .first()
                     )
-                es_nueva = not bool(existente)
+                    if conflicto:
+                        return JsonResponse({
+                            'error': f'Ya existe otra recaudación (#{conflicto.pk}) para esa fecha.'
+                        }, status=400)
+                    rec.fecha = fecha
+                    rec.monto = monto
+                    rec.observaciones = observaciones
+                    rec.registrado_por = request.user
+                    rec.save()
+                    es_nueva = False
+                else:
+                    # ── Upsert por (entidad, fecha), comportamiento de siempre ──
+                    modo = data.get('modo', 'reemplazar')  # 'reemplazar' | 'sumar'
+                    existente = (RecaudacionDiaria.objects.select_for_update()  # dos "sumar" a la vez no pisan
+                                 .filter(entidad=entidad, fecha=fecha).first())
+
+                    if existente and existente.cubierta_por_id:
+                        return JsonResponse({
+                            'error': f'Esta recaudación ya fue cubierta por el depósito '
+                                     f'#{existente.cubierta_por_id}, no se puede modificar.'
+                        }, status=400)
+
+                    if existente:
+                        if modo == 'sumar':
+                            existente.monto += monto
+                        else:
+                            existente.monto = monto
+                        if observaciones:
+                            existente.observaciones = observaciones
+                        existente.registrado_por = request.user
+                        existente.save()
+                        rec = existente
+                    else:
+                        rec = RecaudacionDiaria.objects.create(
+                            entidad=entidad,
+                            fecha=fecha,
+                            monto=monto,
+                            observaciones=observaciones,
+                            registrado_por=request.user,
+                        )
+                    es_nueva = not bool(existente)
+        except IntegrityError:
+            # Otra persona cargó la recaudación de esa entidad y ese día en el
+            # mismo momento (hay una sola por día): antes esto daba error 500.
+            return JsonResponse({
+                'error': 'Otra persona acaba de cargar la recaudación de ese día. '
+                         'Recargá la página y revisala.'
+            }, status=409)
 
         totales = _totales_por_entidad(entidad)
         sist = _sistema_por_canal(entidad, rec.fecha)
@@ -596,17 +610,15 @@ class EliminarRecaudacionAjax(LoginRequiredMixin, View):
                 status=403
             )
 
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido.'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
         ids = data.get('ids', [])
         if not ids:
             return JsonResponse({'error': 'No se recibieron IDs.'}, status=400)
-        try:
-            ids = [int(i) for i in ids]
-        except (ValueError, TypeError):
+        ids = lista_ids(ids)
+        if not ids:
             return JsonResponse({'error': 'IDs inválidos.'}, status=400)
 
         cubiertas = list(
@@ -670,7 +682,7 @@ class SistemaPorCanalAjax(LoginRequiredMixin, View):
         if entidad not in ENTIDADES_VALIDAS:
             return JsonResponse({'error': 'Entidad inválida.'}, status=400)
 
-        fecha = parse_date(request.GET.get('fecha', '').strip())
+        fecha = fecha_segura(request.GET.get('fecha', '').strip())
         if fecha is None:
             return JsonResponse({'error': 'Fecha inválida.'}, status=400)
 
@@ -756,7 +768,7 @@ class BoletasCanalAjax(LoginRequiredMixin, View):
         entidad = request.GET.get('entidad', '').strip()
         if entidad not in ENTIDADES_VALIDAS:
             return JsonResponse({'error': 'Entidad inválida.'}, status=400)
-        fecha = parse_date(request.GET.get('fecha', '').strip())
+        fecha = fecha_segura(request.GET.get('fecha', '').strip())
         if fecha is None:
             return JsonResponse({'error': 'Fecha inválida.'}, status=400)
         return JsonResponse({
@@ -768,15 +780,14 @@ class BoletasCanalAjax(LoginRequiredMixin, View):
         from .views_cobros import puede_editar_cobros
         if not puede_editar_cobros(request.user):
             return JsonResponse({'error': 'No tenés permiso para corregir cobros.'}, status=403)
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido.'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        entidad = (data.get('entidad') or '').strip()
+        entidad = texto(data.get('entidad'))
         if entidad not in ENTIDADES_VALIDAS:
             return JsonResponse({'error': 'Entidad inválida.'}, status=400)
-        fecha = parse_date((data.get('fecha') or '').strip())
+        fecha = fecha_segura(texto(data.get('fecha')))
         if fecha is None:
             return JsonResponse({'error': 'Fecha inválida.'}, status=400)
 
@@ -877,21 +888,20 @@ class ComisionEntidadAjax(LoginRequiredMixin, View):
     def post(self, request):
         if not (request.user.is_staff or request.user.is_superuser):
             return JsonResponse({'error': 'Solo administradores pueden cambiar la comisión.'}, status=403)
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido.'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        entidad = (data.get('entidad') or '').strip()
+        entidad = texto(data.get('entidad'))
         if entidad not in ENTIDADES_VALIDAS:
             return JsonResponse({'error': 'Entidad inválida.'}, status=400)
         try:
-            monto = Decimal(str(data.get('monto', ''))).quantize(CENT)
-            if monto < 0:
-                raise ValueError
-        except (InvalidOperation, ValueError):
+            if texto(data.get('monto')) == '':
+                raise DatoInvalido('vacío')
+            monto = parse_monto(data.get('monto'), 'Monto')
+        except DatoInvalido:
             return JsonResponse({'error': 'El monto tiene que ser un número mayor o igual a 0.'}, status=400)
-        desde = parse_date((data.get('vigente_desde') or '').strip())
+        desde = fecha_segura(texto(data.get('vigente_desde')))
         if desde is None:
             return JsonResponse({'error': 'Fecha "desde" inválida.'}, status=400)
 
@@ -911,8 +921,8 @@ class ComisionEntidadAjax(LoginRequiredMixin, View):
 
 class HistorialRecaudacionesView(LoginRequiredMixin, View):
     def get(self, request):
-        desde   = request.GET.get('desde',   '').strip()
-        hasta   = request.GET.get('hasta',   '').strip()
+        desde   = fecha_filtro(request.GET.get('desde'))
+        hasta   = fecha_filtro(request.GET.get('hasta'))
         entidad = request.GET.get('entidad', '').strip()
         estado  = request.GET.get('estado',  '').strip()  # '', 'pendiente', 'cubierta'
 

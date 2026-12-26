@@ -9,7 +9,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
-from django.db.models import Sum, Count
+from django.db.models import Q, Sum, Count
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -18,20 +18,38 @@ from django.views import View
 
 from core.models import Usuario
 
-from .models import Cobro, ItemCobro, GastoGanancia, RecaudacionDiaria
+from .validacion import (cargar_json, texto, entero, fecha_segura, parse_monto, DatoInvalido, controlar_largo, error_400)
+from .models import CierreDiario, Cobro, ItemCobro, GastoGanancia, RecaudacionDiaria
+from .permisos_cobranzas import PERM_REGISTRAR_GASTOS, sin_permiso
 
 
 # ─────────────────────────────────────────────────────────────
 # HELPERS
 # ─────────────────────────────────────────────────────────────
 
+def _sin_consolidar():
+    """Ítems de cobros cuyo turno todavía no tiene cierre diario (o sin turno)."""
+    return Q(cobro__turno__isnull=True) | Q(cobro__turno__cierre_diario__isnull=True)
+
+
+def _sumar_adicionales(campo_item: str, campo_cierre: str) -> Decimal:
+    """
+    Turnos consolidados → total GUARDADO en su cierre diario (así la limpieza
+    mensual del historial de cobros no hace bajar las ganancias).
+    Turnos sin cierre → suma en vivo de sus cobros.
+    """
+    consolidado = CierreDiario.objects.aggregate(t=Sum(campo_cierre))['t'] or Decimal('0')
+    en_vivo = (
+        ItemCobro.objects
+        .filter(_sin_consolidar(), cobro__estado=Cobro.ESTADO_CERRADO)
+        .aggregate(t=Sum(campo_item))['t'] or Decimal('0')
+    )
+    return consolidado + en_vivo
+
+
 def _ganado_total() -> Decimal:
     """Suma de todos los adicionales de cobros cerrados (todo el historial)."""
-    return (
-        ItemCobro.objects
-        .filter(cobro__estado=Cobro.ESTADO_CERRADO)
-        .aggregate(t=Sum('monto_adicional'))['t'] or Decimal('0')
-    )
+    return _sumar_adicionales('monto_adicional', 'total_adicionales')
 
 
 def _gastado_total() -> Decimal:
@@ -49,10 +67,7 @@ def _totales() -> dict:
     saldo   = ganado - gastado
     # Parte de 'ganado' que vino de redondear el total cobrado. La de los
     # cobros ya está incluida en monto_adicional: es solo informativa.
-    redondeos = (
-        ItemCobro.objects.filter(cobro__estado=Cobro.ESTADO_CERRADO)
-        .aggregate(t=Sum('monto_redondeo'))['t'] or Decimal('0')
-    ) + redondeo_recaudaciones
+    redondeos = _sumar_adicionales('monto_redondeo', 'total_redondeos') + redondeo_recaudaciones
     return {
         'ganado':      ganado,
         'gastado':     gastado,
@@ -152,36 +167,41 @@ class GananciasView(LoginRequiredMixin, View):
 
 class RegistrarGastoAjax(LoginRequiredMixin, View):
     def post(self, request):
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido.'}, status=400)
+        denegado = sin_permiso(request.user, PERM_REGISTRAR_GASTOS)
+        if denegado:
+            return denegado
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        fecha_raw = data.get('fecha', '').strip()
+        fecha_raw = texto(data.get('fecha'))
         if not fecha_raw:
             return JsonResponse({'error': 'La fecha es obligatoria.'}, status=400)
-        fecha = parse_date(fecha_raw)
+        fecha = fecha_segura(fecha_raw)
         if fecha is None:
             return JsonResponse({'error': 'Fecha inválida. Usá el formato AAAA-MM-DD.'}, status=400)
         if fecha > timezone.localdate():
             return JsonResponse({'error': 'La fecha no puede ser futura.'}, status=400)
 
-        persona = data.get('persona', '').strip()
+        persona = texto(data.get('persona'))
         if not persona:
             return JsonResponse({'error': 'Indicá quién usó el dinero.'}, status=400)
 
-        motivo = data.get('motivo', '').strip()
+        motivo = texto(data.get('motivo'))
         if not motivo:
             return JsonResponse({'error': 'Indicá para qué se usó.'}, status=400)
 
         try:
-            monto = Decimal(str(data.get('monto', 0)))
-            if monto <= 0:
-                raise ValueError
-        except (ValueError, InvalidOperation):
-            return JsonResponse({'error': 'El monto debe ser mayor a cero.'}, status=400)
+            monto = parse_monto(data.get('monto'), 'Monto', estricto_positivo=True)
+        except DatoInvalido as e:
+            return error_400(e)
 
-        observaciones = data.get('observaciones', '').strip()
+        observaciones = texto(data.get('observaciones'))
+        try:
+            controlar_largo(GastoGanancia, 'persona', persona, 'La persona')
+            controlar_largo(GastoGanancia, 'motivo', motivo, 'El motivo')
+        except DatoInvalido as e:
+            return error_400(e)
 
         with transaction.atomic():
             gasto = GastoGanancia.objects.create(
@@ -221,8 +241,8 @@ class ListarGastosAjax(LoginRequiredMixin, View):
         if orden not in ORDENES:
             orden = 'fecha_desc'
 
-        desde = parse_date(request.GET.get('desde', '').strip()) if request.GET.get('desde') else None
-        hasta = parse_date(request.GET.get('hasta', '').strip()) if request.GET.get('hasta') else None
+        desde = fecha_segura(request.GET.get('desde'))
+        hasta = fecha_segura(request.GET.get('hasta'))
 
         qs = _gastos_filtrados(persona=persona, desde=desde, hasta=hasta, orden=orden)
         total_filtrado = qs.aggregate(t=Sum('monto'))['t'] or Decimal('0')
@@ -246,12 +266,11 @@ class EliminarGastoAjax(LoginRequiredMixin, View):
                 status=403
             )
 
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido.'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        gasto_id = data.get('id')
+        gasto_id = entero(data.get('id'))
         if not gasto_id:
             return JsonResponse({'error': 'No se recibió el ID.'}, status=400)
 

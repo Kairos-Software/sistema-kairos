@@ -13,11 +13,15 @@ from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views import View
 from django.utils import timezone
-from django.db import transaction
-from django.db.models import Sum, Q, Value, DecimalField, Subquery, OuterRef
+from django.db import IntegrityError, transaction
+from django.db.models import F, Sum, Q, Value, DecimalField, Subquery, OuterRef
 from django.db.models.functions import Coalesce
 
+from .validacion import (cargar_json, texto, entero, fecha_filtro, numero_filtro, parse_monto, DatoInvalido, controlar_largo, error_400, lista_ids)
 from .models import Turno, RetiroCaja, Cobro, PagoCobro, CierreDiario, ItemCobro
+from .permisos_cobranzas import (
+    PERM_OPERAR_CAJA, PERM_REABRIR_CAJA, PERM_CIERRE_CAJA, sin_permiso,
+)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -27,6 +31,55 @@ from .models import Turno, RetiroCaja, Cobro, PagoCobro, CierreDiario, ItemCobro
 def get_turno_abierto():
     """Devuelve el turno abierto actual o None."""
     return Turno.objects.filter(estado=Turno.ESTADO_ABIERTO).first()
+
+
+def tipo_diferencia(diferencia):
+    if diferencia > 0:
+        return Turno.TIPO_DIF_SOBRANTE
+    if diferencia < 0:
+        return Turno.TIPO_DIF_FALTANTE
+    return Turno.TIPO_DIF_SIN_DIF
+
+
+def efectivo_esperado_periodo(turnos):
+    """
+    Efectivo que tiene que haber en el cajón al hacer el cierre diario de
+    esos turnos (ordenados por apertura).
+
+        Σ esperado de cada turno  −  Σ contado al cerrar cada turno, menos el último
+
+    Antes se usaba "fondo del 1er turno + movimientos de todos", que supone
+    que cada turno abre con exactamente lo que dejó el anterior. Si entre
+    turnos se agregó o sacó efectivo (el turno 2 abrió con otro fondo), eso
+    aparecía como sobrante o faltante falso. Con esta fórmula, cuando el
+    cajón queda como lo dejó el último turno, la diferencia del cierre es la
+    suma de las diferencias de los turnos.
+    """
+    turnos = list(turnos)
+    if not turnos:
+        return Decimal('0')
+    esperado = sum((t.efectivo_esperado() for t in turnos), Decimal('0'))
+    contado_intermedio = sum(
+        ((t.efectivo_declarado if t.efectivo_declarado is not None else t.efectivo_esperado())
+         for t in turnos[:-1]),
+        Decimal('0'))
+    return esperado - contado_intermedio
+
+
+def resincronizar_turno_cerrado(turno):
+    """
+    Un turno cerrado guarda su efectivo del sistema y su diferencia contra
+    lo declarado. Si después se corrige o borra un cobro suyo, esos números
+    se recalculan para que sigan coincidiendo con los cobros. No hace nada
+    con turnos abiertos (se calculan en vivo) ni consolidados (no se tocan).
+    """
+    if (turno is None or turno.estado != Turno.ESTADO_CERRADO
+            or turno.cierre_diario_id or turno.efectivo_declarado is None):
+        return
+    turno.total_efectivo_sistema = turno.total_efectivo()
+    turno.diferencia = turno.efectivo_declarado - turno.efectivo_esperado()
+    turno.tipo_diferencia = tipo_diferencia(turno.diferencia)
+    turno.save(update_fields=['total_efectivo_sistema', 'diferencia', 'tipo_diferencia'])
 
 
 def _resumen_turno(turno):
@@ -104,29 +157,37 @@ class EstadoCajaAjax(LoginRequiredMixin, View):
 
 class AbrirCajaAjax(LoginRequiredMixin, View):
     def post(self, request):
+        denegado = sin_permiso(request.user, PERM_OPERAR_CAJA)
+        if denegado:
+            return denegado
         if get_turno_abierto():
             return JsonResponse(
                 {'error': 'Ya hay un turno abierto. Cerralo antes de abrir uno nuevo.'},
                 status=400
             )
 
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
         try:
-            monto_inicial = Decimal(str(data.get('monto_inicial', 0)))
-            if monto_inicial < 0:
-                raise ValueError
-        except (ValueError, Exception):
-            return JsonResponse({'error': 'Monto inicial inválido.'}, status=400)
+            monto_inicial = parse_monto(data.get('monto_inicial'), 'Monto inicial', estricto_positivo=False)
+        except DatoInvalido as e:
+            return error_400(e)
 
-        with transaction.atomic():
-            turno = Turno.objects.create(
-                cajero=request.user,
-                monto_inicial=monto_inicial,
-                estado=Turno.ESTADO_ABIERTO,
+        try:
+            with transaction.atomic():
+                turno = Turno.objects.create(
+                    cajero=request.user,
+                    monto_inicial=monto_inicial,
+                    estado=Turno.ESTADO_ABIERTO,
+                )
+        except IntegrityError:
+            # Otra persona abrió la caja en el mismo momento (la base no permite
+            # dos turnos abiertos).
+            return JsonResponse(
+                {'error': 'Ya hay un turno abierto. Cerralo antes de abrir uno nuevo.'},
+                status=400
             )
 
         return JsonResponse({'success': True, 'turno': _resumen_turno(turno)})
@@ -138,34 +199,34 @@ class AbrirCajaAjax(LoginRequiredMixin, View):
 
 class CerrarTurnoAjax(LoginRequiredMixin, View):
     def post(self, request):
+        denegado = sin_permiso(request.user, PERM_OPERAR_CAJA)
+        if denegado:
+            return denegado
         turno = get_turno_abierto()
         if not turno:
             return JsonResponse({'error': 'No hay turno abierto.'}, status=400)
 
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
         try:
-            efectivo_declarado = Decimal(str(data.get('efectivo_declarado', 0)))
-            if efectivo_declarado < 0:
-                raise ValueError
-        except (ValueError, Exception):
-            return JsonResponse({'error': 'Efectivo declarado inválido.'}, status=400)
+            efectivo_declarado = parse_monto(data.get('efectivo_declarado'), 'Efectivo declarado', estricto_positivo=False)
+        except DatoInvalido as e:
+            return error_400(e)
 
         with transaction.atomic():
+            # Bloquea el turno: si justo se está guardando un cobro o un
+            # movimiento, el cierre espera a que termine y lo cuenta; y dos
+            # cierres simultáneos no pueden cerrar el mismo turno dos veces.
+            turno = Turno.objects.select_for_update().get(pk=turno.pk)
+            if turno.estado != Turno.ESTADO_ABIERTO:
+                return JsonResponse({'error': 'El turno ya fue cerrado.'}, status=400)
             tot_efe   = turno.total_efectivo()
             tot_ret   = turno.total_retiros()
             ef_esperado = turno.efectivo_esperado()
             diferencia  = efectivo_declarado - ef_esperado
-
-            if diferencia > 0:
-                tipo_dif = Turno.TIPO_DIF_SOBRANTE
-            elif diferencia < 0:
-                tipo_dif = Turno.TIPO_DIF_FALTANTE
-            else:
-                tipo_dif = Turno.TIPO_DIF_SIN_DIF
+            tipo_dif    = tipo_diferencia(diferencia)
 
             turno.estado                  = Turno.ESTADO_CERRADO
             turno.fecha_cierre            = timezone.now()
@@ -208,13 +269,16 @@ class ReabrirTurnoAjax(LoginRequiredMixin, View):
     Los cobros y retiros del turno quedan intactos.
     """
     def post(self, request):
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        denegado = sin_permiso(request.user, PERM_REABRIR_CAJA)
+        if denegado:
+            return denegado
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        turno_id = data.get('turno_id')
-        if not turno_id:
+        try:
+            turno_id = int(data.get('turno_id'))
+        except (TypeError, ValueError, AttributeError):
             return JsonResponse({'error': 'turno_id requerido'}, status=400)
 
         turno = get_object_or_404(Turno, pk=turno_id)
@@ -238,14 +302,39 @@ class ReabrirTurnoAjax(LoginRequiredMixin, View):
                 status=400
             )
 
-        with transaction.atomic():
-            turno.estado                 = Turno.ESTADO_ABIERTO
-            turno.fecha_cierre           = None
-            turno.efectivo_declarado     = None
-            turno.total_efectivo_sistema = None
-            turno.diferencia             = None
-            turno.tipo_diferencia        = None
-            turno.save()
+        # Solo el último turno y solo el mismo día: los cobros nuevos toman la
+        # fecha de apertura del turno para el cierre diario, así que reabrir uno
+        # viejo los mandaría a un día que ya pasó (o los mezclaría con turnos
+        # posteriores). Para corregir un cobro de un turno cerrado alcanza con
+        # editarlo desde el historial.
+        ultimo_numero = Turno.objects.order_by('-numero').values_list('numero', flat=True).first()
+        if turno.numero != ultimo_numero:
+            return JsonResponse(
+                {'error': f'Solo se puede reabrir el último turno (#{ultimo_numero}). Para corregir '
+                          f'un cobro del turno #{turno.numero}, editalo desde el historial de cobros.'},
+                status=400
+            )
+        if timezone.localtime(turno.fecha_apertura).date() != timezone.localdate():
+            return JsonResponse(
+                {'error': f'El turno #{turno.numero} es de otro día. Abrí un turno nuevo; para '
+                          f'corregir un cobro de ese turno, editalo desde el historial de cobros.'},
+                status=400
+            )
+
+        try:
+            with transaction.atomic():
+                turno.estado                 = Turno.ESTADO_ABIERTO
+                turno.fecha_cierre           = None
+                turno.efectivo_declarado     = None
+                turno.total_efectivo_sistema = None
+                turno.diferencia             = None
+                turno.tipo_diferencia        = None
+                turno.save()
+        except IntegrityError:
+            return JsonResponse(
+                {'error': 'Ya hay un turno abierto. Cerralo antes de reabrir otro.'},
+                status=400
+            )
 
         return JsonResponse({
             'success': True,
@@ -259,38 +348,52 @@ class ReabrirTurnoAjax(LoginRequiredMixin, View):
 # ─────────────────────────────────────────────────────────────
 
 class RetiroCajaAjax(LoginRequiredMixin, View):
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.method in ('POST', 'PUT', 'DELETE'):
+            denegado = sin_permiso(request.user, PERM_OPERAR_CAJA)
+            if denegado:
+                return denegado
+        return super().dispatch(request, *args, **kwargs)
+
     def post(self, request):
         turno = get_turno_abierto()
         if not turno:
             return JsonResponse({'error': 'No hay turno abierto.'}, status=400)
 
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        tipo = data.get('tipo', RetiroCaja.TIPO_RETIRO).strip()
+        tipo = texto(data.get('tipo')) or RetiroCaja.TIPO_RETIRO
         if tipo not in (RetiroCaja.TIPO_RETIRO, RetiroCaja.TIPO_INGRESO):
             return JsonResponse({'error': 'Tipo de movimiento inválido.'}, status=400)
 
-        motivo = data.get('motivo', '').strip()
+        motivo = texto(data.get('motivo'))
         if not motivo:
             return JsonResponse({'error': 'El motivo es obligatorio.'}, status=400)
+        try:
+            controlar_largo(RetiroCaja, 'motivo', motivo, 'El motivo')
+        except DatoInvalido as e:
+            return error_400(e)
 
         try:
-            monto = Decimal(str(data.get('monto', 0)))
-            if monto <= 0:
-                raise ValueError
-        except (ValueError, Exception):
-            return JsonResponse({'error': 'El monto debe ser mayor a cero.'}, status=400)
+            monto = parse_monto(data.get('monto'), 'Monto', estricto_positivo=True)
+        except DatoInvalido as e:
+            return error_400(e)
 
-        retiro = RetiroCaja.objects.create(
-            turno=turno,
-            tipo=tipo,
-            motivo=motivo,
-            monto=monto,
-            registrado_por=request.user,
-        )
+        with transaction.atomic():
+            # Si el turno se cerró mientras tanto, el movimiento no puede
+            # quedar colgado de un turno ya cerrado (no entraría en su cierre).
+            turno = Turno.objects.select_for_update().get(pk=turno.pk)
+            if turno.estado != Turno.ESTADO_ABIERTO:
+                return JsonResponse({'error': 'No hay turno abierto.'}, status=400)
+            retiro = RetiroCaja.objects.create(
+                turno=turno,
+                tipo=tipo,
+                motivo=motivo,
+                monto=monto,
+                registrado_por=request.user,
+            )
 
         return JsonResponse({
             'success':           True,
@@ -310,27 +413,28 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
         if not turno:
             return JsonResponse({'error': 'No hay turno abierto.'}, status=400)
 
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        tipo = data.get('tipo', RetiroCaja.TIPO_RETIRO).strip()
+        tipo = texto(data.get('tipo')) or RetiroCaja.TIPO_RETIRO
         if tipo not in (RetiroCaja.TIPO_RETIRO, RetiroCaja.TIPO_INGRESO):
             return JsonResponse({'error': 'Tipo de movimiento inválido.'}, status=400)
 
-        motivo = data.get('motivo', '').strip()
+        motivo = texto(data.get('motivo'))
         if not motivo:
             return JsonResponse({'error': 'El motivo es obligatorio.'}, status=400)
+        try:
+            controlar_largo(RetiroCaja, 'motivo', motivo, 'El motivo')
+        except DatoInvalido as e:
+            return error_400(e)
 
         try:
-            monto = Decimal(str(data.get('monto', 0)))
-            if monto <= 0:
-                raise ValueError
-        except (ValueError, Exception):
-            return JsonResponse({'error': 'El monto debe ser mayor a cero.'}, status=400)
+            monto = parse_monto(data.get('monto'), 'Monto', estricto_positivo=True)
+        except DatoInvalido as e:
+            return error_400(e)
 
-        retiro = get_object_or_404(RetiroCaja, pk=data.get('id'), turno=turno, activo=True)
+        retiro = get_object_or_404(RetiroCaja, pk=entero(data.get('id')) or 0, turno=turno, activo=True)
         retiro.tipo   = tipo
         retiro.motivo = motivo
         retiro.monto  = monto
@@ -354,12 +458,11 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
         if not turno:
             return JsonResponse({'error': 'No hay turno abierto.'}, status=400)
 
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        retiro = get_object_or_404(RetiroCaja, pk=data.get('id'), turno=turno)
+        retiro = get_object_or_404(RetiroCaja, pk=entero(data.get('id')) or 0, turno=turno)
         retiro.activo = False
         retiro.save()
 
@@ -377,13 +480,15 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
 
 class PrevisualizarCierreDiarioAjax(LoginRequiredMixin, View):
     def post(self, request):
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        denegado = sin_permiso(request.user, PERM_CIERRE_CAJA)
+        if denegado:
+            return denegado
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        desde_str = (data.get('desde') or '').strip()
-        hasta_str = (data.get('hasta') or '').strip()
+        desde_str = texto(data.get('desde'))
+        hasta_str = texto(data.get('hasta'))
 
         if not desde_str or not hasta_str:
             return JsonResponse({'error': 'Las fechas desde y hasta son obligatorias.'}, status=400)
@@ -469,7 +574,11 @@ class PrevisualizarCierreDiarioAjax(LoginRequiredMixin, View):
         tot_general = tot_efe + tot_tra + tot_deb + tot_cre + tot_qr
 
         monto_inicial_dia = float(turnos.first().monto_inicial)
-        efectivo_esperado_dia = monto_inicial_dia + tot_efe + tot_ing - tot_ret - tot_ext
+        efectivo_esperado_dia = float(efectivo_esperado_periodo(turnos))
+        # Efectivo que se agregó (+) o sacó (−) entre un turno y el siguiente:
+        # fondo de cada turno − lo que se contó al cerrar el anterior.
+        ajuste_entre_turnos = efectivo_esperado_dia - (
+            monto_inicial_dia + tot_efe + tot_ing - tot_ret - tot_ext)
 
         # Cada turno ya calculó su propia diferencia al cerrarse, con su propio
         # fondo inicial. La suma de esas diferencias es el descuadre real del
@@ -519,6 +628,7 @@ class PrevisualizarCierreDiarioAjax(LoginRequiredMixin, View):
             'monto_inicial_dia':  monto_inicial_dia,
             'suma_monto_inicial': suma_monto_inicial,
             'efectivo_esperado':  efectivo_esperado_dia,
+            'ajuste_entre_turnos': round(ajuste_entre_turnos, 2),
             'suma_diferencias_turnos': suma_diferencias_turnos,
             'suma_ef_declarado':  suma_ef_declarado,
             'turnos':             resumen_turnos,
@@ -531,13 +641,15 @@ class PrevisualizarCierreDiarioAjax(LoginRequiredMixin, View):
 
 class EjecutarCierreDiarioAjax(LoginRequiredMixin, View):
     def post(self, request):
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        denegado = sin_permiso(request.user, PERM_CIERRE_CAJA)
+        if denegado:
+            return denegado
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        desde_str = (data.get('desde') or '').strip()
-        hasta_str = (data.get('hasta') or '').strip()
+        desde_str = texto(data.get('desde'))
+        hasta_str = texto(data.get('hasta'))
 
         try:
             desde = date.fromisoformat(desde_str)
@@ -546,11 +658,9 @@ class EjecutarCierreDiarioAjax(LoginRequiredMixin, View):
             return JsonResponse({'error': 'Fechas inválidas.'}, status=400)
 
         try:
-            efectivo_fisico = Decimal(str(data.get('efectivo_fisico', 0)))
-            if efectivo_fisico < 0:
-                raise ValueError
-        except (ValueError, Exception):
-            return JsonResponse({'error': 'Efectivo físico inválido.'}, status=400)
+            efectivo_fisico = parse_monto(data.get('efectivo_fisico'), 'Efectivo físico', estricto_positivo=False)
+        except DatoInvalido as e:
+            return error_400(e)
 
         if get_turno_abierto():
             return JsonResponse(
@@ -558,17 +668,27 @@ class EjecutarCierreDiarioAjax(LoginRequiredMixin, View):
                 status=400
             )
 
-        turnos = Turno.objects.filter(
-            estado=Turno.ESTADO_CERRADO,
-            cierre_diario__isnull=True,
-            fecha_apertura__date__gte=desde,
-            fecha_apertura__date__lte=hasta,
+        with transaction.atomic():
+            return self._ejecutar(request, desde, hasta, efectivo_fisico)
+
+    def _ejecutar(self, request, desde, hasta, efectivo_fisico):
+        # Bloquea los turnos pendientes: si dos personas ejecutan el cierre al
+        # mismo tiempo, la segunda espera y después ya no encuentra turnos
+        # pendientes (antes se creaban dos cierres con los mismos turnos y
+        # Caja Grande / Ganancias los contaban dos veces).
+        ids_turnos = list(
+            Turno.objects.select_for_update()
+            .filter(
+                estado=Turno.ESTADO_CERRADO,
+                cierre_diario__isnull=True,
+                fecha_apertura__date__gte=desde,
+                fecha_apertura__date__lte=hasta,
+            )
+            .values_list('pk', flat=True)
         )
-
-        if not turnos.exists():
+        if not ids_turnos:
             return JsonResponse({'error': 'No hay turnos pendientes en ese rango.'}, status=400)
-
-        ids_turnos = list(turnos.values_list('pk', flat=True))
+        turnos = Turno.objects.filter(pk__in=ids_turnos)
 
         pagos_qs = PagoCobro.objects.filter(
             cobro__turno_id__in=ids_turnos,
@@ -614,8 +734,7 @@ class EjecutarCierreDiarioAjax(LoginRequiredMixin, View):
         )
         tot_general = tot_efe + tot_tra + tot_deb + tot_cre + tot_qr
 
-        monto_inicial_dia = turnos.order_by('fecha_apertura').first().monto_inicial
-        ef_esperado = monto_inicial_dia + tot_efe + tot_ing - tot_ret - tot_ext
+        ef_esperado = efectivo_esperado_periodo(turnos.order_by('fecha_apertura'))
         diferencia  = efectivo_fisico - ef_esperado
 
         with transaction.atomic():
@@ -660,8 +779,8 @@ class EjecutarCierreDiarioAjax(LoginRequiredMixin, View):
 class HistorialTurnosView(LoginRequiredMixin, View):
     def get(self, request):
         # Obtener parámetros de filtro
-        desde = request.GET.get('desde', '').strip()
-        hasta = request.GET.get('hasta', '').strip()
+        desde = fecha_filtro(request.GET.get('desde'))
+        hasta = fecha_filtro(request.GET.get('hasta'))
         estado = request.GET.get('estado', '')
         metodos_raw = request.GET.getlist('metodos') or request.GET.get('metodos', '').split(',')
         metodos = [m for m in metodos_raw if m]  # limpiar vacíos
@@ -786,9 +905,15 @@ class HistorialTurnosView(LoginRequiredMixin, View):
                     q_canales |= Q(total_otro__gt=0)
             qs = qs.filter(q_canales)
 
-        # Ordenamiento
-        if order_by in ('numero', 'fecha_apertura', 'fecha_cierre', 'estado', 'monto_inicial', 'total_general'):
+        # Ordenamiento ('total_general' no es un campo del modelo: antes rompía la
+        # página con un error 500. Se ordena por la suma de los métodos de pago.)
+        if order_by in ('numero', 'fecha_apertura', 'fecha_cierre', 'estado', 'monto_inicial'):
             qs = qs.order_by(order_by)
+        elif order_by == 'total_general':
+            qs = qs.annotate(
+                total_general_orden=F('total_efe') + F('total_tra') + F('total_deb')
+                + F('total_cre') + F('total_qr')
+            ).order_by('total_general_orden')
         else:
             qs = qs.order_by('-fecha_apertura')
 
@@ -817,8 +942,8 @@ def export_turnos_csv(request):
     if not request.user.is_authenticated:
         return HttpResponse("No autorizado", status=401)
 
-    desde = request.GET.get('desde', '').strip()
-    hasta = request.GET.get('hasta', '').strip()
+    desde = fecha_filtro(request.GET.get('desde'))
+    hasta = fecha_filtro(request.GET.get('hasta'))
     estado = request.GET.get('estado', '')
     metodos_raw = request.GET.getlist('metodos') or request.GET.get('metodos', '').split(',')
     metodos = [m for m in metodos_raw if m]
@@ -979,8 +1104,8 @@ _MOV_ORDEN_VALIDO = {
 
 def _filtros_movimientos(GET):
     return {
-        'desde':     GET.get('desde', '').strip(),
-        'hasta':     GET.get('hasta', '').strip(),
+        'desde':     fecha_filtro(GET.get('desde')),
+        'hasta':     fecha_filtro(GET.get('hasta')),
         'tipo':      GET.get('tipo', '').strip(),       # '', 'retiro', 'ingreso'
         'estado':    GET.get('estado', '').strip(),     # '', 'activo', 'anulado'
         'turno':     GET.get('turno', '').strip(),      # número de turno
@@ -1008,11 +1133,8 @@ def _qs_movimientos(f):
     elif f['estado'] == 'anulado':
         qs = qs.filter(activo=False)
 
-    if f['turno']:
-        try:
-            qs = qs.filter(turno__numero=int(f['turno']))
-        except ValueError:
-            pass
+    if entero(f['turno']) is not None:
+        qs = qs.filter(turno__numero=entero(f['turno']))
 
     if f['usuario']:
         qs = qs.filter(registrado_por__username__icontains=f['usuario'])
@@ -1020,11 +1142,9 @@ def _qs_movimientos(f):
         qs = qs.filter(motivo__icontains=f['motivo'])
 
     for key, lookup in (('monto_min', 'monto__gte'), ('monto_max', 'monto__lte')):
-        if f[key]:
-            try:
-                qs = qs.filter(**{lookup: float(f[key].replace(',', '.'))})
-            except ValueError:
-                pass
+        valor = numero_filtro(f[key])
+        if valor is not None:
+            qs = qs.filter(**{lookup: valor})
 
     ob = f['order_by'] if f['order_by'] in _MOV_ORDEN_VALIDO else '-fecha'
     return qs.order_by(ob, '-id')
@@ -1128,8 +1248,8 @@ class TurnosPendientesAjax(LoginRequiredMixin, View):
 
 class HistorialCierresDiariosView(LoginRequiredMixin, View):
     def get(self, request):
-        desde = request.GET.get('desde', '').strip()
-        hasta = request.GET.get('hasta', '').strip()
+        desde = fecha_filtro(request.GET.get('desde'))
+        hasta = fecha_filtro(request.GET.get('hasta'))
         diferencia = request.GET.get('diferencia', '')
         metodos_raw = request.GET.getlist('metodos') or request.GET.get('metodos', '').split(',')
         metodos = [m for m in metodos_raw if m]
@@ -1184,21 +1304,34 @@ class EliminarTurnosAjax(LoginRequiredMixin, View):
     def post(self, request):
         if not (request.user.is_staff or request.user.is_superuser):
             return JsonResponse({'error': 'Solo administradores pueden eliminar turnos.'}, status=403)
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
         ids = data.get('ids', [])
         if not ids:
             return JsonResponse({'error': 'No se recibieron IDs.'}, status=400)
-        try:
-            ids = [int(i) for i in ids]
-        except (ValueError, TypeError):
+        ids = lista_ids(ids)
+        if not ids:
             return JsonResponse({'error': 'IDs inválidos.'}, status=400)
 
+        turnos = list(Turno.objects.filter(pk__in=ids))
+        abiertos = [t.numero for t in turnos if t.estado == Turno.ESTADO_ABIERTO]
+        if abiertos:
+            return JsonResponse({
+                'error': f'El turno #{abiertos[0]} está abierto. Cerralo antes de eliminarlo.'
+            }, status=400)
+        consolidados = [t for t in turnos if t.cierre_diario_id]
+        if consolidados:
+            t = consolidados[0]
+            return JsonResponse({
+                'error': f'El turno #{t.numero} está incluido en el Cierre #{t.cierre_diario_id}. '
+                         f'Eliminá primero ese cierre diario.'
+            }, status=400)
+
+        from .views_cobros import eliminar_cobros
         with transaction.atomic():
-            Cobro.objects.filter(turno_id__in=ids).delete()
+            eliminar_cobros(Cobro.objects.filter(turno_id__in=ids))
             eliminados, _ = Turno.objects.filter(pk__in=ids).delete()
 
         return JsonResponse({'success': True, 'eliminados': eliminados})
@@ -1208,18 +1341,34 @@ class EliminarCierresAjax(LoginRequiredMixin, View):
     def post(self, request):
         if not (request.user.is_staff or request.user.is_superuser):
             return JsonResponse({'error': 'Solo administradores pueden eliminar cierres.'}, status=403)
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
         ids = data.get('ids', [])
         if not ids:
             return JsonResponse({'error': 'No se recibieron IDs.'}, status=400)
-        try:
-            ids = [int(i) for i in ids]
-        except (ValueError, TypeError):
+        ids = lista_ids(ids)
+        if not ids:
             return JsonResponse({'error': 'IDs inválidos.'}, status=400)
+
+        # Si los cobros de un cierre ya se depuraron (limpieza mensual) o
+        # cambiaron, sus turnos volverían a contarse en vivo con otros números
+        # y Caja Grande / Ganancias se descuadrarían. En ese caso no se borra.
+        for cierre in CierreDiario.objects.filter(pk__in=ids):
+            turnos_ids = list(cierre.turnos.values_list('pk', flat=True))
+            vivo_general = (PagoCobro.objects.filter(cobro__turno_id__in=turnos_ids,
+                                                     cobro__estado=Cobro.ESTADO_CERRADO)
+                            .aggregate(t=Sum('monto'))['t'] or Decimal('0'))
+            vivo_adic = (ItemCobro.objects.filter(cobro__turno_id__in=turnos_ids,
+                                                  cobro__estado=Cobro.ESTADO_CERRADO)
+                         .aggregate(t=Sum('monto_adicional'))['t'] or Decimal('0'))
+            if vivo_general != cierre.total_general or vivo_adic != cierre.total_adicionales:
+                return JsonResponse({
+                    'error': f'El Cierre #{cierre.pk} ya no coincide con sus cobros (se depuraron o '
+                             f'modificaron después de cerrarlo). Eliminarlo descuadraría Caja Grande '
+                             f'y Ganancias, así que no se puede.'
+                }, status=400)
 
         with transaction.atomic():
             Turno.objects.filter(cierre_diario_id__in=ids).update(cierre_diario=None)

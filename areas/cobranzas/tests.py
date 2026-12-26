@@ -564,3 +564,516 @@ class CorregirSaldoAFavorTests(TestCase):
         # Una página abierta antes del cambio todavía manda la corrección que se sumaba.
         self.assertEqual(self._depositar(monto_saldo_plataforma=3000).status_code, 400)
         self.assertFalse(self.DB.objects.filter(fecha=self.hoy).exists())
+
+
+# ═════════════════════════════════════════════════════════════════════
+# Correcciones de la revisión de errores de cobranzas (26/12/2026)
+# ═════════════════════════════════════════════════════════════════════
+
+def _post(client, nombre, body, **kw):
+    return client.post(reverse(nombre, **kw), json.dumps(body), content_type='application/json')
+
+
+class ValidacionCobroTests(TestCase):
+    """El servidor valida lo que manda el navegador (antes guardaba cualquier cosa)."""
+
+    def setUp(self):
+        self.user = Usuario.objects.create_superuser('val_test', 'v@test.local', 'x')
+        self.client.force_login(self.user)
+        self.turno = Turno.objects.create(monto_inicial=D('1000'), cajero=self.user)
+        self.fijo = Servicio.objects.create(codigo='ZZ1', descripcion='zz', monto=D('100'),
+                                            adicional_fijo=D('50'), familia='ZZ')
+        self.ex = _servicio('EX1', 'EX')
+
+    def _confirmar(self, items, pagos, **extra):
+        return _post(self.client, 'cobranzas:cobro_confirmar', {'items': items, 'pagos': pagos, **extra})
+
+    def _item(self, **kw):
+        base = {'servicio_id': self.fijo.pk, 'monto_servicio': 100, 'monto_adicional': 50, 'canal': 'pagofacil'}
+        base.update(kw)
+        return base
+
+    def test_extraccion_con_id_como_texto_igual_controla_el_efectivo(self):
+        for sid in (self.ex.pk, str(self.ex.pk)):
+            r = self._confirmar([{'servicio_id': sid, 'monto_servicio': 100000000, 'monto_adicional': 0,
+                                  'canal': 'otro'}], [{'metodo': 'transferencia', 'monto': 100000000}])
+            self.assertEqual(r.status_code, 400, r.content)
+            self.assertIn('No hay suficiente efectivo', r.json()['error'])
+        self.assertFalse(Cobro.objects.exists())
+
+    def test_rechaza_pagos_mayores_al_total(self):
+        r = self._confirmar([self._item()], [{'metodo': 'efectivo', 'monto': 1000}])
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('superan el total', r.json()['error'])
+        self.assertEqual(self.turno.total_efectivo(), 0)
+
+    def test_rechaza_metodo_y_canal_inventados(self):
+        r = self._confirmar([self._item()], [{'metodo': 'bitcoin', 'monto': 150}])
+        self.assertEqual(r.status_code, 400)
+        r = self._confirmar([self._item(canal='cualquiera')], [{'metodo': 'efectivo', 'monto': 150}])
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(Cobro.objects.exists())
+
+    def test_rechaza_negativos_texto_e_infinito(self):
+        for malo in (-5000, 'abc', 'Infinity', 'NaN', '1e20'):
+            r = self._confirmar([self._item(monto_servicio=malo)], [{'metodo': 'efectivo', 'monto': 1}])
+            self.assertEqual(r.status_code, 400, (malo, r.content))
+        self.assertFalse(Cobro.objects.exists())
+
+    def test_payload_incompleto_da_400_y_no_500(self):
+        r = self._confirmar([{'monto_servicio': 1}], [{'metodo': 'efectivo', 'monto': 1}])
+        self.assertEqual(r.status_code, 400)
+        r = self._confirmar([self._item()], [{'metodo': 'efectivo', 'monto': 150}], observaciones=None)
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_servicio_inactivo_da_error_json(self):
+        self.fijo.activo = False
+        self.fijo.save()
+        r = self._confirmar([self._item()], [{'metodo': 'efectivo', 'monto': 150}])
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('desactivado', r.json()['error'])
+
+    def test_el_efectivo_que_paga_el_cliente_cuenta_para_la_extraccion(self):
+        # Caja con 1000; extracción de 1500 pagada 1000 por transferencia + 500 en efectivo.
+        r = self._confirmar([{'servicio_id': self.ex.pk, 'monto_servicio': 1500, 'monto_adicional': 0,
+                              'canal': 'otro'}],
+                            [{'metodo': 'transferencia', 'monto': 1000}, {'metodo': 'efectivo', 'monto': 500}])
+        self.assertEqual(r.status_code, 200, r.content)
+
+
+class CajaGrandeEfectivoTests(TestCase):
+    """Caja Grande solo presta EFECTIVO: las transferencias/tarjeta no se pueden entregar en mano."""
+
+    def setUp(self):
+        from .models import CierreDiario
+        self.user = Usuario.objects.create_superuser('cg_test', 'cg@test.local', 'x')
+        self.client.force_login(self.user)
+        hoy = timezone.localdate()
+        CierreDiario.objects.create(fecha_desde=hoy, fecha_hasta=hoy, total_efectivo=D('1000'),
+                                    total_transferencia=D('50000'), total_general=D('51000'))
+        self.turno = Turno.objects.create(monto_inicial=D('0'), cajero=self.user)
+        self.ex = _servicio('EX1', 'EX')
+
+    def _cuerpo(self, monto):
+        return {'items': [{'servicio_id': self.ex.pk, 'monto_servicio': monto, 'monto_adicional': 0,
+                           'canal': 'otro'}],
+                'pagos': [{'metodo': 'transferencia', 'monto': monto}]}
+
+    def test_efectivo_excluye_transferencias(self):
+        from .views_caja_grande import get_efectivo_caja_grande, get_pendiente_caja_grande
+        self.assertEqual(get_efectivo_caja_grande(), D('1000'))
+        self.assertEqual(get_pendiente_caja_grande(), D('51000'))
+
+    def test_extraccion_solo_hasta_el_efectivo_real(self):
+        from .views_caja_grande import get_efectivo_caja_grande
+        self.assertEqual(_post(self.client, 'cobranzas:cobro_confirmar', self._cuerpo(5000)).status_code, 400)
+        r = _post(self.client, 'cobranzas:cobro_confirmar', self._cuerpo(800))
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(get_efectivo_caja_grande(), D('200'))   # 1000 − 800 prestados al turno
+
+
+class EdicionYBorradoTests(TestCase):
+    def setUp(self):
+        from .models import CierreDiario
+        self.CD = CierreDiario
+        self.user = Usuario.objects.create_superuser('ed_test', 'e@test.local', 'x')
+        self.client.force_login(self.user)
+        self.srv = Servicio.objects.create(codigo='ZZ1', descripcion='zz', monto=D('100'), familia='ZZ')
+
+    def _turno_cerrado(self, declarado):
+        t = Turno.objects.create(monto_inicial=D('0'), cajero=self.user)
+        c = _cobro(t, [(self.srv, '100', '50', 'pagofacil')], [('efectivo', '150')])
+        t.estado = Turno.ESTADO_CERRADO
+        t.efectivo_declarado = D(declarado)
+        t.diferencia = D(declarado) - t.efectivo_esperado()
+        t.save()
+        return t, c
+
+    def _cierre(self, **kw):
+        hoy = timezone.localdate()
+        return self.CD.objects.create(fecha_desde=hoy, fecha_hasta=hoy, **kw)
+
+    def _editar(self, cobro, factura, adicional, pago):
+        return _post(self.client, 'cobranzas:cobro_editar', {
+            'items': [{'servicio_id': self.srv.pk, 'monto_servicio': factura, 'monto_adicional': adicional,
+                       'canal': 'pagofacil'}],
+            'pagos': [{'metodo': 'efectivo', 'monto': pago}]}, kwargs={'cobro_id': cobro.pk})
+
+    def test_no_se_edita_un_turno_consolidado(self):
+        t, c = self._turno_cerrado('150')
+        t.cierre_diario = self._cierre()
+        t.save()
+        r = self._editar(c, 200, 50, 250)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(c.items.get().monto_servicio, D('100'))
+
+    def test_editar_un_turno_cerrado_recalcula_su_diferencia(self):
+        t, c = self._turno_cerrado('150')
+        self.assertEqual(t.diferencia, D('0'))
+        r = self._editar(c, 200, 50, 250)
+        self.assertEqual(r.status_code, 200, r.content)
+        t.refresh_from_db()
+        self.assertEqual(t.diferencia, D('-100'))
+        self.assertEqual(t.tipo_diferencia, Turno.TIPO_DIF_FALTANTE)
+
+    def test_editar_rechaza_sobrepago(self):
+        t, c = self._turno_cerrado('150')
+        self.assertEqual(self._editar(c, 100, 50, 999).status_code, 400)
+
+    def test_limpieza_no_baja_las_ganancias_ni_borra_lo_sin_consolidar(self):
+        from .views_cobros import limpiar_cobros_consolidados
+        from .views_ganancias import _totales
+        t, c = self._turno_cerrado('150')
+        t.cierre_diario = self._cierre(total_adicionales=D('50'), total_general=D('150'),
+                                       total_efectivo=D('150'))
+        t.save()
+        t2, c2 = self._turno_cerrado('150')     # sin cierre diario
+        self.assertEqual(_totales()['ganado'], D('100'))
+        ahora = timezone.localtime()
+        borrados, quedan = limpiar_cobros_consolidados(ahora.year, ahora.month)
+        self.assertEqual((borrados, quedan), (1, 1))
+        self.assertTrue(Cobro.objects.filter(pk=c2.pk).exists())
+        self.assertEqual(_totales()['ganado'], D('100'))
+
+    def test_no_se_elimina_un_turno_abierto_ni_uno_consolidado(self):
+        turno = Turno.objects.create(monto_inicial=D('0'), cajero=self.user)
+        r = _post(self.client, 'cobranzas:turnos_eliminar', {'ids': [turno.pk]})
+        self.assertEqual(r.status_code, 400)
+        turno.estado = Turno.ESTADO_CERRADO
+        turno.cierre_diario = self._cierre()
+        turno.save()
+        r = _post(self.client, 'cobranzas:turnos_eliminar', {'ids': [turno.pk]})
+        self.assertEqual(r.status_code, 400)
+        self.assertTrue(Turno.objects.filter(pk=turno.pk).exists())
+
+    def test_no_se_elimina_un_cierre_cuyos_cobros_se_depuraron(self):
+        t, c = self._turno_cerrado('150')
+        cierre = self._cierre(total_general=D('150'), total_adicionales=D('50'))
+        t.cierre_diario = cierre
+        t.save()
+        c.delete()
+        r = _post(self.client, 'cobranzas:cierres_eliminar', {'ids': [cierre.pk]})
+        self.assertEqual(r.status_code, 400)
+        self.assertTrue(self.CD.objects.filter(pk=cierre.pk).exists())
+
+
+class SaldoAFavorYDepositosTests(TestCase):
+    def setUp(self):
+        from datetime import timedelta
+        from .models import DepositoBancario
+        self.DB, self.td = DepositoBancario, timedelta
+        self.user = Usuario.objects.create_superuser('sf_test', 's@test.local', 'x')
+        self.client.force_login(self.user)
+        self.hoy = timezone.localdate()
+        self.d1 = self.DB.objects.create(entidad='pagofacil', fecha=self.hoy - timedelta(days=10),
+                                         monto=D('100'), monto_efectivo_fisico=D('100'), diferencia=D('300'))
+        self.d2 = self.DB.objects.create(entidad='pagofacil', fecha=self.hoy - timedelta(days=5),
+                                         monto=D('100'), monto_efectivo_fisico=D('100'), diferencia=D('500'))
+
+    def _usar(self, monto, dias_atras=0):
+        return _post(self.client, 'cobranzas:depositos_saldo_favor_usar', {
+            'entidad': 'pagofacil', 'fecha': str(self.hoy - self.td(days=dias_atras)),
+            'monto': monto, 'motivo': 'SUBE'})
+
+    def test_no_se_usa_mas_saldo_del_que_hay(self):
+        self.assertEqual(self._usar(600).status_code, 400)
+        self.assertEqual(self._usar(500).status_code, 200)
+        self.assertEqual(self._usar(1).status_code, 400)
+
+    def test_uso_con_fecha_anterior_al_ultimo_deposito_se_rechaza(self):
+        self.assertEqual(self._usar(100, dias_atras=7).status_code, 400)
+
+    def test_deposito_con_fecha_anterior_al_ultimo_se_rechaza(self):
+        r = _post(self.client, 'cobranzas:depositos_registrar', {
+            'entidad': 'pagofacil', 'fecha': str(self.hoy - self.td(days=7)),
+            'monto_efectivo_fisico': 100, 'monto_ya_en_banco': 0, 'recaudaciones_ids': []})
+        self.assertEqual(r.status_code, 400)
+
+    def test_solo_se_elimina_el_ultimo_deposito(self):
+        r = _post(self.client, 'cobranzas:depositos_eliminar', {'ids': [self.d1.pk]})
+        self.assertEqual(r.status_code, 400)
+        r = _post(self.client, 'cobranzas:depositos_eliminar', {'ids': [self.d2.pk]})
+        self.assertEqual(r.status_code, 200)
+
+    def test_ticket_que_no_es_imagen_se_rechaza(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        archivo = SimpleUploadedFile('x.png', b'esto no es una imagen', content_type='image/png')
+        r = self.client.post(reverse('cobranzas:depositos_ticket'),
+                             {'deposito_id': self.d2.pk, 'tipo': 'ticket_1', 'imagen': archivo})
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(self.d2.tickets.exists())
+
+
+class PermisosCajaTests(TestCase):
+    def setUp(self):
+        self.comun = Usuario.objects.create_user('comun_test', 'u@test.local', 'x')
+        self.client.force_login(self.comun)
+
+    def test_usuario_sin_permiso_no_opera_la_caja(self):
+        for nombre in ('cobranzas:caja_abrir', 'cobranzas:cierre_ejecutar',
+                       'cobranzas:ganancias_registrar', 'cobranzas:depositos_registrar',
+                       'cobranzas:cobro_confirmar', 'cobranzas:caja_reabrir_turno'):
+            self.assertEqual(_post(self.client, nombre, {}).status_code, 403, nombre)
+        self.assertFalse(Turno.objects.exists())
+
+    def test_con_el_permiso_si(self):
+        from core.models import UsuarioPermisoOverride
+        UsuarioPermisoOverride.objects.create(usuario=self.comun, permiso='operar_caja', concedido=True)
+        r = _post(self.client, 'cobranzas:caja_abrir', {'monto_inicial': 0})
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_solo_se_reabre_el_ultimo_turno(self):
+        admin = Usuario.objects.create_superuser('adm_test', 'a@test.local', 'x')
+        self.client.force_login(admin)
+        viejo = Turno.objects.create(monto_inicial=D('0'), cajero=admin, estado=Turno.ESTADO_CERRADO)
+        ultimo = Turno.objects.create(monto_inicial=D('0'), cajero=admin, estado=Turno.ESTADO_CERRADO)
+        self.assertEqual(_post(self.client, 'cobranzas:caja_reabrir_turno', {'turno_id': viejo.pk}).status_code, 400)
+        self.assertEqual(_post(self.client, 'cobranzas:caja_reabrir_turno', {'turno_id': 'abc'}).status_code, 400)
+        self.assertEqual(_post(self.client, 'cobranzas:caja_reabrir_turno', {'turno_id': ultimo.pk}).status_code, 200)
+
+
+class SinErrores500Tests(TestCase):
+    """Datos mal formados devuelven 400/404 con mensaje, nunca un error 500."""
+
+    def setUp(self):
+        self.user = Usuario.objects.create_superuser('e500_test', 'x5@test.local', 'x')
+        self.client.force_login(self.user)
+        self.turno = Turno.objects.create(monto_inicial=D('100'), cajero=self.user)
+
+    def test_filtros_get_con_fechas_y_montos_invalidos(self):
+        urls = [
+            ('cobranzas:historial_cobros', {'desde': 'abc', 'hasta': '2026-02-30'}),
+            ('cobranzas:historial_turnos', {'desde': '2026-02-30', 'order_by': 'total_general'}),
+            ('cobranzas:exportar_turnos_csv', {'desde': 'xx'}),
+            ('cobranzas:historial_movimientos', {'desde': 'xx', 'monto_min': 'inf', 'turno': 'abc'}),
+            ('cobranzas:exportar_movimientos_csv', {'hasta': '2026-13-01'}),
+            ('cobranzas:historial_cierres', {'desde': 'xx'}),
+            ('cobranzas:depositos_historial', {'desde': 'xx'}),
+            ('cobranzas:recaudaciones_historial', {'hasta': '2026-02-30'}),
+            ('cobranzas:ganancias_listar', {'desde': '2026-02-30'}),
+            ('cobranzas:recaudaciones_sistema', {'entidad': 'pagofacil', 'fecha': '2026-02-30'}),
+            ('cobranzas:cobro_buscar_servicio', {'q': 'inf'}),
+            ('cobranzas:cobro_buscar_servicio', {'prefijo': 'EX', 'valor': 'nan'}),
+            ('cobranzas:depositos_ticket', {'deposito_id': 'abc', 'tipo': 'ticket_1'}),
+            ('cobranzas:gestion_servicios', {'monto': 'inf'}),
+        ]
+        for nombre, params in urls:
+            r = self.client.get(reverse(nombre), params)
+            self.assertLess(r.status_code, 500, (nombre, params))
+
+    def test_posts_con_datos_rotos(self):
+        casos = [
+            ('cobranzas:caja_retiro', {'tipo': 'retiro', 'motivo': 'x', 'monto': '1e20'}),
+            ('cobranzas:caja_retiro', {'tipo': None, 'motivo': None, 'monto': 'Infinity'}),
+            ('cobranzas:caja_retiro', {'tipo': 'retiro', 'motivo': 'x' * 500, 'monto': 10}),
+            ('cobranzas:recaudaciones_registrar', {'entidad': 'pagofacil', 'fecha': '2026-02-30', 'monto': 10}),
+            ('cobranzas:recaudaciones_registrar', {'entidad': None, 'fecha': None, 'monto': None}),
+            ('cobranzas:recaudaciones_registrar', {'entidad': 'pagofacil', 'fecha': '2026-01-01',
+                                                   'monto': 10, 'id': 'abc'}),
+            ('cobranzas:ganancias_registrar', {'fecha': '2026-02-30', 'persona': 'a', 'motivo': 'b', 'monto': 1}),
+            ('cobranzas:ganancias_registrar', {'fecha': '2026-01-01', 'persona': 'a' * 500, 'motivo': 'b',
+                                               'monto': 1}),
+            ('cobranzas:ganancias_eliminar', {'id': 'abc'}),
+            ('cobranzas:depositos_saldo_favor_eliminar', {'id': 'abc'}),
+            ('cobranzas:depositos_registrar', {'entidad': 'pagofacil', 'fecha': '2026-01-01',
+                                               'monto_efectivo_fisico': 'Infinity'}),
+            ('cobranzas:recaudaciones_comision', {'entidad': 'rapipago', 'monto': '1e20',
+                                                  'vigente_desde': '2026-01-01'}),
+            ('cobranzas:cobros_eliminar', {'ids': '123'}),
+            ('cobranzas:turnos_eliminar', {'ids': {'a': 1}}),
+            ('cobranzas:cierre_previsualizar', {'desde': None, 'hasta': None}),
+        ]
+        for nombre, body in casos:
+            r = _post(self.client, nombre, body)
+            self.assertLess(r.status_code, 500, (nombre, body, r.content[:200]))
+            self.assertGreaterEqual(r.status_code, 400, (nombre, body))
+        # Un JSON que no es un objeto, o que no es UTF-8.
+        for cuerpo in (b'[1, 2]', b'"hola"', b'\xff\xfe'):
+            r = self.client.post(reverse('cobranzas:caja_retiro'), cuerpo, content_type='application/json')
+            self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.turno.retiros.count(), 0)
+
+    def test_ids_como_texto_no_borran_otros_registros(self):
+        otros = [Turno.objects.create(monto_inicial=D('0'), cajero=self.user, estado=Turno.ESTADO_CERRADO)
+                 for _ in range(3)]
+        _post(self.client, 'cobranzas:turnos_eliminar', {'ids': ''.join(str(t.pk) for t in otros)})
+        self.assertEqual(Turno.objects.filter(pk__in=[t.pk for t in otros]).count(), 3)
+
+
+class ConcurrenciaTests(TestCase):
+    def setUp(self):
+        self.user = Usuario.objects.create_superuser('conc_test', 'cc@test.local', 'x')
+        self.client.force_login(self.user)
+
+    def test_la_base_no_permite_dos_turnos_abiertos(self):
+        from django.db import IntegrityError, transaction
+        Turno.objects.create(monto_inicial=D('0'), cajero=self.user)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Turno.objects.create(monto_inicial=D('0'), cajero=self.user)
+
+    def test_abrir_caja_si_ya_hay_una_abierta_da_400(self):
+        Turno.objects.create(monto_inicial=D('0'), cajero=self.user)
+        r = _post(self.client, 'cobranzas:caja_abrir', {'monto_inicial': 0})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Turno.objects.count(), 1)
+
+    def test_el_cierre_diario_no_se_ejecuta_dos_veces_con_los_mismos_turnos(self):
+        from .models import CierreDiario
+        Turno.objects.create(monto_inicial=D('0'), cajero=self.user, estado=Turno.ESTADO_CERRADO)
+        hoy = str(timezone.localdate())
+        cuerpo = {'desde': hoy, 'hasta': hoy, 'efectivo_fisico': 0}
+        self.assertEqual(_post(self.client, 'cobranzas:cierre_ejecutar', cuerpo).status_code, 200)
+        self.assertEqual(_post(self.client, 'cobranzas:cierre_ejecutar', cuerpo).status_code, 400)
+        self.assertEqual(CierreDiario.objects.count(), 1)
+
+    def test_reintentar_un_cobro_con_la_misma_clave_no_lo_duplica(self):
+        turno = Turno.objects.create(monto_inicial=D('0'), cajero=self.user)
+        srv = Servicio.objects.create(codigo='ZZ1', descripcion='zz', monto=D('100'), familia='ZZ')
+        cuerpo = {'items': [{'servicio_id': srv.pk, 'monto_servicio': 100, 'monto_adicional': 50,
+                             'canal': 'pagofacil'}],
+                  'pagos': [{'metodo': 'efectivo', 'monto': 150}], 'clave': 'abc-123'}
+        r1 = _post(self.client, 'cobranzas:cobro_confirmar', cuerpo)
+        r2 = _post(self.client, 'cobranzas:cobro_confirmar', cuerpo)
+        self.assertEqual(r1.status_code, 200, r1.content)
+        self.assertEqual(r2.status_code, 200, r2.content)
+        self.assertEqual(r1.json()['cobro_id'], r2.json()['cobro_id'])
+        self.assertFalse(r1.json()['repetido'])
+        self.assertTrue(r2.json()['repetido'])
+        self.assertEqual(Cobro.objects.count(), 1)
+        self.assertEqual(turno.total_efectivo(), D('150'))
+        # Otra clave = otro cobro.
+        cuerpo['clave'] = 'otra'
+        _post(self.client, 'cobranzas:cobro_confirmar', cuerpo)
+        self.assertEqual(Cobro.objects.count(), 2)
+
+    def test_movimiento_en_turno_que_se_cerro_se_rechaza(self):
+        turno = Turno.objects.create(monto_inicial=D('100'), cajero=self.user)
+        self.assertEqual(_post(self.client, 'cobranzas:caja_cerrar_turno',
+                               {'efectivo_declarado': 100}).status_code, 200)
+        r = _post(self.client, 'cobranzas:caja_retiro', {'tipo': 'retiro', 'motivo': 'x', 'monto': 10})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(turno.retiros.count(), 0)
+
+
+class ServiciosYTramosTests(TestCase):
+    def setUp(self):
+        self.user = Usuario.objects.create_superuser('srv_test', 'srv@test.local', 'x')
+        self.client.force_login(self.user)
+
+    def _tramo(self, codigo, desde, hasta, activo=True):
+        return Servicio.objects.create(codigo=codigo, descripcion=codigo, monto=D('100'), familia='EX',
+                                       tipo_precio=Servicio.TIPO_RANGO, rango_desde=D(desde),
+                                       rango_hasta=D(hasta), activo=activo)
+
+    def _guardar(self, **campos):
+        datos = {'codigo': 'ZZ1', 'descripcion': 'd', 'monto': '100', 'adicional_fijo': '0',
+                 'activo': 'on', 'proveedor': '', 'tipo_precio': 'fijo', 'rango_desde': '', 'rango_hasta': ''}
+        datos.update(campos)
+        return self.client.post(reverse('cobranzas:servicio_acciones'), datos)
+
+    def test_boleta_con_centavos_entre_dos_tramos_va_al_siguiente(self):
+        from .views_cobros import resolver_adicional
+        self._tramo('EX1', '1', '600000')
+        ex2 = self._tramo('EX2', '600001', '700000')
+        r = resolver_adicional('EX', D('600000.50'))
+        self.assertEqual(r['tipo'], 'rango')
+        self.assertEqual(r['servicio'], ex2)
+        self.assertEqual(resolver_adicional('EX', D('600000'))['servicio'].codigo, 'EX1')
+
+    def test_no_se_carga_un_tramo_que_pisa_otro(self):
+        self._tramo('EX1', '1', '600000')
+        r = self._guardar(codigo='EX2', tipo_precio='rango', rango_desde='500000', rango_hasta='700000')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('superpone', json.dumps(r.json(), ensure_ascii=False))
+        r = self._guardar(codigo='EX2', tipo_precio='rango', rango_desde='600001', rango_hasta='700000')
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_no_se_reactiva_un_tramo_que_pisa_otro(self):
+        self._tramo('EX1', '1', '600000')
+        viejo = self._tramo('EX9', '500000', '700000', activo=False)
+        r = self.client.post(reverse('cobranzas:servicio_activar'), {'pk': viejo.pk, 'activo': 'true'})
+        self.assertEqual(r.status_code, 400)
+        viejo.refresh_from_db()
+        self.assertFalse(viejo.activo)
+
+    def test_codigo_se_guarda_en_mayuscula_y_no_se_repite(self):
+        r = self._guardar(codigo='zz5')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(Servicio.objects.filter(codigo='ZZ5').exists())
+        self.assertEqual(self._guardar(codigo='Zz5').status_code, 400)
+        from .views_cobros import resolver_adicional
+        self.assertEqual(resolver_adicional('zz5')['servicio'].codigo, 'ZZ5')
+
+    def test_servicio_con_cobros_no_entra_ni_sale_de_ex(self):
+        ex = self._tramo('EX1', '1', '600000')
+        turno = Turno.objects.create(monto_inicial=D('0'), cajero=self.user)
+        _cobro(turno, [(ex, '1000', '100', 'otro')], [('transferencia', '1100')])
+        r = self._guardar(pk=ex.pk, codigo='ZZ1', tipo_precio='rango', rango_desde='1', rango_hasta='600000')
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Servicio.objects.get(pk=ex.pk).familia, 'EX')
+        self.assertEqual(turno.total_extracciones(), D('1000'))
+        # Sin cobros sí se puede.
+        libre = self._tramo('EX5', '800000', '900000')
+        r = self._guardar(pk=libre.pk, codigo='ZZ7', tipo_precio='rango', rango_desde='1', rango_hasta='10')
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_csv_con_tramos_superpuestos_no_importa_nada(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self._tramo('EX1', '1', '600000')
+        csv_ = ('codigo,descripcion,monto,tipo_precio,rango_desde,rango_hasta\n'
+                'EX2,tramo,100,rango,550000,700000\n'
+                'ZZ3,fijo,50,fijo,,\n')
+        r = self.client.post(reverse('cobranzas:servicio_importar'),
+                             {'archivo': SimpleUploadedFile('s.csv', csv_.encode('utf-8'))})
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertFalse(Servicio.objects.filter(codigo__in=['EX2', 'ZZ3']).exists())
+
+    def test_csv_no_cambia_la_familia_ex_de_un_servicio_con_cobros(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        ex = self._tramo('EX1', '1', '600000')
+        turno = Turno.objects.create(monto_inicial=D('0'), cajero=self.user)
+        _cobro(turno, [(ex, '1000', '100', 'otro')], [('transferencia', '1100')])
+        csv_ = ('codigo,descripcion,monto,familia,tipo_precio,rango_desde,rango_hasta\n'
+                'EX1,tramo,100,OTRA,rango,1,600000\n')
+        r = self.client.post(reverse('cobranzas:servicio_importar'),
+                             {'archivo': SimpleUploadedFile('s.csv', csv_.encode('utf-8'))})
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(Servicio.objects.get(pk=ex.pk).familia, 'EX')
+
+
+class EsperadoCierreDiarioTests(TestCase):
+    def setUp(self):
+        self.user = Usuario.objects.create_superuser('cd_test', 'cd@test.local', 'x')
+        self.client.force_login(self.user)
+        self.srv = Servicio.objects.create(codigo='ZZ1', descripcion='zz', monto=D('100'), familia='ZZ')
+
+    def _turno(self, fondo, cobrado, declarado):
+        t = Turno.objects.create(monto_inicial=D(fondo), cajero=self.user)
+        _cobro(t, [(self.srv, cobrado, '0', 'pagofacil')], [('efectivo', cobrado)])
+        t.estado = Turno.ESTADO_CERRADO
+        t.efectivo_declarado = D(declarado)
+        t.diferencia = D(declarado) - t.efectivo_esperado()
+        t.save()
+        return t
+
+    def test_fondo_agregado_entre_turnos_no_es_un_sobrante(self):
+        from .models import CierreDiario
+        self._turno('1000', '500', '1500')    # cierra justo
+        self._turno('2000', '300', '2300')    # abrió con $500 más que lo que dejó el 1ro; cierra justo
+        hoy = str(timezone.localdate())
+        r = _post(self.client, 'cobranzas:cierre_previsualizar', {'desde': hoy, 'hasta': hoy})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['efectivo_esperado'], 2300.0)     # antes: 1000 + 800 = 1800
+        self.assertEqual(r.json()['ajuste_entre_turnos'], 500.0)
+        r = _post(self.client, 'cobranzas:cierre_ejecutar', {'desde': hoy, 'hasta': hoy, 'efectivo_fisico': 2300})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(CierreDiario.objects.get().diferencia_caja, D('0'))
+
+    def test_la_diferencia_del_dia_es_la_suma_de_los_turnos(self):
+        from .models import CierreDiario
+        self._turno('1000', '500', '1450')    # faltan 50
+        self._turno('1450', '300', '1730')    # faltan 20
+        hoy = str(timezone.localdate())
+        _post(self.client, 'cobranzas:cierre_ejecutar', {'desde': hoy, 'hasta': hoy, 'efectivo_fisico': 1730})
+        self.assertEqual(CierreDiario.objects.get().diferencia_caja, D('-70'))

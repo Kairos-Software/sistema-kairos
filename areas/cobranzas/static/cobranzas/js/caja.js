@@ -144,7 +144,8 @@ document.addEventListener('DOMContentLoaded', function () {
     let editandoId = null;
 
     function escAttr(str) {
-        return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     document.querySelectorAll('.caja-tipo-btn').forEach(btn => {
@@ -204,7 +205,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="caja-retiro-item ${esIngreso ? 'caja-mov-ingreso' : 'caja-mov-retiro'}" data-id="${r.id}">
                 <span class="caja-mov-tipo-pill">${esIngreso ? 'Ingreso' : 'Retiro'}</span>
                 <div class="caja-retiro-info">
-                    <span class="caja-retiro-motivo">${r.motivo}</span>
+                    <span class="caja-retiro-motivo">${escAttr(r.motivo)}</span>
                     <span class="caja-retiro-fecha">${r.fecha}</span>
                 </div>
                 <strong class="caja-retiro-monto">${esIngreso ? '+' : '−'}${fmt(r.monto)}</strong>
@@ -440,7 +441,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const filasT = data.turnos.map(t =>
             `<tr>
                 <td>#${t.numero}</td>
-                <td>${t.cajero}</td>
+                <td>${String(t.cajero ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
                 <td>${t.fecha}</td>
                 <td>${fmt(t.monto_inicial)}</td>
                 <td>${fmt(t.ef_esperado)}</td>
@@ -463,6 +464,9 @@ document.addEventListener('DOMContentLoaded', function () {
                         <div class="caja-eq-row caja-eq-mas"><span>Ingresos de caja</span><strong>${fmt(data.total_ingresos)}</strong></div>
                         <div class="caja-eq-row caja-eq-menos"><span>Retiros de caja</span><strong>${fmt(data.total_retiros)}</strong></div>
                         <div class="caja-eq-row caja-eq-menos"><span>Extracciones entregadas</span><strong>${fmt(data.total_extracciones)}</strong></div>
+                        ${Math.abs(data.ajuste_entre_turnos || 0) >= 0.01 ? `
+                        <div class="caja-eq-row ${data.ajuste_entre_turnos > 0 ? 'caja-eq-mas' : 'caja-eq-menos'}" title="Fondo con que abrió cada turno menos lo que se contó al cerrar el anterior">
+                            <span>Efectivo ${data.ajuste_entre_turnos > 0 ? 'agregado' : 'sacado'} entre turnos</span><strong>${fmt(Math.abs(data.ajuste_entre_turnos))}</strong></div>` : ''}
                         <div class="caja-eq-row caja-eq-total"><span>Efectivo esperado</span><strong>${fmt(data.efectivo_esperado)}</strong></div>
                     </div>
                 </div>

@@ -1,3 +1,9 @@
+// Escapa texto antes de meterlo en innerHTML (código/descripción los carga un usuario).
+function escHtml(str) {
+    return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 document.addEventListener('DOMContentLoaded', function () {
 
     // ─── Helpers ────────────────────────────────────────────────────────────
@@ -576,7 +582,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         ${servicio.activo ? 'Desactivar' : 'Activar'}
                     </button>` : ''}
                     ${puedeEliminar ? `
-                    <button class="btn-accion btn-eliminar" data-id="${servicio.id}" data-codigo="${servicio.codigo}">Eliminar</button>
+                    <button class="btn-accion btn-eliminar" data-id="${servicio.id}" data-codigo="${escHtml(servicio.codigo)}">Eliminar</button>
                     ` : ''}
                 </div>
             </td>` : '';
@@ -595,8 +601,8 @@ document.addEventListener('DOMContentLoaded', function () {
         tr.dataset.search        = `${servicio.codigo.toLowerCase()} ${servicio.descripcion.toLowerCase()} ${(servicio.proveedor || '').toLowerCase()}`;
 
         tr.innerHTML = `
-            <td><span class="codigo-badge">${servicio.codigo}</span></td>
-            <td>${servicio.descripcion}</td>
+            <td><span class="codigo-badge">${escHtml(servicio.codigo)}</span></td>
+            <td>${escHtml(servicio.descripcion)}</td>
             <td><strong>$${montoFmt}</strong></td>
             <td>${rangoCell}</td>
             <td>${proveedor}</td>

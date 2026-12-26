@@ -11,19 +11,24 @@ CAMBIO: resolver_adicional ahora consulta los campos estructurados
 """
 import json
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views import View
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q, Sum
 
 from .models import Servicio, Cobro, ItemCobro, PagoCobro, Turno, ExtraccionCajaGrande
-from .views_caja import get_turno_abierto
-from .views_caja_grande import get_pendiente_caja_grande
+from .permisos_cobranzas import PERM_OPERAR_CAJA, sin_permiso
+from .validacion import (
+    DatoInvalido, cargar_json, fecha_filtro, lista_ids, numero_filtro, parse_monto, texto,
+)
+from .views_caja import get_turno_abierto, resincronizar_turno_cerrado
+from .views_caja_grande import get_efectivo_caja_grande
 
 
 def _parse_cantidad(valor):
@@ -78,16 +83,15 @@ def indice_item_redondeo(cantidades) -> int:
     return len(cantidades) - 1
 
 
-def _aplicar_redondeo(items_data, redondeo: Decimal):
-    """Suma el redondeo al monto_adicional (total de línea) de un ítem del payload."""
-    for item in items_data:
-        item['monto_redondeo'] = '0'
-    if redondeo <= 0 or not items_data:
+def _aplicar_redondeo(items, redondeo: Decimal):
+    """Suma el redondeo al monto_adicional (total de línea) de un ítem ya normalizado."""
+    for item in items:
+        item['monto_redondeo'] = Decimal('0')
+    if redondeo <= 0 or not items:
         return
-    idx = indice_item_redondeo([_parse_cantidad(i.get('cantidad')) for i in items_data])
-    item = items_data[idx]
-    item['monto_adicional'] = str(Decimal(str(item.get('monto_adicional', 0) or 0)) + redondeo)
-    item['monto_redondeo'] = str(redondeo)
+    idx = indice_item_redondeo([i['cantidad'] for i in items])
+    items[idx]['monto_adicional'] += redondeo
+    items[idx]['monto_redondeo'] = redondeo
 
 
 def _redondeo_item_editado(item) -> Decimal:
@@ -101,6 +105,111 @@ def _redondeo_item_editado(item) -> Decimal:
     except (InvalidOperation, ValueError):
         return Decimal('0')
     return min(max(r, Decimal('0')), max(adic, Decimal('0')))
+
+
+# ═══════════════════════════════════════════════════════════
+# VALIDACIÓN DEL PAYLOAD DE UN COBRO
+#
+# Todo lo que manda el navegador se valida acá antes de tocar la base:
+# montos numéricos, no negativos y que entren en la columna; servicio
+# existente (y activo); canal y método de pago de las listas válidas.
+# Sin esto el servidor guardaba montos negativos, métodos inventados (que
+# ningún total cuenta) o se caía con un error 500.
+# ═══════════════════════════════════════════════════════════
+
+CANALES_VALIDOS = {c for c, _ in ItemCobro.CANALES}
+METODOS_VALIDOS = {m for m, _ in PagoCobro.METODOS}
+
+# Error de validación con un mensaje para mostrarle al cajero.
+CobroInvalido = DatoInvalido
+
+
+def normalizar_cobro(data, servicios_permitidos_inactivos=()):
+    """
+    Valida el JSON de un cobro (alta o edición) y devuelve
+    (items, pagos, observaciones) con Decimal y el Servicio ya resuelto.
+
+    servicios_permitidos_inactivos: ids de servicio que se aceptan aunque
+    estén desactivados (al editar un cobro viejo que ya los usaba).
+    """
+    if not isinstance(data, dict):
+        raise CobroInvalido('JSON inválido.')
+    items_raw = data.get('items') or []
+    pagos_raw = data.get('pagos') or []
+    if not isinstance(items_raw, list) or not isinstance(pagos_raw, list):
+        raise CobroInvalido('Formato de cobro inválido.')
+    if not items_raw:
+        raise CobroInvalido('No hay ítems en el cobro.')
+
+    observaciones = data.get('observaciones') or ''
+    if not isinstance(observaciones, str):
+        observaciones = str(observaciones)
+
+    items = []
+    for n, it in enumerate(items_raw, start=1):
+        if not isinstance(it, dict):
+            raise CobroInvalido(f'Boleta {n}: formato inválido.')
+        try:
+            servicio_id = int(it.get('servicio_id'))
+        except (TypeError, ValueError):
+            raise CobroInvalido(f'Boleta {n}: falta el servicio.')
+        canal = it.get('canal') or ItemCobro.CANAL_PAGOFACIL
+        if canal not in CANALES_VALIDOS:
+            raise CobroInvalido(f'Boleta {n}: canal inválido.')
+        items.append({
+            'servicio_id':     servicio_id,
+            'monto_servicio':  parse_monto(it.get('monto_servicio'), f'Boleta {n} (factura)'),
+            'monto_adicional': parse_monto(it.get('monto_adicional'), f'Boleta {n} (adicional)'),
+            'monto_redondeo_raw': it.get('monto_redondeo'),
+            'cantidad':        _parse_cantidad(it.get('cantidad')),
+            'canal':           canal,
+        })
+
+    pagos = []
+    for n, p in enumerate(pagos_raw, start=1):
+        if not isinstance(p, dict):
+            raise CobroInvalido(f'Pago {n}: formato inválido.')
+        monto = parse_monto(p.get('monto'), f'Pago {n}')
+        if monto == 0:
+            continue
+        if p.get('metodo') not in METODOS_VALIDOS:
+            raise CobroInvalido(f'Pago {n}: método de pago inválido.')
+        pagos.append({'metodo': p['metodo'], 'monto': monto})
+    if not pagos:
+        raise CobroInvalido('Debe registrar al menos un método de pago.')
+
+    servicios = Servicio.objects.in_bulk({i['servicio_id'] for i in items})
+    for n, it in enumerate(items, start=1):
+        s = servicios.get(it['servicio_id'])
+        if s is None:
+            raise CobroInvalido(f'Boleta {n}: el servicio no existe.')
+        if not s.activo and s.pk not in servicios_permitidos_inactivos:
+            raise CobroInvalido(f'Boleta {n}: el servicio {s.codigo} está desactivado.')
+        it['servicio'] = s
+
+    return items, pagos, observaciones.strip()
+
+
+def controlar_pagos(items, pagos):
+    """Los pagos tienen que ser EXACTAMENTE el total (el vuelto no se registra)."""
+    total_items = sum((i['monto_servicio'] + i['monto_adicional'] for i in items), Decimal('0'))
+    total_pagos = sum((p['monto'] for p in pagos), Decimal('0'))
+    if total_pagos < total_items:
+        raise CobroInvalido(
+            f'Los pagos (${total_pagos:,.2f}) no cubren el total (${total_items:,.2f}).')
+    if total_pagos > total_items:
+        raise CobroInvalido(
+            f'Los pagos (${total_pagos:,.2f}) superan el total (${total_items:,.2f}) por '
+            f'${total_pagos - total_items:,.2f}. El vuelto no se registra: cargá solo lo que '
+            f'cubre el total. Si redondeaste, usá "Redondear total".')
+
+
+def _es_extraccion(item) -> bool:
+    return (item['servicio'].familia or '').strip().upper() == 'EX'
+
+
+def total_extraccion(items) -> Decimal:
+    return sum((i['monto_servicio'] for i in items if _es_extraccion(i)), Decimal('0'))
 
 
 # ═══════════════════════════════════════════════════════════
@@ -124,23 +233,34 @@ def resolver_adicional(clave: str, valor_boleta=None):
 
     # Código exacto de un servicio fijo (ej. "ACN2", "EC1") → directo.
     exacto_fijo = Servicio.objects.filter(
-        activo=True, codigo=clave, tipo_precio=Servicio.TIPO_FIJO,
+        activo=True, codigo__iexact=clave, tipo_precio=Servicio.TIPO_FIJO,
     ).first()
     if exacto_fijo:
         return {'servicio': exacto_fijo, 'tipo': 'fijo'}
 
     familia = clave
     fijos = list(Servicio.objects.filter(
-        activo=True, familia=familia, tipo_precio=Servicio.TIPO_FIJO,
+        activo=True, familia__iexact=familia, tipo_precio=Servicio.TIPO_FIJO,
     ))
     rangos_familia = Servicio.objects.filter(
-        activo=True, familia=familia, tipo_precio=Servicio.TIPO_RANGO,
+        activo=True, familia__iexact=familia, tipo_precio=Servicio.TIPO_RANGO,
     )
 
     if valor_boleta is not None:
         rangos_coinciden = list(rangos_familia.filter(
             rango_desde__lte=valor_boleta, rango_hasta__gte=valor_boleta,
         ))
+        if not rangos_coinciden:
+            # Los tramos se cargan con límites enteros ("hasta $600.000" /
+            # "desde $600.001"), pero las boletas tienen centavos: $600.000,50
+            # no entraba en ninguno. Si el importe cae en ese hueco de menos de
+            # $1 antes del inicio de un tramo, corresponde a ese tramo (ya pasó
+            # el "hasta" del anterior).
+            rangos_coinciden = list(rangos_familia.filter(
+                rango_desde__gt=valor_boleta,
+                rango_desde__lt=Decimal(str(valor_boleta)) + 1,
+                rango_hasta__gte=valor_boleta,
+            ))
         if len(rangos_coinciden) == 1:
             return {'servicio': rangos_coinciden[0], 'tipo': 'rango'}
         if len(rangos_coinciden) > 1:
@@ -171,36 +291,40 @@ def resolver_adicional(clave: str, valor_boleta=None):
 # depositado). Si tampoco alcanza ahí, se rechaza el cobro.
 # ═══════════════════════════════════════════════════════════
 
-def _verificar_extraccion_caja_grande(turno, items_data):
+def _verificar_extraccion_caja_grande(turno, items, pagos=()):
     """
     Devuelve (monto_cubierto_por_caja_grande, efectivo_turno_antes, error).
     - error es un string si el cobro debe rechazarse (no hay efectivo
       suficiente ni en la caja del turno ni en Caja Grande).
-    - Si no hay extracción en items_data, o la caja del turno ya alcanza
+    - Si no hay extracción en items, o la caja del turno ya alcanza
       sola, devuelve (Decimal('0'), efectivo_turno, None).
+
+    `items` son los ítems ya normalizados (con el Servicio resuelto), así
+    que el control no depende de si el navegador mandó el id como número
+    o como texto. El efectivo que el cliente paga en ESTE mismo cobro
+    también entra a la caja, así que cuenta como disponible.
     """
-    ids = [i.get('servicio_id') for i in items_data if i.get('servicio_id')]
-    familias = dict(Servicio.objects.filter(pk__in=ids).values_list('pk', 'familia'))
-
-    monto_extraccion = sum(
-        (Decimal(str(i.get('monto_servicio', 0) or 0))
-         for i in items_data
-         if (familias.get(i.get('servicio_id')) or '').strip().upper() == 'EX'),
-        Decimal('0')
-    )
-
+    monto_extraccion = total_extraccion(items)
     efectivo_turno = turno.efectivo_esperado()
 
     if monto_extraccion <= 0:
         return Decimal('0'), efectivo_turno, None
 
-    faltante = monto_extraccion - efectivo_turno
+    efectivo_del_cobro = sum(
+        (p['monto'] for p in pagos if p['metodo'] == PagoCobro.METODO_EFECTIVO), Decimal('0'))
+    disponible_turno = efectivo_turno + efectivo_del_cobro
+
+    faltante = monto_extraccion - disponible_turno
     if faltante <= 0:
         return Decimal('0'), efectivo_turno, None
 
-    pendiente_cg = get_pendiente_caja_grande()
+    # Si la caja del turno ya está en negativo, Caja Grande tiene que cubrir
+    # solo la extracción (lo negativo previo ya se cubrió antes o es un
+    # descuadre a revisar), nunca más que el monto extraído.
+    faltante = min(faltante, monto_extraccion)
+    pendiente_cg = get_efectivo_caja_grande()
     if pendiente_cg < faltante:
-        max_extraible = efectivo_turno + pendiente_cg
+        max_extraible = max(disponible_turno, Decimal('0')) + max(pendiente_cg, Decimal('0'))
         if max_extraible < 0:
             max_extraible = Decimal('0')
         return None, efectivo_turno, (
@@ -219,13 +343,13 @@ def _verificar_extraccion_caja_grande(turno, items_data):
 def _qs_por_filtros(filtros: dict):
     qs = Cobro.objects.filter(estado=Cobro.ESTADO_CERRADO)
 
-    desde     = (filtros.get('desde')     or '').strip()
-    hasta     = (filtros.get('hasta')     or '').strip()
-    usuario   = (filtros.get('usuario')   or '').strip()
-    metodo    = (filtros.get('metodo')    or '').strip()
-    codigo    = (filtros.get('codigo')    or '').strip()
-    monto_min = (filtros.get('monto_min') or '').strip()
-    monto_max = (filtros.get('monto_max') or '').strip()
+    desde     = fecha_filtro(filtros.get('desde'))
+    hasta     = fecha_filtro(filtros.get('hasta'))
+    usuario   = texto(filtros.get('usuario'))
+    metodo    = texto(filtros.get('metodo'))
+    codigo    = texto(filtros.get('codigo'))
+    monto_min = texto(filtros.get('monto_min'))
+    monto_max = texto(filtros.get('monto_max'))
 
     if desde:
         qs = qs.filter(fecha_cierre__date__gte=desde)
@@ -237,16 +361,10 @@ def _qs_por_filtros(filtros: dict):
         qs = qs.filter(pagos__metodo=metodo)
     if codigo:
         qs = qs.filter(items__servicio__codigo__icontains=codigo)
-    if monto_min:
-        try:
-            qs = qs.filter(items__monto_servicio__gte=float(monto_min))
-        except ValueError:
-            pass
-    if monto_max:
-        try:
-            qs = qs.filter(items__monto_servicio__lte=float(monto_max))
-        except ValueError:
-            pass
+    if numero_filtro(monto_min) is not None:
+        qs = qs.filter(items__monto_servicio__gte=numero_filtro(monto_min))
+    if numero_filtro(monto_max) is not None:
+        qs = qs.filter(items__monto_servicio__lte=numero_filtro(monto_max))
 
     return qs.distinct()
 
@@ -285,9 +403,8 @@ class BuscarServicioAjax(LoginRequiredMixin, View):
         if prefijo:
             valor = None
             if valor_raw:
-                try:
-                    valor = float(valor_raw.replace(',', '.'))
-                except ValueError:
+                valor = numero_filtro(valor_raw)
+                if valor is None:
                     return JsonResponse({'error': 'El valor de boleta debe ser un número.'}, status=400)
 
             resultado = resolver_adicional(prefijo, valor)
@@ -344,13 +461,13 @@ class BuscarServicioAjax(LoginRequiredMixin, View):
             return JsonResponse({'servicios': []})
 
         qs = Servicio.objects.filter(activo=True)
-        try:
-            monto_val = float(q.replace(',', '.'))
+        monto_val = numero_filtro(q)
+        if monto_val is not None:
             qs = qs.filter(
                 Q(codigo__icontains=q) | Q(descripcion__icontains=q) |
                 Q(proveedor__icontains=q) | Q(monto=monto_val)
             )
-        except ValueError:
+        else:
             qs = qs.filter(
                 Q(codigo__icontains=q) | Q(descripcion__icontains=q) | Q(proveedor__icontains=q)
             )
@@ -363,88 +480,80 @@ class BuscarServicioAjax(LoginRequiredMixin, View):
 
 class ConfirmarCobroAjax(LoginRequiredMixin, View):
     def post(self, request):
-        # ── Verificar turno abierto ──────────────────────────
-        turno = get_turno_abierto()
-        if not turno:
-            return JsonResponse({
-                'error': 'No hay caja abierta. Abrí la caja antes de registrar cobros.',
-                'sin_turno': True,
-            }, status=400)
+        denegado = sin_permiso(request.user, PERM_OPERAR_CAJA)
+        if denegado:
+            return denegado
+
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
         try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
-
-        items_data    = data.get('items', [])
-        pagos_data    = data.get('pagos', [])
-        observaciones = data.get('observaciones', '').strip()
-
-        if not items_data:
-            return JsonResponse({'error': 'No hay ítems en el cobro.'}, status=400)
-        if not pagos_data:
-            return JsonResponse({'error': 'Debe registrar al menos un método de pago.'}, status=400)
-
-        try:
+            items, pagos, observaciones = normalizar_cobro(data)
             redondeo = _parse_redondeo(data.get('redondeo'))
-        except ValueError as e:
-            return JsonResponse({'error': str(e)}, status=400)
-        if redondeo > 0:
             total_sin_redondeo = sum(
-                Decimal(str(i.get('monto_servicio', 0) or 0)) + Decimal(str(i.get('monto_adicional', 0) or 0))
-                for i in items_data
-            )
+                (i['monto_servicio'] + i['monto_adicional'] for i in items), Decimal('0'))
             if redondeo > total_sin_redondeo:
-                return JsonResponse({
-                    'error': 'El redondeo no puede ser mayor que el total de las boletas. '
-                             'Si el cliente pagó con un billete más grande, eso es vuelto, no redondeo.'
-                }, status=400)
-        # El redondeo pasa a ser parte del adicional de un ítem (nunca de la factura).
-        _aplicar_redondeo(items_data, redondeo)
+                raise CobroInvalido(
+                    'El redondeo no puede ser mayor que el total de las boletas. '
+                    'Si el cliente pagó con un billete más grande, eso es vuelto, no redondeo.')
+            # El redondeo pasa a ser parte del adicional de un ítem (nunca de la factura).
+            _aplicar_redondeo(items, redondeo)
+            controlar_pagos(items, pagos)
+        except ValueError as e:  # CobroInvalido o el de _parse_redondeo
+            return JsonResponse({'error': str(e)}, status=400)
 
-        total_items = sum(
-            float(i.get('monto_servicio', 0)) + float(i.get('monto_adicional', 0))
-            for i in items_data
-        )
-        total_pagos = sum(float(p.get('monto', 0)) for p in pagos_data)
-
-        if round(total_pagos, 2) < round(total_items, 2):
-            return JsonResponse({
-                'error': f'Los pagos (${total_pagos:,.2f}) no cubren el total (${total_items:,.2f}).'
-            }, status=400)
-
-        monto_cg, efectivo_turno_antes, error_extraccion = _verificar_extraccion_caja_grande(turno, items_data)
-        if error_extraccion:
-            return JsonResponse({'error': error_extraccion}, status=400)
+        # Clave que genera el navegador para este cobro (ver Cobro.clave_idempotencia).
+        clave = texto(data.get('clave'))[:64] or None
 
         with transaction.atomic():
+            # El turno se bloquea mientras se registra el cobro: dos cobros
+            # simultáneos (ej. dos extracciones) no pueden pasar los dos el
+            # control de efectivo con el mismo saldo de caja.
+            turno = (Turno.objects.select_for_update()
+                     .filter(estado=Turno.ESTADO_ABIERTO).order_by('-fecha_apertura').first())
+
+            # ¿Es un reintento de un cobro que ya se guardó (se cortó la red
+            # antes de que llegara la respuesta)? Se devuelve el mismo cobro.
+            if clave:
+                ya_guardado = Cobro.objects.filter(clave_idempotencia=clave).first()
+                if ya_guardado:
+                    usado_cg = (ya_guardado.extracciones_caja_grande
+                                .aggregate(t=Sum('monto'))['t'] or Decimal('0'))
+                    return _respuesta_cobro(ya_guardado, usado_cg, repetido=True)
+
+            if not turno:
+                return JsonResponse({
+                    'error': 'No hay caja abierta. Abrí la caja antes de registrar cobros.',
+                    'sin_turno': True,
+                }, status=400)
+
+            monto_cg, efectivo_turno_antes, error_extraccion = _verificar_extraccion_caja_grande(
+                turno, items, pagos)
+            if error_extraccion:
+                return JsonResponse({'error': error_extraccion}, status=400)
+
             cobro = Cobro.objects.create(
                 turno=turno,
                 estado=Cobro.ESTADO_CERRADO,
                 fecha_cierre=timezone.now(),
                 creado_por=request.user,
                 observaciones=observaciones,
+                clave_idempotencia=clave,
             )
-            for orden, item in enumerate(items_data):
-                servicio = get_object_or_404(Servicio, pk=item['servicio_id'], activo=True)
+            for orden, item in enumerate(items):
                 ItemCobro.objects.create(
                     cobro=cobro,
-                    servicio=servicio,
-                    monto_servicio=item.get('monto_servicio', 0),
-                    monto_adicional=item.get('monto_adicional', 0),
-                    monto_redondeo=item.get('monto_redondeo', 0),
-                    cantidad=_parse_cantidad(item.get('cantidad')),
-                    canal=item.get('canal', ItemCobro.CANAL_PAGOFACIL),
+                    servicio=item['servicio'],
+                    monto_servicio=item['monto_servicio'],
+                    monto_adicional=item['monto_adicional'],
+                    monto_redondeo=item['monto_redondeo'],
+                    cantidad=item['cantidad'],
+                    canal=item['canal'],
                     orden=orden,
                 )
-            for pago in pagos_data:
-                monto_pago = float(pago.get('monto', 0))
-                if monto_pago > 0:
-                    PagoCobro.objects.create(
-                        cobro=cobro,
-                        metodo=pago['metodo'],
-                        monto=monto_pago,
-                    )
+            for pago in pagos:
+                PagoCobro.objects.create(cobro=cobro, metodo=pago['metodo'], monto=pago['monto'])
             if monto_cg > 0:
                 ExtraccionCajaGrande.objects.create(
                     cobro=cobro,
@@ -457,19 +566,25 @@ class ConfirmarCobroAjax(LoginRequiredMixin, View):
             from .views_recaudaciones import recalcular_redondeo_recaudaciones
             recalcular_redondeo_recaudaciones([timezone.localtime(cobro.fecha_cierre).date()])
 
-        totales_por_metodo = {p.get_metodo_display(): float(p.monto) for p in cobro.pagos.all()}
-        return JsonResponse({
-            'success':           True,
-            'cobro_id':          cobro.pk,
-            'total_general':     float(cobro.total_general()),
-            'total_boletas':     float(cobro.total_boletas()),
-            'total_adicionales': float(cobro.total_adicionales()),
-            'redondeo':          float(cobro.total_redondeo()),
-            'pagos':             totales_por_metodo,
-            'fecha':             cobro.fecha_cierre.strftime('%d/%m/%Y %H:%M'),
-            'turno_numero':      turno.numero,
-            'monto_caja_grande_usado': float(monto_cg),
-        })
+        return _respuesta_cobro(cobro, monto_cg)
+
+
+def _respuesta_cobro(cobro, monto_cg, repetido=False):
+    totales_por_metodo = {p.get_metodo_display(): float(p.monto) for p in cobro.pagos.all()}
+    return JsonResponse({
+        'success':           True,
+        'cobro_id':          cobro.pk,
+        'total_general':     float(cobro.total_general()),
+        'total_boletas':     float(cobro.total_boletas()),
+        'total_adicionales': float(cobro.total_adicionales()),
+        'redondeo':          float(cobro.total_redondeo()),
+        'pagos':             totales_por_metodo,
+        'fecha':             timezone.localtime(cobro.fecha_cierre).strftime('%d/%m/%Y %H:%M'),
+        'turno_numero':      cobro.turno.numero if cobro.turno_id else None,
+        'monto_caja_grande_usado': float(monto_cg),
+        # True = era un reintento de un cobro que ya estaba guardado.
+        'repetido':          repetido,
+    })
 
 
 class HistorialCobrosView(LoginRequiredMixin, View):
@@ -481,8 +596,8 @@ class HistorialCobrosView(LoginRequiredMixin, View):
             .prefetch_related('items__servicio', 'pagos')
         )
 
-        desde       = request.GET.get('desde',   '').strip()
-        hasta       = request.GET.get('hasta',   '').strip()
+        desde       = fecha_filtro(request.GET.get('desde'))
+        hasta       = fecha_filtro(request.GET.get('hasta'))
         usuario     = request.GET.get('usuario', '').strip()
         metodos_sel = request.GET.getlist('metodos')
         canales_sel = request.GET.getlist('canales')
@@ -574,44 +689,21 @@ class EditarCobroAjax(LoginRequiredMixin, View):
                 status=403,
             )
 
-        # ── Cobro ─────────────────────────────────────────────────────────────
-        cobro = get_object_or_404(Cobro, pk=cobro_id, estado=Cobro.ESTADO_CERRADO)
-
         # ── Parse body ────────────────────────────────────────────────────────
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
+        if not isinstance(data, dict):
             return JsonResponse({'error': 'JSON inválido.'}, status=400)
 
-        items_data    = data.get('items', [])
-        pagos_data    = data.get('pagos', [])
-        observaciones = data.get('observaciones', '').strip()
-        fecha_raw     = (data.get('fecha_cierre') or '').strip()
-
-        # ── Validaciones básicas ──────────────────────────────────────────────
-        if not items_data:
-            return JsonResponse({'error': 'El cobro debe tener al menos un ítem.'}, status=400)
-        if not pagos_data:
-            return JsonResponse({'error': 'Debe registrar al menos un método de pago.'}, status=400)
-
-        total_items = sum(
-            float(i.get('monto_servicio', 0)) + float(i.get('monto_adicional', 0))
-            for i in items_data
-        )
-        total_pagos = sum(float(p.get('monto', 0)) for p in pagos_data)
-
-        if round(total_pagos, 2) < round(total_items, 2):
-            return JsonResponse({
-                'error': (
-                    f'Los pagos (${total_pagos:,.2f}) no cubren el total '
-                    f'(${total_items:,.2f}).'
-                )
-            }, status=400)
-
         # ── Validar y parsear fecha ───────────────────────────────────────────
+        fecha_raw = data.get('fecha_cierre') or ''
         nueva_fecha = None
         if fecha_raw:
-            nueva_fecha = parse_datetime(fecha_raw)
+            try:
+                nueva_fecha = parse_datetime(str(fecha_raw).strip())
+            except ValueError:
+                nueva_fecha = None
             if nueva_fecha is None:
                 return JsonResponse(
                     {'error': 'Formato de fecha inválido. Usá YYYY-MM-DDTHH:MM.'},
@@ -620,38 +712,86 @@ class EditarCobroAjax(LoginRequiredMixin, View):
             if timezone.is_naive(nueva_fecha):
                 nueva_fecha = timezone.make_aware(nueva_fecha)
 
-        fecha_anterior = timezone.localtime(cobro.fecha_cierre).date() if cobro.fecha_cierre else None
-
         # ── Transacción: reemplazar ítems y pagos ─────────────────────────────
         with transaction.atomic():
+            cobro = get_object_or_404(
+                Cobro.objects.select_for_update(), pk=cobro_id, estado=Cobro.ESTADO_CERRADO)
+            turno = (Turno.objects.select_for_update().get(pk=cobro.turno_id)
+                     if cobro.turno_id else None)
+
+            # Un turno incluido en un cierre diario quedó consolidado: el cierre
+            # guarda sus totales y de ahí salen Caja Grande y Ganancias. Editarlo
+            # dejaría esos números distintos a los cobros.
+            if turno and turno.cierre_diario_id:
+                return JsonResponse({
+                    'error': f'Este cobro es del turno #{turno.numero}, que ya está incluido en el '
+                             f'Cierre #{turno.cierre_diario_id}. Los turnos consolidados no se pueden '
+                             f'modificar: para corregir la factura usá "Corregir boletas" en Recaudaciones, '
+                             f'o eliminá el cierre diario y volvé a hacerlo.'
+                }, status=400)
+
+            servicios_actuales = set(cobro.items.values_list('servicio_id', flat=True))
+            try:
+                items, pagos, observaciones = normalizar_cobro(
+                    data, servicios_permitidos_inactivos=servicios_actuales)
+                for it in items:
+                    # El redondeo viene adentro del adicional; solo se marca qué parte es.
+                    try:
+                        r = parse_monto(it['monto_redondeo_raw'], 'Redondeo')
+                    except CobroInvalido:
+                        r = Decimal('0')
+                    it['monto_redondeo'] = min(r, it['monto_adicional'])
+                controlar_pagos(items, pagos)
+            except CobroInvalido as e:
+                return JsonResponse({'error': str(e)}, status=400)
+
+            # ── Extracciones: no se puede sacar más efectivo del que hay ─────
+            ex_anterior = (cobro.items.filter(servicio__familia__iexact='EX')
+                           .aggregate(t=Sum('monto_servicio'))['t'] or Decimal('0'))
+            ex_nueva = total_extraccion(items)
+            if ex_nueva > ex_anterior:
+                if turno is None or turno.estado != Turno.ESTADO_ABIERTO:
+                    return JsonResponse({
+                        'error': 'No se puede aumentar una extracción de un turno cerrado. '
+                                 'Cargá la diferencia como un cobro nuevo.'
+                    }, status=400)
+                efe = PagoCobro.METODO_EFECTIVO
+                efe_anterior = (cobro.pagos.filter(metodo=efe)
+                                .aggregate(t=Sum('monto'))['t'] or Decimal('0'))
+                efe_nuevo = sum((p['monto'] for p in pagos if p['metodo'] == efe), Decimal('0'))
+                queda = (turno.efectivo_esperado() - efe_anterior + efe_nuevo
+                         + ex_anterior - ex_nueva)
+                if queda < 0:
+                    return JsonResponse({
+                        'error': f'No hay efectivo suficiente en la caja del turno para aumentar la '
+                                 f'extracción (quedaría en ${queda:,.2f}). Cargá la diferencia como '
+                                 f'un cobro nuevo.'
+                    }, status=400)
+
+            fecha_anterior = (timezone.localtime(cobro.fecha_cierre).date()
+                              if cobro.fecha_cierre else None)
+
             # Borrar todo lo anterior
             cobro.items.all().delete()
             cobro.pagos.all().delete()
 
-            # Insertar nuevos ítems
-            for orden, item in enumerate(items_data):
-                servicio = get_object_or_404(Servicio, pk=item['servicio_id'], activo=True)
+            for orden, item in enumerate(items):
                 ItemCobro.objects.create(
                     cobro=cobro,
-                    servicio=servicio,
-                    monto_servicio=float(item.get('monto_servicio', 0)),
-                    monto_adicional=float(item.get('monto_adicional', 0)),
-                    # El redondeo viene adentro del adicional; solo se marca qué parte es.
-                    monto_redondeo=_redondeo_item_editado(item),
-                    cantidad=_parse_cantidad(item.get('cantidad')),
-                    canal=item.get('canal', ItemCobro.CANAL_PAGOFACIL),
+                    servicio=item['servicio'],
+                    monto_servicio=item['monto_servicio'],
+                    monto_adicional=item['monto_adicional'],
+                    monto_redondeo=item['monto_redondeo'],
+                    cantidad=item['cantidad'],
+                    canal=item['canal'],
                     orden=orden,
                 )
+            for pago in pagos:
+                PagoCobro.objects.create(cobro=cobro, metodo=pago['metodo'], monto=pago['monto'])
 
-            # Insertar nuevos pagos
-            for pago in pagos_data:
-                monto_pago = float(pago.get('monto', 0))
-                if monto_pago > 0:
-                    PagoCobro.objects.create(
-                        cobro=cobro,
-                        metodo=pago['metodo'],
-                        monto=monto_pago,
-                    )
+            # Si la extracción bajó, lo cubierto con Caja Grande no puede ser
+            # más que la extracción que quedó.
+            _ajustar_extracciones_caja_grande(cobro, ex_nueva)
 
             # Actualizar campos del cobro
             campos_a_guardar = ['observaciones']
@@ -660,6 +800,9 @@ class EditarCobroAjax(LoginRequiredMixin, View):
                 cobro.fecha_cierre = nueva_fecha
                 campos_a_guardar.append('fecha_cierre')
             cobro.save(update_fields=campos_a_guardar)
+
+            # El turno cerrado guardó su diferencia con los cobros de antes.
+            resincronizar_turno_cerrado(turno)
 
             # Si ese día (o el nuevo) ya tiene recaudación, su redondeo cambia.
             from .views_recaudaciones import recalcular_redondeo_recaudaciones
@@ -685,29 +828,80 @@ class EditarCobroAjax(LoginRequiredMixin, View):
 
 # ═══════════════════════════════════════════════════════════
 # ELIMINACIÓN DE COBROS
+#
+# Caja Grande y Ganancias salen de los totales GUARDADOS en cada cierre
+# diario (ver views_caja_grande / views_ganancias), así que borrar cobros
+# de turnos ya consolidados (limpieza del historial) no cambia esos
+# números. Los cobros de turnos sin consolidar sí cuentan en vivo: al
+# borrarlos se vuelve a calcular la diferencia del turno (si está cerrado)
+# y el redondeo de las recaudaciones de esos días.
 # ═══════════════════════════════════════════════════════════
+
+def _ajustar_extracciones_caja_grande(cobro, extraccion_total: Decimal):
+    """Lo cubierto con Caja Grande para un cobro nunca supera su extracción."""
+    registros = list(ExtraccionCajaGrande.objects.filter(cobro=cobro).order_by('-fecha', '-pk'))
+    exceso = sum((r.monto for r in registros), Decimal('0')) - extraccion_total
+    for r in registros:
+        if exceso <= 0:
+            break
+        quita = min(r.monto, exceso)
+        if quita == r.monto:
+            r.delete()
+        else:
+            r.monto -= quita
+            r.save(update_fields=['monto'])
+        exceso -= quita
+
+
+def eliminar_cobros(qs) -> int:
+    """Borra los cobros del queryset dejando caja y recaudaciones cuadradas. Devuelve cuántos."""
+    from .views_recaudaciones import recalcular_redondeo_recaudaciones
+
+    cobros = list(Cobro.objects.filter(pk__in=qs.values('pk')).select_related('turno'))
+    if not cobros:
+        return 0
+    sin_consolidar = [c for c in cobros if not (c.turno_id and c.turno.cierre_diario_id)]
+    turnos_ids = {c.turno_id for c in sin_consolidar if c.turno_id}
+    fechas = {timezone.localtime(c.fecha_cierre).date() for c in sin_consolidar if c.fecha_cierre}
+
+    Cobro.objects.filter(pk__in=[c.pk for c in cobros]).delete()
+
+    for turno in Turno.objects.filter(pk__in=turnos_ids):
+        resincronizar_turno_cerrado(turno)
+    recalcular_redondeo_recaudaciones(fechas)
+    return len(cobros)
+
+
+def limpiar_cobros_consolidados(anio: int, mes: int):
+    """
+    Borra los cobros cerrados de ese mes cuyos turnos ya tienen cierre diario.
+    Devuelve (borrados, sin_consolidar_que_quedaron).
+    """
+    del_mes = Cobro.objects.filter(
+        estado=Cobro.ESTADO_CERRADO, fecha_cierre__year=anio, fecha_cierre__month=mes)
+    consolidados = del_mes.filter(turno__cierre_diario__isnull=False)
+    sin_consolidar = del_mes.exclude(pk__in=consolidados.values('pk')).count()
+    return eliminar_cobros(consolidados), sin_consolidar
 
 class EliminarCobrosAjax(LoginRequiredMixin, View):
     def post(self, request):
         if not (request.user.is_staff or request.user.is_superuser):
             return JsonResponse({'error': 'Solo administradores pueden eliminar cobros.'}, status=403)
 
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
         if 'ids' in data:
             ids = data['ids']
             if not ids:
                 return JsonResponse({'error': 'No se recibieron IDs.'}, status=400)
-            try:
-                ids = [int(i) for i in ids]
-            except (ValueError, TypeError):
+            ids = lista_ids(ids)
+            if not ids:
                 return JsonResponse({'error': 'IDs inválidos.'}, status=400)
 
             with transaction.atomic():
-                eliminados, _ = Cobro.objects.filter(pk__in=ids).delete()
+                eliminados = eliminar_cobros(Cobro.objects.filter(pk__in=ids))
             return JsonResponse({'success': True, 'eliminados': eliminados})
 
         if 'filtros' in data:
@@ -715,14 +909,17 @@ class EliminarCobrosAjax(LoginRequiredMixin, View):
             if not isinstance(filtros, dict):
                 return JsonResponse({'error': 'Filtros inválidos.'}, status=400)
 
-            qs = _qs_por_filtros(filtros)
-            total = qs.count()
+            try:
+                qs = _qs_por_filtros(filtros)
+                total = qs.count()
+            except (ValidationError, ValueError):
+                return JsonResponse({'error': 'Alguna fecha del filtro es inválida.'}, status=400)
 
             if total == 0:
                 return JsonResponse({'error': 'Ningún cobro coincide con los criterios indicados.'}, status=400)
 
             with transaction.atomic():
-                eliminados, _ = qs.delete()
+                eliminados = eliminar_cobros(qs)
             return JsonResponse({'success': True, 'eliminados': eliminados})
 
         return JsonResponse({'error': 'Parámetros inválidos. Enviá "ids" o "filtros".'}, status=400)
@@ -733,15 +930,17 @@ class PrevisualizarElimFiltroAjax(LoginRequiredMixin, View):
         if not (request.user.is_staff or request.user.is_superuser):
             return JsonResponse({'error': 'Sin permiso.'}, status=403)
 
-        try:
-            filtros = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        filtros, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
         if not isinstance(filtros, dict):
             return JsonResponse({'error': 'Formato inválido.'}, status=400)
 
-        count = _qs_por_filtros(filtros).count()
+        try:
+            count = _qs_por_filtros(filtros).count()
+        except (ValidationError, ValueError):
+            return JsonResponse({'error': 'Alguna fecha del filtro es inválida.'}, status=400)
         return JsonResponse({'count': count})
 
 
@@ -764,11 +963,7 @@ class LimpiezaAutomaticaAjax(LoginRequiredMixin, View):
             anio_anterior = hoy.year
 
         with transaction.atomic():
-            eliminados, _ = Cobro.objects.filter(
-                estado=Cobro.ESTADO_CERRADO,
-                fecha_cierre__year=anio_anterior,
-                fecha_cierre__month=mes_anterior,
-            ).delete()
+            eliminados, sin_consolidar = limpiar_cobros_consolidados(anio_anterior, mes_anterior)
 
         mes_nombre = [
             '', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -778,5 +973,8 @@ class LimpiezaAutomaticaAjax(LoginRequiredMixin, View):
         return JsonResponse({
             'success':    True,
             'eliminados': eliminados,
+            # Cobros de ese mes que NO se borraron porque su turno todavía no
+            # tiene cierre diario (borrarlos cambiaría la caja y las ganancias).
+            'sin_consolidar': sin_consolidar,
             'periodo':    f'{mes_nombre} {anio_anterior}',
         })

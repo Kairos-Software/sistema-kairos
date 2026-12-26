@@ -119,6 +119,45 @@ class Servicio(models.Model):
             )
         super().save(*args, **kwargs)
 
+    # ── Reglas compartidas por el formulario, la importación CSV y activar ──
+
+    @classmethod
+    def tramos_superpuestos(cls, familia, desde, hasta, excluir_pk=None):
+        """Tramos activos de la familia que se pisan con [desde, hasta]."""
+        if not familia or desde is None or hasta is None:
+            return cls.objects.none()
+        qs = cls.objects.filter(
+            activo=True, tipo_precio=cls.TIPO_RANGO, familia__iexact=familia,
+            rango_desde__lte=hasta, rango_hasta__gte=desde,
+        )
+        if excluir_pk:
+            qs = qs.exclude(pk=excluir_pk)
+        return qs.order_by('rango_desde')
+
+    def error_cambio_familia_ex(self, familia_nueva):
+        """
+        Las extracciones (familia EX) se calculan leyendo la familia ACTUAL
+        del servicio, también para turnos viejos. Si un servicio que ya tiene
+        cobros entra o sale de EX, cambia el efectivo esperado de turnos ya
+        cerrados. En ese caso devuelve un mensaje de error; si no, None.
+        """
+        if not self.pk:
+            return None
+        era_ex = (self.familia or '').strip().upper() == 'EX'
+        sera_ex = (familia_nueva or '').strip().upper() == 'EX'
+        if era_ex != sera_ex and self.cobros.exists():
+            return (f'El servicio {self.codigo} ya tiene cobros registrados y este cambio lo '
+                    f'{"saca de" if era_ex else "pasa a"} la familia EX (extracciones), lo que '
+                    f'cambiaría la caja de turnos ya cerrados. Creá un servicio nuevo con el '
+                    f'código que querés y desactivá este.')
+        return None
+
+
+def familia_desde_codigo(codigo: str) -> str:
+    """Prefijo alfabético de un código (ej: 'EX12' → 'EX', 'CVDTV3' → 'CVDTV')."""
+    m = re.match(r'^([A-Za-zÁ-Úá-ú]+)', (codigo or '').strip())
+    return m.group(1).upper() if m else ''
+
 
 # ─────────────────────────────────────────────────────────────
 # PREFIJO SERVICIO
@@ -194,14 +233,29 @@ class Turno(models.Model):
 
     class Meta:
         ordering = ['-fecha_apertura']
+        constraints = [
+            # Nunca puede haber dos turnos abiertos a la vez (antes dos personas
+            # abriendo la caja al mismo tiempo podían crear dos).
+            models.UniqueConstraint(
+                fields=['estado'], condition=models.Q(estado='abierto'),
+                name='cobranzas_un_solo_turno_abierto',
+            ),
+        ]
 
     def __str__(self):
         return f"Turno #{self.numero} — {self.get_estado_display()} — {self.cajero}"
 
     def save(self, *args, **kwargs):
         if not self.pk:
-            ultimo = Turno.objects.order_by('-numero').values_list('numero', flat=True).first()
-            self.numero = (ultimo or 0) + 1
+            from django.db import transaction
+            with transaction.atomic():
+                # Bloquea el último turno: dos aperturas simultáneas no pueden
+                # tomar el mismo número (el segundo espera al primero).
+                ultimo = (Turno.objects.select_for_update()
+                          .order_by('-numero').values_list('numero', flat=True).first())
+                self.numero = (ultimo or 0) + 1
+                super().save(*args, **kwargs)
+            return
         super().save(*args, **kwargs)
 
     # ── helpers ──────────────────────────────────────────────
@@ -360,6 +414,11 @@ class Cobro(models.Model):
     creado_por      = models.ForeignKey(Usuario, on_delete=models.SET_NULL,
                                          null=True, blank=True, related_name='cobros_creados')
     observaciones   = models.TextField(blank=True)
+    # La genera el navegador para cada cobro. Si se corta la red justo después
+    # de guardar y el cajero vuelve a confirmar, el servidor reconoce la misma
+    # clave y devuelve el cobro ya guardado en vez de duplicarlo.
+    clave_idempotencia = models.CharField(max_length=64, null=True, blank=True, unique=True,
+                                          editable=False)
 
     class Meta:
         ordering = ['-fecha_creacion']

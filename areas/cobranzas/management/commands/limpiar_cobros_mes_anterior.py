@@ -64,10 +64,15 @@ class Command(BaseCommand):
             'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
         ][mes_anterior]
 
+        # Solo cobros de turnos ya consolidados en un cierre diario: Caja Grande
+        # y Ganancias salen de los totales guardados en el cierre, así que
+        # borrarlos no cambia esos números. Los de turnos sin consolidar se
+        # dejan (todavía cuentan en vivo para la caja y las ganancias).
         qs = Cobro.objects.filter(
             estado=Cobro.ESTADO_CERRADO,
             fecha_cierre__year=anio_anterior,
             fecha_cierre__month=mes_anterior,
+            turno__cierre_diario__isnull=False,
         )
         total = qs.count()
 
@@ -87,11 +92,12 @@ class Command(BaseCommand):
             )
             return
 
+        from areas.cobranzas.views_cobros import eliminar_cobros
         with transaction.atomic():
-            eliminados, _ = qs.delete()
+            eliminados = eliminar_cobros(qs)
 
         self.stdout.write(
             self.style.SUCCESS(
-                f'Se eliminaron {eliminados} registro(s) de cobros de {mes_nombre} {anio_anterior}.'
+                f'Se eliminaron {eliminados} cobro(s) de {mes_nombre} {anio_anterior}.'
             )
         )

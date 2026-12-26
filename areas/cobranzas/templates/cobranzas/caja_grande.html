@@ -55,6 +55,12 @@
         </div>
     </div>
 
+    <div class="metrica-card {% if efectivo_disponible < 0 %}metrica-card-alerta{% else %}metrica-card-neutro{% endif %}">
+        <div class="metrica-label">Efectivo físico disponible</div>
+        <div class="metrica-valor {% if efectivo_disponible < 0 %}metrica-valor-alerta{% endif %}">${{ efectivo_disponible|floatformat:2 }}</div>
+        <div class="metrica-sub">Solo efectivo (sin transferencias, tarjeta ni QR). Es lo que puede cubrir una extracción.</div>
+    </div>
+
 </div>
 
 {# ── DESGLOSE POR ENTIDAD ── #}

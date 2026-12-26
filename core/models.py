@@ -32,6 +32,15 @@ PERMISOS_CHOICES = [
     ('editar_servicios',   'Editar servicios'),
     ('eliminar_servicios', 'Eliminar servicios'),
 
+    # ── Módulo: Cobranzas (caja) ──────────────────────────────────────
+    ('operar_caja',  'Abrir caja, cobrar, cargar movimientos y cerrar turno'),
+    ('reabrir_caja', 'Reabrir un turno cerrado'),
+    ('cierre_caja',  'Hacer el cierre diario'),
+
+    # ── Módulo: Cobranzas (depósitos y ganancias) ────────────────────
+    ('registrar_depositos', 'Registrar recaudaciones, depósitos y usos de saldo a favor'),
+    ('registrar_gastos',    'Registrar gastos de ganancias'),
+
     # ── Módulo: Software (VPS) ──────────────────────────────────────
     ('ver_vps',      'Ver VPS'),
     ('crear_vps',    'Crear VPS'),

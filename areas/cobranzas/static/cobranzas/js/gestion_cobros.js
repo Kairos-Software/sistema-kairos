@@ -43,7 +43,19 @@ const estado = {
     // el backend lo suma al adicional de un ítem, nunca a la factura. Se
     // borra cada vez que cambian las boletas (hay que volver a redondear).
     redondeo:                 0,
+    // Clave única de este cobro. Si se corta la red después de que el
+    // servidor lo guardó y el cajero vuelve a confirmar, el servidor reconoce
+    // la clave y no lo duplica. Se renueva solo cuando el cobro se guardó.
+    clave:                    nuevaClave(),
 };
+
+function nuevaClave() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+    }
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) +
+           Math.random().toString(36).slice(2);
+}
 
 const CANALES = {
     pagofacil:     'Pago Fácil',
@@ -1171,6 +1183,7 @@ document.getElementById('btnConfirmarCobro').addEventListener('click', async () 
         // El backend lo suma al adicional de un ítem (nunca a la factura).
         redondeo: r2(estado.redondeo),
         observaciones: document.getElementById('cobroObservaciones').value.trim(),
+        clave: estado.clave,
     };
 
     const btn = document.getElementById('btnConfirmarCobro');
@@ -1183,15 +1196,24 @@ document.getElementById('btnConfirmarCobro').addEventListener('click', async () 
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
             body:    JSON.stringify(payload),
         });
-        const data = await res.json();
+        let data = null;
+        try {
+            data = await res.json();
+        } catch {
+            data = null;   // el servidor no respondió JSON (error inesperado)
+        }
 
-        if (data.success) {
+        if (data && data.success) {
             mostrarExito(data);
-        } else {
+        } else if (data) {
             mostrarError(data.error || 'Error al guardar.');
+        } else {
+            mostrarError(`Error del servidor (${res.status}). Intentá de nuevo: si el cobro ` +
+                         `ya se había guardado, no se va a duplicar.`);
         }
     } catch (err) {
-        mostrarError('Error de red. Intentá de nuevo.');
+        mostrarError('Error de red. Intentá de nuevo: si el cobro ya se había guardado, ' +
+                     'no se va a duplicar.');
         console.error(err);
     } finally {
         btn.disabled = false;
@@ -1212,7 +1234,9 @@ function mostrarError(msg) {
 // MODAL ÉXITO
 // ════════════════════════════════════════════════════════════
 function mostrarExito(data) {
-    document.getElementById('exitoCobroId').textContent = `Cobro #${data.cobro_id}`;
+    document.getElementById('exitoCobroId').textContent = data.repetido
+        ? `Cobro #${data.cobro_id} (ya estaba guardado, no se registró de nuevo)`
+        : `Cobro #${data.cobro_id}`;
     document.getElementById('exitoFecha').textContent   = data.fecha;
 
     document.getElementById('exitoTotales').innerHTML = `
@@ -1254,6 +1278,7 @@ function resetear() {
     estado.itemIdSeq                 = 0;
     estado.sinAdicional              = false;
     estado.redondeo                  = 0;
+    estado.clave                     = nuevaClave();
     btnToggleAdicional.classList.remove('cobro-btn-sin-adicional-activo');
 
     // Limpiar tab inteligente

@@ -621,6 +621,11 @@
 // HISTORIAL DE COBROS — JS
 // ════════════════════════════════════════════════════════════
 
+function escHtml(str) {
+    return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 const CANALES_HIST      = { pagofacil: 'Pago Fácil', rapipago: 'Rapipago', western_union: 'Western Union', otro: 'Otro' };
 const METODOS_EDIT      = { efectivo:'Efectivo', transferencia:'Transferencia', debito:'Débito', credito:'Crédito', qr:'QR' };
 const ELIMINAR_URL      = "{% url 'cobranzas:cobros_eliminar' %}";
@@ -761,11 +766,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     : '';
                 return `<div class="cobro-item-row">
                     <div class="cobro-item-header">
-                        <span class="codigo-badge">${cod}</span>
+                        <span class="codigo-badge">${escHtml(cod)}</span>
                         ${cantBadge}
                         <span class="cobro-item-canal cobro-canal-${canal}">${CANALES_HIST[canal] || canal}</span>
                     </div>
-                    <div class="cobro-item-desc">${desc}</div>
+                    <div class="cobro-item-desc">${escHtml(desc)}</div>
                     ${unitInfo}
                     <div class="cobro-item-montos">
                         <div class="cobro-item-monto-col"><span class="cobro-monto-label">Factura${cant > 1 ? ' (total)' : ''}</span><span class="cobro-monto-val">${fmt(fac)}</span></div>
@@ -970,7 +975,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const res  = await postJSON(LIMPIEZA_URL, {});
             const data = await res.json();
             if (data.success) {
-                el('limpiezaExito').textContent = `Se eliminaron ${data.eliminados} cobro(s) de ${data.periodo}.`;
+                el('limpiezaExito').textContent = `Se eliminaron ${data.eliminados} cobro(s) de ${data.periodo}.` +
+                    (data.sin_consolidar ? ` Quedaron ${data.sin_consolidar} sin borrar porque su turno todavía no tiene cierre diario.` : '');
                 el('limpiezaExito').style.display = '';
                 btn.textContent = 'Hecho';
                 setTimeout(() => location.reload(), 2000);
@@ -1045,7 +1051,7 @@ document.addEventListener('DOMContentLoaded', () => {
         el('editItemsLista').innerHTML = editState.items.map((it, idx) => `
             <div class="edit-item-row" data-idx="${idx}">
                 <div class="edit-item-header">
-                    <span class="codigo-badge">${it.codigo}</span>
+                    <span class="codigo-badge">${escHtml(it.codigo)}</span>
                     ${it.cantidad > 1 ? `<span class="edit-badge-editando" style="background:rgba(232,92,13,.12);">×${it.cantidad} unidades</span>` : ''}
                     <select class="edit-canal-sel" data-idx="${idx}" data-field="canal">
                         <option value="pagofacil"     ${it.canal==='pagofacil'    ?'selected':''}>Pago Fácil</option>
@@ -1054,7 +1060,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <option value="otro"          ${it.canal==='otro'         ?'selected':''}>Otro</option>
                     </select>
                 </div>
-                <div class="edit-item-desc">${it.desc}${it.cantidad > 1 ? ' — los montos de abajo son el TOTAL de la línea (todas las unidades)' : ''}</div>
+                <div class="edit-item-desc">${escHtml(it.desc)}${it.cantidad > 1 ? ' — los montos de abajo son el TOTAL de la línea (todas las unidades)' : ''}</div>
                 <div class="edit-item-montos">
                     <div>
                         <span class="edit-monto-label">Factura $${it.cantidad > 1 ? ' (total)' : ''}</span>

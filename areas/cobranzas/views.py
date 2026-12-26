@@ -7,8 +7,9 @@ from django.db.models import Q, ProtectedError
 import re
 
 from core.permisos import chequear_permiso
-from .models import Servicio, PrefijoServicio
+from .models import Servicio, PrefijoServicio, familia_desde_codigo  # noqa: F401
 from .forms import ServicioForm
+from .validacion import entero, numero_filtro
 
 # ─────────────────────────────────────────────
 # Prefijos ("familia") de servicios.
@@ -30,10 +31,8 @@ def get_todos_prefijos() -> list[str]:
     return sorted(todos)
 
 
-def familia_desde_codigo(codigo: str) -> str:
-    """Prefijo alfabético de un código (ej: 'EX12' → 'EX', 'CVDTV3' → 'CVDTV')."""
-    m = re.match(r'^([A-Za-zÁ-Úá-ú]+)', codigo.strip())
-    return m.group(1).upper() if m else ''
+# familia_desde_codigo vive en models.py (la usan también el formulario y el
+# CSV); se re-exporta acá porque otros módulos la importan desde views.
 
 
 def get_siguiente_codigo(prefijo: str) -> str:
@@ -83,12 +82,8 @@ class GestionServiciosView(LoginRequiredMixin, View):
             )
 
         monto = request.GET.get('monto', '').strip()
-        if monto:
-            try:
-                monto_f = float(monto)
-                qs = qs.filter(monto=monto_f)
-            except ValueError:
-                pass
+        if numero_filtro(monto) is not None:
+            qs = qs.filter(monto=numero_filtro(monto))
 
         activo = request.GET.get('activo')
         if activo in ('true', 'false'):
@@ -124,7 +119,7 @@ class ServicioCrearEditarAjax(LoginRequiredMixin, View):
         if pk:
             if not chequear_permiso(request.user, 'editar_servicios'):
                 return JsonResponse({'error': 'Sin permiso'}, status=403)
-            servicio = get_object_or_404(Servicio, pk=pk)
+            servicio = get_object_or_404(Servicio, pk=entero(pk) or 0)
             form = ServicioForm(request.POST, instance=servicio)
         else:
             if not chequear_permiso(request.user, 'crear_servicios'):
@@ -159,7 +154,7 @@ class ServicioEliminarAjax(LoginRequiredMixin, View):
         if not chequear_permiso(request.user, 'eliminar_servicios'):
             return JsonResponse({'error': 'Sin permiso'}, status=403)
         pk = request.POST.get('pk')
-        servicio = get_object_or_404(Servicio, pk=pk)
+        servicio = get_object_or_404(Servicio, pk=entero(pk) or 0)
         try:
             servicio.delete()
             return JsonResponse({'success': True})
@@ -179,7 +174,16 @@ class ServicioActivarAjax(LoginRequiredMixin, View):
             return JsonResponse({'error': 'Sin permiso'}, status=403)
         pk = request.POST.get('pk')
         activo = request.POST.get('activo') == 'true'
-        servicio = get_object_or_404(Servicio, pk=pk)
+        servicio = get_object_or_404(Servicio, pk=entero(pk) or 0)
+        if activo and not servicio.activo and servicio.tipo_precio == Servicio.TIPO_RANGO:
+            # Reactivar un tramo no puede dejarlo pisado con otro tramo activo.
+            choques = Servicio.tramos_superpuestos(servicio.familia, servicio.rango_desde,
+                                                   servicio.rango_hasta, excluir_pk=servicio.pk)
+            if choques.exists():
+                return JsonResponse({
+                    'error': f'No se puede activar {servicio.codigo}: su tramo se superpone con '
+                             f'{", ".join(c.codigo for c in choques)}.'
+                }, status=400)
         servicio.activo = activo
         servicio.modificado_por = request.user
         servicio.save()

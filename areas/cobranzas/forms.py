@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django import forms
-from .models import Servicio
+from .models import Servicio, familia_desde_codigo
 
 class ServicioForm(forms.ModelForm):
     class Meta:
@@ -29,6 +29,18 @@ class ServicioForm(forms.ModelForm):
         self.fields['rango_desde'].required = False
         self.fields['rango_hasta'].required = False
 
+    def clean_codigo(self):
+        # Siempre en mayúscula: al cobrar se busca en mayúscula, así que un
+        # "ex5" nunca se encontraba. Tampoco puede repetirse con otra
+        # combinación de mayúsculas/minúsculas ("EX5" y "ex5").
+        codigo = (self.cleaned_data.get('codigo') or '').strip().upper()
+        repetido = Servicio.objects.filter(codigo__iexact=codigo)
+        if self.instance.pk:
+            repetido = repetido.exclude(pk=self.instance.pk)
+        if repetido.exists():
+            raise forms.ValidationError(f'Ya existe un servicio con el código {codigo}.')
+        return codigo
+
     def clean(self):
         cleaned = super().clean()
 
@@ -48,4 +60,24 @@ class ServicioForm(forms.ModelForm):
                 )
             if desde > hasta:
                 raise forms.ValidationError('rango_desde no puede ser mayor que rango_hasta.')
+
+        codigo = cleaned.get('codigo')
+        familia = familia_desde_codigo(codigo) if codigo else ''
+
+        # Un tramo activo no puede pisarse con otro de la misma familia (al
+        # cobrar quedaba "conflicto" y no se podía cobrar ese importe).
+        if (cleaned.get('tipo_precio') == Servicio.TIPO_RANGO and cleaned.get('activo')
+                and familia):
+            choques = Servicio.tramos_superpuestos(
+                familia, cleaned.get('rango_desde'), cleaned.get('rango_hasta'),
+                excluir_pk=self.instance.pk)
+            if choques.exists():
+                detalle = ', '.join(f'{c.codigo} (${c.rango_desde:,.2f} a ${c.rango_hasta:,.2f})'
+                                    for c in choques)
+                raise forms.ValidationError(f'El tramo se superpone con: {detalle}.')
+
+        if codigo:
+            error = self.instance.error_cambio_familia_ex(familia)
+            if error:
+                raise forms.ValidationError(error)
         return cleaned

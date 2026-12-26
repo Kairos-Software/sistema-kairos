@@ -68,6 +68,27 @@ class ExportarServiciosCsvAjax(LoginRequiredMixin, View):
         return response
 
 
+class _ImportacionInvalida(Exception):
+    def __init__(self, errores):
+        super().__init__('importación inválida')
+        self.errores = errores
+
+
+def _tramos_superpuestos(familias) -> list:
+    """Mensajes por cada par de tramos activos que se pisan, en esas familias."""
+    errores = []
+    for familia in sorted(f for f in familias if f):
+        tramos = list(Servicio.objects.filter(
+            activo=True, tipo_precio=Servicio.TIPO_RANGO, familia__iexact=familia,
+        ).order_by('rango_desde', 'rango_hasta'))
+        for a, b in zip(tramos, tramos[1:]):
+            if b.rango_desde <= a.rango_hasta:
+                errores.append(
+                    f'{a.codigo} (${a.rango_desde:,.2f} a ${a.rango_hasta:,.2f}) se superpone con '
+                    f'{b.codigo} (${b.rango_desde:,.2f} a ${b.rango_hasta:,.2f}).')
+    return errores
+
+
 def _parse_bool(valor: str) -> bool:
     return str(valor).strip().upper() in ('SI', 'TRUE', '1', 'YES', 'X')
 
@@ -200,6 +221,22 @@ class ImportarServiciosCsvAjax(LoginRequiredMixin, View):
                 'rango_hasta': rango_hasta if tipo_precio == Servicio.TIPO_RANGO else None,
             })
 
+        # Un servicio con cobros no puede entrar o salir de la familia EX
+        # (cambiaría la caja de turnos ya cerrados).
+        existentes = {s.codigo.upper(): s for s in Servicio.objects.filter(
+            codigo__in=[d['codigo'] for d in filas_validas]
+        )}
+        # Códigos viejos cargados en minúscula: se buscan sin distinguir mayúsculas.
+        for s_ in Servicio.objects.exclude(codigo__in=list(existentes)).filter(
+                codigo__regex=r'[a-z]'):
+            existentes.setdefault(s_.codigo.upper(), s_)
+        for datos in filas_validas:
+            existente = existentes.get(datos['codigo'])
+            if existente:
+                error = existente.error_cambio_familia_ex(datos['familia'])
+                if error:
+                    errores.append(error)
+
         if errores:
             return JsonResponse({
                 'success': False,
@@ -212,16 +249,30 @@ class ImportarServiciosCsvAjax(LoginRequiredMixin, View):
 
         creados = 0
         actualizados = 0
-        with transaction.atomic():
-            for datos in filas_validas:
-                _, fue_creado = Servicio.objects.update_or_create(
-                    codigo=datos['codigo'],
-                    defaults={**datos, 'modificado_por': request.user},
-                )
-                if fue_creado:
-                    creados += 1
-                else:
-                    actualizados += 1
+        try:
+            with transaction.atomic():
+                for datos in filas_validas:
+                    existente = existentes.get(datos['codigo'])
+                    if existente:
+                        for campo, valor in {**datos, 'modificado_por': request.user}.items():
+                            setattr(existente, campo, valor)
+                        existente.save()
+                        actualizados += 1
+                    else:
+                        Servicio.objects.create(**datos, creado_por=request.user,
+                                                modificado_por=request.user)
+                        creados += 1
+
+                # Con todo ya cargado, ningún tramo activo puede pisarse con otro.
+                superpuestos = _tramos_superpuestos({d['familia'] for d in filas_validas})
+                if superpuestos:
+                    raise _ImportacionInvalida(superpuestos)
+        except _ImportacionInvalida as e:
+            return JsonResponse({
+                'success': False,
+                'error': f'{len(e.errores)} tramo(s) superpuesto(s). No se importó nada.',
+                'errores': e.errores,
+            }, status=400)
 
         return JsonResponse({
             'success': True,

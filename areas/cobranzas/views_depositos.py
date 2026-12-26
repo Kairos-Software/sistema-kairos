@@ -3,10 +3,13 @@ views_depositos.py
 Vistas para el módulo de Depósitos Bancarios.
 """
 import json
+import logging
 from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Sum, Min, Max
+from django import forms
+from django.core.exceptions import ValidationError
+from django.db.models import Q, Sum, Min, Max
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
@@ -14,11 +17,40 @@ from django.utils.dateparse import parse_date
 from django.views import View
 from django.db import transaction
 from django.utils.dateparse import parse_datetime
+from .validacion import (cargar_json, texto, entero, fecha_filtro, fecha_segura, parse_monto, DatoInvalido, controlar_largo, error_400, lista_ids)
 from .models import DepositoBancario, DepositoTicket, RecaudacionDiaria, AjusteSaldoFavor
 from .views_recaudaciones import (
     _totales_por_entidad, _ultima_diferencia, _recaudado_pendiente,
     ENTIDADES_VALIDAS,
 )
+from .permisos_cobranzas import PERM_REGISTRAR_DEPOSITOS, sin_permiso
+
+logger = logging.getLogger(__name__)
+
+# Tope para la foto/captura de un comprobante.
+MAX_TAMANO_TICKET = 10 * 1024 * 1024  # 10 MB
+
+
+def _ultimo_deposito(entidad: str):
+    """El depósito vigente de la entidad (el mismo criterio que _ultima_diferencia)."""
+    return (DepositoBancario.objects.filter(entidad=entidad)
+            .order_by('-fecha', '-fecha_registro').first())
+
+
+def _error_fecha_anterior_al_ultimo(entidad: str, fecha, que: str):
+    """
+    El saldo a favor se arrastra desde el ÚLTIMO depósito (por fecha). Un
+    depósito o un uso de saldo cargado con una fecha anterior a ese queda
+    fuera de la cadena y se ignora sin avisar, así que se rechaza.
+    """
+    ultimo = _ultimo_deposito(entidad)
+    if ultimo and fecha < ultimo.fecha:
+        return JsonResponse({
+            'error': f'{que} no puede tener una fecha anterior al último depósito de esta entidad '
+                     f'({ultimo.fecha:%d/%m/%Y}): el saldo a favor se calcula desde ese depósito y '
+                     f'quedaría fuera de la cuenta.'
+        }, status=400)
+    return None
 
 
 def _periodo_pendiente(entidad: str):
@@ -146,32 +178,34 @@ class RegistrarDepositoAjax(LoginRequiredMixin, View):
     raise_exception = True  # Devuelve 403 JSON-friendly en vez de redirect 302
 
     def post(self, request):
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido.'}, status=400)
+        denegado = sin_permiso(request.user, PERM_REGISTRAR_DEPOSITOS)
+        if denegado:
+            return denegado
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        entidad = data.get('entidad', '').strip()
+        entidad = texto(data.get('entidad'))
         if entidad not in ENTIDADES_VALIDAS:
             return JsonResponse({'error': 'Entidad inválida.'}, status=400)
 
-        fecha_raw = data.get('fecha', '').strip()
+        fecha_raw = texto(data.get('fecha'))
         if not fecha_raw:
             return JsonResponse({'error': 'La fecha es obligatoria.'}, status=400)
-        fecha = parse_date(fecha_raw)
+        fecha = fecha_segura(fecha_raw)
         if fecha is None:
             return JsonResponse({'error': 'Fecha inválida. Usá el formato AAAA-MM-DD.'}, status=400)
         if fecha > timezone.localdate():
             return JsonResponse({'error': 'La fecha no puede ser futura.'}, status=400)
+        error_fecha = _error_fecha_anterior_al_ultimo(entidad, fecha, 'El depósito')
+        if error_fecha:
+            return error_fecha
 
         def _parse_componente(nombre):
             try:
-                valor = Decimal(str(data.get(nombre, 0) or 0))
-            except InvalidOperation:
+                return parse_monto(data.get(nombre), nombre)
+            except DatoInvalido:
                 return None
-            if valor < 0:
-                return None
-            return valor
 
         monto_efectivo_fisico  = _parse_componente('monto_efectivo_fisico')
         monto_ya_en_banco      = _parse_componente('monto_ya_en_banco')
@@ -195,8 +229,12 @@ class RegistrarDepositoAjax(LoginRequiredMixin, View):
 
         monto = monto_efectivo_fisico + monto_ya_en_banco
 
-        numero_comprobante = data.get('numero_comprobante', '').strip()
-        observaciones      = data.get('observaciones', '').strip()
+        numero_comprobante = texto(data.get('numero_comprobante'))
+        try:
+            controlar_largo(DepositoBancario, 'numero_comprobante', numero_comprobante, 'El comprobante')
+        except DatoInvalido as e:
+            return error_400(e)
+        observaciones      = texto(data.get('observaciones'))
 
         try:
             recaudaciones_ids = [int(i) for i in data.get('recaudaciones_ids', [])]
@@ -219,6 +257,7 @@ class RegistrarDepositoAjax(LoginRequiredMixin, View):
                 # dos personas depositando casi al mismo tiempo).
                 seleccionadas = list(
                     RecaudacionDiaria.objects
+                    .select_for_update()
                     .filter(pk__in=recaudaciones_ids, entidad=entidad, cubierta_por__isnull=True)
                 )
                 if len(seleccionadas) != len(set(recaudaciones_ids)):
@@ -269,10 +308,11 @@ class RegistrarDepositoAjax(LoginRequiredMixin, View):
                 RecaudacionDiaria.objects.filter(pk__in=[r.pk for r in seleccionadas]).update(
                     cubierta_por=deposito
                 )
-        except Exception as e:
-            import traceback
-            traceback.print_exc()
-            return JsonResponse({'error': f'Error al guardar: {e}'}, status=500)
+        except Exception:
+            # El detalle técnico va al log del servidor, no a la pantalla.
+            logger.exception('Error al registrar un depósito de %s', entidad)
+            return JsonResponse({'error': 'No se pudo guardar el depósito. Probá de nuevo; si '
+                                          'sigue fallando, avisá al administrador.'}, status=500)
 
         nuevo_total = (
             DepositoBancario.objects.filter(entidad=entidad)
@@ -320,8 +360,8 @@ class RegistrarDepositoAjax(LoginRequiredMixin, View):
 
 class HistorialDepositosView(LoginRequiredMixin, View):
     def get(self, request):
-        desde         = request.GET.get('desde',   '').strip()
-        hasta         = request.GET.get('hasta',   '').strip()
+        desde         = fecha_filtro(request.GET.get('desde'))
+        hasta         = fecha_filtro(request.GET.get('hasta'))
         entidad       = request.GET.get('entidad', '').strip()
 
         qs = (
@@ -379,7 +419,7 @@ class TicketDepositoAjax(LoginRequiredMixin, View):
         return tipo if tipo in dict(DepositoTicket.TIPOS) else None
 
     def get(self, request):
-        deposito_id = request.GET.get('deposito_id')
+        deposito_id = entero(request.GET.get('deposito_id')) or 0
         tipo = self._validar_tipo(request.GET.get('tipo', ''))
         if tipo is None:
             return JsonResponse({'error': 'Tipo de ticket inválido.'}, status=400)
@@ -403,36 +443,68 @@ class TicketDepositoAjax(LoginRequiredMixin, View):
         return JsonResponse(data)
 
     def post(self, request):
-        deposito_id = request.POST.get('deposito_id')
+        denegado = sin_permiso(request.user, PERM_REGISTRAR_DEPOSITOS)
+        if denegado:
+            return denegado
+        try:
+            deposito_id = int(request.POST.get('deposito_id'))
+        except (TypeError, ValueError):
+            return JsonResponse({'error': 'Depósito inválido.'}, status=400)
         tipo = self._validar_tipo(request.POST.get('tipo', ''))
         if tipo is None:
             return JsonResponse({'error': 'Tipo de ticket inválido.'}, status=400)
+
+        # Todo se valida ANTES de crear el ticket (antes quedaba un ticket
+        # vacío creado aunque después el monto fuera inválido).
+        monto_raw = request.POST.get('monto_ticket', '').strip()
+        monto_ticket = None
+        if monto_raw:
+            try:
+                monto_ticket = Decimal(monto_raw.replace(',', '.'))
+            except InvalidOperation:
+                return JsonResponse({'error': 'El monto del ticket es inválido.'}, status=400)
+            if not monto_ticket.is_finite() or abs(monto_ticket) > Decimal('9999999999.99'):
+                return JsonResponse({'error': 'El monto del ticket es inválido.'}, status=400)
+
+        try:
+            for campo in self.CAMPOS_TEXTO:
+                controlar_largo(DepositoTicket, campo, texto(request.POST.get(campo)),
+                                campo.replace('_', ' ').capitalize())
+        except DatoInvalido as e:
+            return error_400(e)
+
+        imagen = request.FILES.get('imagen')
+        if imagen is not None:
+            if imagen.size > MAX_TAMANO_TICKET:
+                return JsonResponse({'error': 'La imagen es demasiado grande (máximo 10 MB).'}, status=400)
+            try:
+                # Verifica con Pillow que sea realmente una imagen (no solo la extensión).
+                forms.ImageField().clean(imagen)
+            except ValidationError:
+                return JsonResponse({'error': 'El archivo no es una imagen válida (JPG, PNG, etc.).'},
+                                    status=400)
+            imagen.seek(0)
 
         deposito = get_object_or_404(DepositoBancario, pk=deposito_id)
         ticket, _ = DepositoTicket.objects.get_or_create(deposito=deposito, tipo=tipo)
 
         for campo in self.CAMPOS_TEXTO:
-            setattr(ticket, campo, request.POST.get(campo, '').strip())
+            setattr(ticket, campo, texto(request.POST.get(campo)))
 
         fecha_hora_raw = request.POST.get('fecha_hora_ticket', '').strip()
-        fecha_hora_parsed = parse_datetime(fecha_hora_raw) if fecha_hora_raw else None
+        try:
+            fecha_hora_parsed = parse_datetime(fecha_hora_raw) if fecha_hora_raw else None
+        except ValueError:
+            fecha_hora_parsed = None
         if fecha_hora_parsed and timezone.is_naive(fecha_hora_parsed):
             # El <input type="datetime-local"> manda un valor sin timezone,
             # que representa la hora local (America/Argentina/Buenos_Aires).
             fecha_hora_parsed = timezone.make_aware(fecha_hora_parsed)
         ticket.fecha_hora_ticket = fecha_hora_parsed
 
-        monto_raw = request.POST.get('monto_ticket', '').strip()
-        if monto_raw:
-            try:
-                ticket.monto_ticket = Decimal(monto_raw)
-            except InvalidOperation:
-                return JsonResponse({'error': 'El monto del ticket es inválido.'}, status=400)
-        else:
-            ticket.monto_ticket = None
-
-        if 'imagen' in request.FILES:
-            ticket.imagen = request.FILES['imagen']
+        ticket.monto_ticket = monto_ticket
+        if imagen is not None:
+            ticket.imagen = imagen
 
         ticket.cargado_por = request.user
         ticket.save()
@@ -450,19 +522,37 @@ class EliminarDepositosAjax(LoginRequiredMixin, View):
     def post(self, request):
         if not (request.user.is_staff or request.user.is_superuser):
             return JsonResponse({'error': 'Solo administradores pueden eliminar depósitos.'}, status=403)
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
  
         ids = data.get('ids', [])
         if not ids:
             return JsonResponse({'error': 'No se recibieron IDs.'}, status=400)
-        try:
-            ids = [int(i) for i in ids]
-        except (ValueError, TypeError):
+        ids = lista_ids(ids)
+        if not ids:
             return JsonResponse({'error': 'IDs inválidos.'}, status=400)
  
+        # Cada depósito arrastra el saldo del anterior (saldo_anterior_momento /
+        # diferencia). Borrar uno del medio deja mal calculados todos los que
+        # vinieron después, así que solo se puede borrar desde el último.
+        for d in DepositoBancario.objects.filter(pk__in=ids):
+            posterior = (
+                DepositoBancario.objects
+                .filter(entidad=d.entidad)
+                .exclude(pk__in=ids)
+                .filter(Q(fecha__gt=d.fecha) |
+                        Q(fecha=d.fecha, fecha_registro__gt=d.fecha_registro))
+                .order_by('fecha', 'fecha_registro')
+                .first()
+            )
+            if posterior:
+                return JsonResponse({
+                    'error': f'El depósito #{d.pk} ({d.get_entidad_display()}) tiene depósitos '
+                             f'posteriores (#{posterior.pk}). Solo se puede eliminar el último '
+                             f'depósito de cada entidad: eliminá primero los posteriores.'
+                }, status=400)
+
         with transaction.atomic():
             eliminados, _ = DepositoBancario.objects.filter(pk__in=ids).delete()
 
@@ -476,38 +566,58 @@ class UsarSaldoFavorAjax(LoginRequiredMixin, View):
     favor vigente vía AjusteSaldoFavor — ver _ultima_diferencia().
     """
     def post(self, request):
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido.'}, status=400)
+        denegado = sin_permiso(request.user, PERM_REGISTRAR_DEPOSITOS)
+        if denegado:
+            return denegado
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        entidad = data.get('entidad', '').strip()
+        entidad = texto(data.get('entidad'))
         if entidad not in ENTIDADES_VALIDAS:
             return JsonResponse({'error': 'Entidad inválida.'}, status=400)
 
-        fecha_raw = data.get('fecha', '').strip()
+        fecha_raw = texto(data.get('fecha'))
         if not fecha_raw:
             return JsonResponse({'error': 'La fecha es obligatoria.'}, status=400)
-        fecha = parse_date(fecha_raw)
+        fecha = fecha_segura(fecha_raw)
         if fecha is None:
             return JsonResponse({'error': 'Fecha inválida. Usá el formato AAAA-MM-DD.'}, status=400)
         if fecha > timezone.localdate():
             return JsonResponse({'error': 'La fecha no puede ser futura.'}, status=400)
+        error_fecha = _error_fecha_anterior_al_ultimo(entidad, fecha, 'El uso de saldo a favor')
+        if error_fecha:
+            return error_fecha
 
         try:
-            monto = Decimal(str(data.get('monto', 0)))
-            if monto <= 0:
-                raise ValueError
-        except (ValueError, InvalidOperation):
-            return JsonResponse({'error': 'El monto debe ser mayor a cero.'}, status=400)
+            monto = parse_monto(data.get('monto'), 'Monto', estricto_positivo=True)
+        except DatoInvalido as e:
+            return error_400(e)
 
-        motivo = data.get('motivo', '').strip()
+        motivo = texto(data.get('motivo'))
         if not motivo:
             return JsonResponse({'error': 'Indicá para qué se usó el saldo (ej: carga SUBE).'}, status=400)
 
-        observaciones = data.get('observaciones', '').strip()
+        observaciones = texto(data.get('observaciones'))
+        try:
+            controlar_largo(AjusteSaldoFavor, 'motivo', motivo, 'El motivo')
+        except DatoInvalido as e:
+            return error_400(e)
 
         with transaction.atomic():
+            # Bloquea el último depósito de la entidad: dos usos simultáneos no
+            # pueden gastar el mismo saldo a favor.
+            ultimo = (DepositoBancario.objects.select_for_update()
+                      .filter(entidad=entidad).order_by('-fecha', '-fecha_registro').first())
+            disponible = _ultima_diferencia(entidad) if ultimo else None
+            if disponible is None or disponible <= 0:
+                return JsonResponse({'error': 'Esta entidad no tiene saldo a favor para usar.'},
+                                    status=400)
+            if monto > disponible:
+                return JsonResponse({
+                    'error': f'El monto (${monto:,.2f}) supera el saldo a favor disponible '
+                             f'(${disponible:,.2f}).'
+                }, status=400)
             uso = AjusteSaldoFavor.objects.create(
                 entidad=entidad,
                 fecha=fecha,
@@ -545,12 +655,11 @@ class EliminarUsoSaldoFavorAjax(LoginRequiredMixin, View):
         if not (request.user.is_staff or request.user.is_superuser):
             return JsonResponse({'error': 'Solo administradores pueden eliminar usos de saldo a favor.'}, status=403)
 
-        try:
-            data = json.loads(request.body)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'JSON inválido.'}, status=400)
+        data, error_json = cargar_json(request)
+        if error_json:
+            return error_json
 
-        uso_id = data.get('id')
+        uso_id = entero(data.get('id'))
         if not uso_id:
             return JsonResponse({'error': 'No se recibió el ID.'}, status=400)
 

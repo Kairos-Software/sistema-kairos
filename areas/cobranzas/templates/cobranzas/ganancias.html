@@ -291,6 +291,13 @@
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
 
+    // Todo texto cargado por usuarios (persona, motivo, observaciones) se
+    // escapa antes de meterlo en innerHTML.
+    function escHtml(str) {
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
     const urlRegistrar = "{% url 'cobranzas:ganancias_registrar' %}";
     const urlListar    = "{% url 'cobranzas:ganancias_listar' %}";
     const urlEliminar  = "{% url 'cobranzas:ganancias_eliminar' %}";
@@ -333,9 +340,9 @@ document.addEventListener('DOMContentLoaded', function () {
         grid.innerHTML = lista.map(p => {
             const pct = gastadoActual > 0 ? (p.total / gastadoActual * 100) : 0;
             return `
-                <button type="button" class="gan-rank-row" data-persona="${p.persona}">
-                    <span class="gan-rank-avatar">${p.persona.charAt(0).toUpperCase()}</span>
-                    <span class="gan-rank-nombre">${p.persona}</span>
+                <button type="button" class="gan-rank-row" data-persona="${escHtml(p.persona)}">
+                    <span class="gan-rank-avatar">${escHtml(p.persona.charAt(0).toUpperCase())}</span>
+                    <span class="gan-rank-nombre">${escHtml(p.persona)}</span>
                     <span class="gan-rank-bar-track">
                         <span class="gan-rank-bar-fill" style="width:${pct}%;"></span>
                     </span>
@@ -352,7 +359,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const select = document.getElementById('filtroPersona');
         const actual = select.value;
         select.innerHTML = '<option value="">Todas</option>' +
-            lista.map(p => `<option value="${p.persona}">${p.persona}</option>`).join('');
+            lista.map(p => `<option value="${escHtml(p.persona)}">${escHtml(p.persona)}</option>`).join('');
         select.value = actual;
     }
 
@@ -375,11 +382,11 @@ document.addEventListener('DOMContentLoaded', function () {
         return `
             <td><strong>#${g.id}</strong></td>
             <td>${g.fecha}</td>
-            <td><span class="gan-persona-pill">${g.persona}</span></td>
-            <td>${g.motivo}</td>
+            <td><span class="gan-persona-pill">${escHtml(g.persona)}</span></td>
+            <td>${escHtml(g.motivo)}</td>
             <td><strong class="gan-monto-tabla">${fmt(g.monto)}</strong></td>
-            <td>${g.observaciones || '—'}</td>
-            <td>${g.registrado_por}</td>
+            <td>${g.observaciones ? escHtml(g.observaciones) : '—'}</td>
+            <td>${escHtml(g.registrado_por)}</td>
             ${celdaAccion}
         `;
     }
