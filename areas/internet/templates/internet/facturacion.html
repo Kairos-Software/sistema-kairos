@@ -1,0 +1,110 @@
+{% extends 'internet/base_internet.html' %}
+{% load internet_tags %}
+
+{% block title %}Internet · Facturación{% endblock %}
+
+{% block internet_content %}
+<div class="page-header net-header">
+    <div>
+        <div class="net-header__eyebrow">Estado de cuenta · {{ periodo_nombre }}</div>
+        <h1>Facturación y <span>mora</span></h1>
+        <p class="page-subtitle">Abono mensual, cobranza del período y suspensión automática por falta de pago.</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'internet:index' %}" class="btn-net btn-net--fantasma btn-net--oculta-mobile">← Panel</a>
+        <form method="get" class="d-flex gap-2 align-items-center">
+            <input type="month" name="periodo" value="{{ periodo_valor }}" class="form-control" data-autosubmit aria-label="Período" style="min-width: 10rem">
+        </form>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi kpi--oscuro">
+        <div class="kpi__top"><span class="kpi__label">Abonos de {{ periodo_nombre }}</span></div>
+        <div class="kpi__valor">{{ facturado|pesos0 }}</div>
+        <div class="kpi__pie"><strong>{{ abonos_generados }}</strong> de {{ facturables }} abonados facturables</div>
+    </div>
+    <div class="kpi kpi--verde">
+        <div class="kpi__top"><span class="kpi__label">Cobrado del período</span></div>
+        <div class="kpi__valor">{{ cobrado_periodo|pesos0 }}</div>
+        <div class="bar-track mt-2"><div class="bar-fill" style="--pct: {{ pct_cobrado }}%; background: linear-gradient(90deg, #16a34a, #4ade80)"></div></div>
+        <div class="kpi__pie">{{ pct_cobrado }}% de lo facturado</div>
+    </div>
+    <div class="kpi kpi--cian">
+        <div class="kpi__top"><span class="kpi__label">Pagos recibidos en el mes</span></div>
+        <div class="kpi__valor">{{ cobrado_mes|pesos0 }}</div>
+        <div class="kpi__pie"><strong>{{ pagos_mes }}</strong> pago{{ pagos_mes|pluralize }}</div>
+    </div>
+    <div class="kpi kpi--rojo">
+        <div class="kpi__top"><span class="kpi__label">Deuda vencida total</span></div>
+        <div class="kpi__valor">{{ deuda_vencida|pesos0 }}</div>
+        <div class="kpi__pie"><strong>{{ morosos.paginator.count }}</strong> abonado{{ morosos.paginator.count|pluralize }} con deuda vencida</div>
+    </div>
+</div>
+
+<div class="net-grid mb-3">
+    {% if puede_facturacion %}
+    <section class="net-card net-col-6">
+        <div class="net-card__head"><h2 class="net-card__titulo">Generar abonos del mes</h2></div>
+        <div class="net-card__body">
+            <p class="small text-muted">Crea el cargo del abono para cada abonado activo o suspendido con el servicio iniciado. Si ya existe el del período, lo saltea. Aplica el saldo a favor automáticamente.</p>
+            <form data-ajax-form action="{% url 'internet:generar_abonos' %}" class="d-flex flex-wrap gap-2 align-items-end">
+                <div class="form-errores w-100"></div>
+                <div class="flex-grow-1"><label class="form-label" for="genPeriodo">Período</label>
+                    <input type="month" name="periodo" id="genPeriodo" class="form-control" value="{{ periodo_valor }}" required></div>
+                <button type="submit" class="btn-net btn-net--primario">Generar abonos</button>
+            </form>
+        </div>
+    </section>
+    {% endif %}
+    {% if puede_estado %}
+    <section class="net-card net-col-6">
+        <div class="net-card__head"><h2 class="net-card__titulo">Suspensión por mora</h2></div>
+        <div class="net-card__body">
+            <p class="small text-muted">Suspende a quienes tienen un cargo impago con el vencimiento + días de gracia cumplidos (si tienen la suspensión automática activada) y reactiva a los suspendidos por mora que ya regularizaron. También corre solo con <code>manage.py procesar_mora_internet</code>.</p>
+            <button type="button" class="btn-net btn-net--claro" data-confirmar="¿Procesar la mora ahora? Se suspende el servicio de los abonados con deuda vencida." data-confirmar-boton="Procesar mora" data-url="{% url 'internet:procesar_mora' %}">Procesar mora ahora</button>
+        </div>
+    </section>
+    {% endif %}
+</div>
+
+<div class="net-grid">
+    <section class="net-card net-col-8">
+        <div class="net-card__head"><h2 class="net-card__titulo">Abonados con deuda vencida</h2></div>
+        <div class="table-card border-0 shadow-none">
+            <table class="table">
+                <thead><tr><th>Abonado</th><th>Plan</th><th>Estado</th><th>Deuda</th><th></th></tr></thead>
+                <tbody>
+                    {% for a in morosos %}
+                    <tr data-estado="{{ a.estado }}">
+                        <td class="celda-principal"><a href="{% url 'internet:abonado_detalle' a.pk %}#tab-cuenta">{{ a.cliente.get_nombre_display }}</a><span class="celda-sub">{{ a.numero }}</span></td>
+                        <td>{{ a.plan.nombre }}</td>
+                        <td><span class="chip chip--{{ a.estado }}">{{ a.get_estado_display }}</span></td>
+                        <td><span class="monto monto--deuda">{{ a.deuda|pesos }}</span></td>
+                        <td><a class="btn-accion btn-accion--cian" href="{% url 'internet:abonado_detalle' a.pk %}#tab-cuenta">Ver cuenta</a></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="empty-state">Nadie tiene deuda vencida. 🎉</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="px-3 pb-3">{% include 'internet/_paginacion.html' with pagina=morosos %}</div>
+    </section>
+    <section class="net-card net-col-4">
+        <div class="net-card__head"><h2 class="net-card__titulo">Últimos pagos</h2></div>
+        <div class="net-card__body">
+            <ul class="lista-net">
+                {% for p in ultimos_pagos %}
+                <li>
+                    <div><a href="{% url 'internet:abonado_detalle' p.abonado_id %}#tab-cuenta">{{ p.abonado.cliente.get_nombre_display }}</a><small>{{ p.fecha|date:"d/m/Y" }} · {{ p.get_medio_display }}</small></div>
+                    <span class="monto monto--ok">{{ p.monto|pesos }}</span>
+                </li>
+                {% empty %}
+                <li class="net-vacio d-block">Sin pagos registrados.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </section>
+</div>
+{% endblock %}

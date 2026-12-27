@@ -1,0 +1,125 @@
+{% extends 'internet/base_internet.html' %}
+{% load internet_tags %}
+
+{% block title %}Internet · Órdenes de trabajo{% endblock %}
+
+{% block internet_content %}
+<div class="page-header net-header">
+    <div>
+        <div class="net-header__eyebrow">Agenda técnica</div>
+        <h1>Órdenes de <span>trabajo</span></h1>
+        <p class="page-subtitle">Instalaciones, visitas técnicas, mudanzas y retiros de equipos.</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'internet:index' %}" class="btn-net btn-net--fantasma btn-net--oculta-mobile">← Panel</a>
+        {% if puede_soporte %}<button type="button" class="btn-net btn-net--primario" data-abrir-modal="#modalOrdenForm" data-titulo="Nueva orden de trabajo">+ Nueva orden</button>{% endif %}
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <a class="kpi kpi--cian" href="?fecha={{ hoy|date:'Y-m-d' }}"><div class="kpi__top"><span class="kpi__label">Para hoy</span></div><div class="kpi__valor">{{ n_hoy }}</div></a>
+    <a class="kpi kpi--rojo" href="?estado=abiertas"><div class="kpi__top"><span class="kpi__label">Atrasadas</span></div><div class="kpi__valor">{{ n_atrasadas }}</div></a>
+    <a class="kpi kpi--ambar" href="?estado=abiertas"><div class="kpi__top"><span class="kpi__label">Sin fecha</span></div><div class="kpi__valor">{{ n_sin_fecha }}</div></a>
+</div>
+
+<form method="get" class="filtros-bar" role="search">
+    <div class="search-wrapper">
+        <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.6"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input type="search" name="q" value="{{ q }}" class="search-input" placeholder="N.º de orden, abonado, apellido o calle…" aria-label="Buscar órdenes">
+    </div>
+    <select name="estado" class="filtro-select" data-autosubmit aria-label="Estado">
+        <option value="abiertas" {% if filtro_estado == 'abiertas' %}selected{% endif %}>Abiertas</option>
+        <option value="todas" {% if filtro_estado == 'todas' %}selected{% endif %}>Todas</option>
+        {% for v, n in estados %}<option value="{{ v }}" {% if filtro_estado == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+    <select name="tipo" class="filtro-select" data-autosubmit aria-label="Tipo">
+        <option value="">Todos los tipos</option>
+        {% for v, n in tipos %}<option value="{{ v }}" {% if filtro_tipo == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+    <select name="tecnico" class="filtro-select" data-autosubmit aria-label="Técnico">
+        <option value="">Todos los técnicos</option>
+        <option value="mios" {% if filtro_tecnico == 'mios' %}selected{% endif %}>Asignadas a mí</option>
+        {% for u in tecnicos %}<option value="{{ u.pk }}" {% if filtro_tecnico == u.pk|stringformat:'s' %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+    </select>
+    <input type="date" name="fecha" value="{{ filtro_fecha }}" class="filtro-input" data-autosubmit aria-label="Fecha programada">
+    <button type="submit" class="btn-net btn-net--claro">Buscar</button>
+    {% if hay_filtros %}<a href="{% url 'internet:ordenes' %}" class="btn-limpiar">× Limpiar</a>{% endif %}
+</form>
+
+<div class="table-card">
+    <table class="table">
+        <thead><tr><th>Orden</th><th>Abonado</th><th>Programada</th><th>Técnico</th><th>Estado</th>{% if puede_soporte %}<th>Acciones</th>{% endif %}</tr></thead>
+        <tbody>
+            {% for o in ordenes %}
+            <tr data-estado="{% if o.estado == 'completada' %}activo{% elif o.estado == 'cancelada' %}baja{% else %}pendiente{% endif %}">
+                <td class="celda-principal"><strong>{{ o.numero }}</strong> · {{ o.get_tipo_display }}<span class="celda-sub">{{ o.descripcion|truncatechars:70 }}{% if o.ticket %} · {{ o.ticket.numero }}{% endif %}</span></td>
+                <td><a href="{% url 'internet:abonado_detalle' o.abonado_id %}#tab-soporte">{{ o.abonado.cliente.get_nombre_display }}</a><span class="celda-sub">{{ o.abonado.calle }} {{ o.abonado.altura }}, {{ o.abonado.localidad }}</span></td>
+                <td>{% if o.fecha_programada %}{{ o.fecha_programada|date:"d/m H:i" }}{% if o.estado == 'pendiente' or o.estado == 'en_curso' %}{% if o.fecha_programada.date < hoy %} <span class="chip chip--vencido chip--sin-punto">Atrasada</span>{% endif %}{% endif %}{% else %}<span class="text-muted">Sin fecha</span>{% endif %}</td>
+                <td>{{ o.tecnico|nombre_usuario }}</td>
+                <td><span class="chip chip--{{ o.estado }}">{{ o.get_estado_display }}</span></td>
+                {% if puede_soporte %}<td>{% if o.estado == 'pendiente' or o.estado == 'en_curso' %}<div class="acciones-cell">
+                    <button type="button" class="btn-accion" data-abrir-modal="#modalOrdenForm" data-titulo="Editar {{ o.numero }}"
+                            data-json="{{ o|json_campos:'pk,abonado_id,tipo,tecnico_id,fecha_programada,descripcion' }}" data-abonado-label="{{ o.abonado.numero }} — {{ o.abonado.cliente.get_nombre_display }}">Editar</button>
+                    <button type="button" class="btn-accion btn-accion--cian" data-abrir-modal="#modalOrdenEstado" data-json='{"_action": "{% url 'internet:orden_estado' o.pk %}", "estado": "completada"}' data-titulo="Actualizar {{ o.numero }}">Actualizar</button>
+                </div>{% elif o.informe %}<span class="celda-sub">{{ o.informe|truncatechars:60 }}</span>{% endif %}</td>{% endif %}
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="empty-state">{% if hay_filtros %}No hay órdenes con esos filtros.{% else %}No hay órdenes abiertas.{% endif %}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include 'internet/_paginacion.html' with pagina=ordenes %}
+{% endblock %}
+
+{% block internet_modales %}
+<div class="modal fade net-modal" id="modalOrdenForm" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:orden_acciones' %}" data-exito="Orden guardada.">
+            <div class="modal-header"><h5 class="modal-title" data-modal-titulo>Orden de trabajo</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <input type="hidden" name="pk" data-limpiar>
+                <input type="hidden" name="abonado_id" disabled>
+                <input type="hidden" name="abonado" id="ordenAbonado" data-limpiar>
+                <div class="mb-3" id="ordenBuscador">
+                    {% url 'internet:abonado_buscar' as url_buscar %}
+                    {% include 'internet/_buscador.html' with url=url_buscar destino="ordenAbonado" etiqueta="Abonado" placeholder="Número, apellido, DNI o usuario PPPoE…" %}
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6"><label class="form-label" for="{{ form.tipo.id_for_label }}">Tipo</label>{{ form.tipo }}</div>
+                    <div class="col-12 col-sm-6"><label class="form-label" for="{{ form.tecnico.id_for_label }}">Técnico</label>{{ form.tecnico }}</div>
+                    <div class="col-12"><label class="form-label" for="{{ form.fecha_programada.id_for_label }}">Fecha y hora</label>{{ form.fecha_programada }}</div>
+                    <div class="col-12"><label class="form-label" for="{{ form.descripcion.id_for_label }}">Tareas a realizar</label>{{ form.descripcion }}</div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Guardar</button></div>
+        </form>
+    </div></div>
+</div>
+{% include 'internet/_modal_orden_estado.html' %}
+{% endblock %}
+
+{% block internet_js %}
+<script>
+// Al editar una orden, el abonado ya está elegido: se muestra fijo en lugar del buscador.
+document.addEventListener('click', function (ev) {
+    const btn = ev.target.closest('[data-abrir-modal="#modalOrdenForm"]');
+    if (!btn) return;
+    setTimeout(function () {
+        const modal = document.getElementById('modalOrdenForm');
+        const idAb = modal.querySelector('[name="abonado_id"]').value;
+        const hidden = document.getElementById('ordenAbonado');
+        const chip = modal.querySelector('.seleccion-chip');
+        const input = modal.querySelector('[data-autocomplete]');
+        if (idAb && btn.dataset.abonadoLabel) {
+            hidden.value = idAb;
+            chip.querySelector('strong').textContent = btn.dataset.abonadoLabel;
+            chip.querySelector('small').textContent = '';
+            chip.classList.add('show');
+            input.hidden = true;
+        }
+    }, 0);
+});
+</script>
+{% endblock %}

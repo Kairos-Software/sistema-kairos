@@ -1,0 +1,61 @@
+{% extends 'internet/base_internet.html' %}
+{% load internet_tags %}
+
+{% block title %}Internet · Nodos{% endblock %}
+
+{% block internet_content %}
+<div class="page-header net-header">
+    <div>
+        <div class="net-header__eyebrow">Infraestructura</div>
+        <h1>Nodos y <span>torres</span></h1>
+        <p class="page-subtitle">Dónde se conecta cada abonado: OLT, torres inalámbricas, POPs y cajas de distribución.</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'internet:index' %}" class="btn-net btn-net--fantasma btn-net--oculta-mobile">← Panel</a>
+        {% if puede_planes %}<button type="button" class="btn-net btn-net--primario" data-abrir-modal="#modalNodoForm" data-titulo="Nuevo nodo" data-json='{"activo": true}'>+ Nuevo nodo</button>{% endif %}
+    </div>
+</div>
+
+<div class="table-card">
+    <table class="table">
+        <thead><tr><th>Nodo</th><th>Equipo</th><th>IP de gestión</th><th>Ocupación</th><th>Estado</th>{% if puede_planes %}<th>Acciones</th>{% endif %}</tr></thead>
+        <tbody>
+            {% for n in nodos %}
+            <tr data-estado="{% if n.activo %}activo{% else %}baja{% endif %}">
+                <td class="celda-principal"><strong>{{ n.nombre }}</strong><span class="celda-sub">{{ n.get_tipo_display }}{% if n.direccion %} · {{ n.direccion }}{% endif %}</span></td>
+                <td>{{ n.equipo|default:"—" }}</td>
+                <td>{% if n.ip_gestion %}<span class="mono">{{ n.ip_gestion }}</span>{% else %}—{% endif %}</td>
+                <td style="min-width: 150px">
+                    <div class="bar-row__top"><span>{{ n.total }} abonado{{ n.total|pluralize }}</span><small>{% if n.capacidad %}{{ n.uso }}% de {{ n.capacidad }}{% else %}sin tope{% endif %}</small></div>
+                    <div class="bar-track"><div class="bar-fill {% if n.uso and n.uso >= 85 %}bar-fill--alerta{% else %}bar-fill--cian{% endif %}" style="--pct: {% if n.capacidad %}{{ n.pct }}{% else %}100{% endif %}%"></div></div>
+                </td>
+                <td><span class="chip chip--{% if n.activo %}activo{% else %}inactivo{% endif %}">{% if n.activo %}Activo{% else %}Inactivo{% endif %}</span></td>
+                {% if puede_planes %}<td><div class="acciones-cell">
+                    <button type="button" class="btn-accion" data-abrir-modal="#modalNodoForm" data-titulo="Editar nodo"
+                            data-json="{{ n|json_campos:'pk,nombre,tipo,direccion,equipo,ip_gestion,capacidad,latitud,longitud,descripcion,activo' }}">Editar</button>
+                    <button type="button" class="btn-accion btn-accion--peligro" data-confirmar="¿Eliminar el nodo «{{ n.nombre }}»?" data-confirmar-boton="Eliminar" data-url="{% url 'internet:nodo_eliminar' %}" data-pk="{{ n.pk }}">Eliminar</button>
+                </div></td>{% endif %}
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="empty-state">Todavía no hay nodos cargados.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block internet_modales %}
+<div class="modal fade net-modal" id="modalNodoForm" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:nodo_acciones' %}" data-exito="Nodo guardado.">
+            <div class="modal-header"><h5 class="modal-title" data-modal-titulo>Nodo</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <input type="hidden" name="pk" data-limpiar>
+                {% include 'internet/_campos_form.html' with form=form %}
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Guardar</button></div>
+        </form>
+    </div></div>
+</div>
+{% endblock %}

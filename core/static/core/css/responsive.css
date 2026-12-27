@@ -43,7 +43,8 @@ textarea {
 }
 
 .app-main--area .software-layout,
-.app-main--area .cobranzas-layout {
+.app-main--area .cobranzas-layout,
+.app-main--area .internet-layout {
     width: 100%;
     margin: 0;
 }
@@ -63,7 +64,8 @@ textarea {
         height: auto;
     }
     .app-main--area .software-layout,
-    .app-main--area .cobranzas-layout {
+    .app-main--area .cobranzas-layout,
+    .app-main--area .internet-layout {
         padding-left: 240px;
     }
 }
@@ -112,7 +114,8 @@ textarea {
     }
 
     .software-main,
-    .cobranzas-main {
+    .cobranzas-main,
+    .internet-main {
         width: 100%;
         overflow-x: hidden;
     }

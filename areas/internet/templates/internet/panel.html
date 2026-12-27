@@ -1,0 +1,190 @@
+{% extends 'internet/base_internet.html' %}
+{% load internet_tags %}
+
+{% block title %}Internet · Panel{% endblock %}
+
+{% block internet_content %}
+<div class="page-header net-header">
+    <div>
+        <div class="net-header__eyebrow">Red operativa · {{ hoy|date:"d/m/Y" }}</div>
+        <h1>Centro de control <span>Internet</span></h1>
+        <p class="page-subtitle">Abonados, red, soporte y cobranza del servicio en un solo lugar.</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'core:home' %}" class="btn-net btn-net--fantasma btn-net--oculta-mobile">← Inicio</a>
+        {% if puede_abonados %}
+        <a href="{% url 'internet:abonado_nuevo' %}" class="btn-net btn-net--primario">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Nuevo abonado
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+{# ── Indicadores principales ── #}
+<div class="kpi-grid kpi-grid--resumen">
+    <a href="{% url 'internet:abonados' %}?estado=activo" class="kpi kpi--oscuro">
+        <div class="kpi__top"><span class="kpi__label">Abonados activos</span>
+            <span class="kpi__icon" style="--kpi-color: var(--net-cyan)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M2.5 9a14 14 0 0119 0M5.5 12.5a9.5 9.5 0 0113 0M8.6 16a5 5 0 016.8 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="19.2" r="1.5" fill="currentColor"/></svg></span></div>
+        <div class="kpi__valor">{{ activos|numero }}</div>
+        <div class="kpi__pie">Ingreso mensual recurrente <strong>{{ mrr|pesos0 }}</strong></div>
+    </a>
+    <a href="{% url 'internet:abonados' %}?estado=pendiente" class="kpi kpi--cian">
+        <div class="kpi__top"><span class="kpi__label">Por instalar</span>
+            <span class="kpi__icon"><svg viewBox="0 0 20 20" width="17" height="17" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.6"/><path d="M10 6v4l3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></div>
+        <div class="kpi__valor">{{ pendientes|numero }}</div>
+        <div class="kpi__pie">Altas del mes: <strong>{{ altas_mes }}</strong></div>
+    </a>
+    <a href="{% url 'internet:abonados' %}?estado=suspendido" class="kpi kpi--ambar">
+        <div class="kpi__top"><span class="kpi__label">Suspendidos</span>
+            <span class="kpi__icon"><svg viewBox="0 0 20 20" width="17" height="17" fill="none"><rect x="5" y="4" width="3" height="12" rx="1" fill="currentColor"/><rect x="12" y="4" width="3" height="12" rx="1" fill="currentColor"/></svg></span></div>
+        <div class="kpi__valor">{{ suspendidos|numero }}</div>
+        <div class="kpi__pie">Bajas del mes: <strong>{{ bajas_mes }}</strong></div>
+    </a>
+    <a href="{% url 'internet:facturacion' %}" class="kpi kpi--rojo">
+        <div class="kpi__top"><span class="kpi__label">Deuda vencida</span>
+            <span class="kpi__icon"><svg viewBox="0 0 20 20" width="17" height="17" fill="none"><path d="M10 3l8 14H2L10 3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v4M10 14.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></div>
+        <div class="kpi__valor">{{ deuda_vencida|pesos0 }}</div>
+        <div class="kpi__pie">Abonados en mora: <strong>{{ morosos }}</strong></div>
+    </a>
+    <a href="{% url 'internet:facturacion' %}" class="kpi kpi--verde">
+        <div class="kpi__top"><span class="kpi__label">Cobrado este mes</span>
+            <span class="kpi__icon"><svg viewBox="0 0 20 20" width="17" height="17" fill="none"><rect x="2.5" y="5" width="15" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.6"/></svg></span></div>
+        <div class="kpi__valor">{{ cobrado_mes|pesos0 }}</div>
+        <div class="kpi__pie">Facturado: <strong>{{ facturado_mes|pesos0 }}</strong>{% if cobranza_pct is not None %} · {{ cobranza_pct }}%{% endif %}</div>
+    </a>
+    <a href="{% url 'internet:tickets' %}" class="kpi kpi--violeta">
+        <div class="kpi__top"><span class="kpi__label">Tickets abiertos</span>
+            <span class="kpi__icon"><svg viewBox="0 0 20 20" width="17" height="17" fill="none"><path d="M3 6a1 1 0 011-1h12a1 1 0 011 1v2a2 2 0 000 4v2a1 1 0 01-1 1H4a1 1 0 01-1-1v-2a2 2 0 000-4V6z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span></div>
+        <div class="kpi__valor">{{ tickets_abiertos }}</div>
+        <div class="kpi__pie">Alta/crítica: <strong>{{ tickets_criticos }}</strong>{% if sla_vencidos %} · <span class="text-danger fw-bold">{{ sla_vencidos }} fuera de SLA</span>{% endif %}</div>
+    </a>
+    <a href="{% url 'internet:ordenes' %}" class="kpi">
+        <div class="kpi__top"><span class="kpi__label">Órdenes abiertas</span>
+            <span class="kpi__icon"><svg viewBox="0 0 20 20" width="17" height="17" fill="none"><rect x="3" y="4" width="14" height="13" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M3 8h14" stroke="currentColor" stroke-width="1.6"/></svg></span></div>
+        <div class="kpi__valor">{{ ordenes_abiertas }}</div>
+        <div class="kpi__pie">Programadas para hoy: <strong>{{ ordenes_hoy }}</strong></div>
+    </a>
+    <a href="{% url 'internet:equipos' %}" class="kpi kpi--cian">
+        <div class="kpi__top"><span class="kpi__label">Equipos en depósito</span>
+            <span class="kpi__icon"><svg viewBox="0 0 20 20" width="17" height="17" fill="none"><rect x="2.5" y="10" width="15" height="5.5" rx="1.5" stroke="currentColor" stroke-width="1.6"/><path d="M6 10L8 4.5M14 10l-2-5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span></div>
+        <div class="kpi__valor">{{ equipos_stock }}</div>
+        <div class="kpi__pie">En comodato: <strong>{{ equipos_comodato }}</strong></div>
+    </a>
+</div>
+
+<div class="net-grid">
+    {# ── Altas por mes ── #}
+    <section class="net-card net-col-4 net-col-md-6">
+        <div class="net-card__head"><h2 class="net-card__titulo">Altas por mes</h2></div>
+        <div class="net-card__body">
+            <div class="columnas-mini" role="img" aria-label="Altas de abonados de los últimos seis meses">
+                {% for m in altas_meses %}
+                <div class="columnas-mini__col">
+                    <span class="columnas-mini__n">{{ m.total }}</span>
+                    <span class="columnas-mini__barra" style="--pct: {% if m.total %}{{ m.pct }}{% else %}3{% endif %}%"></span>
+                    <span class="columnas-mini__lbl">{{ m.nombre }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    {# ── Abonados por plan ── #}
+    <section class="net-card net-col-4 net-col-md-6">
+        <div class="net-card__head"><h2 class="net-card__titulo">Activos por plan</h2><a class="net-card__link" href="{% url 'internet:planes' %}">Planes →</a></div>
+        <div class="net-card__body">
+            {% if por_plan %}
+            <div class="bar-list">
+                {% for p in por_plan %}
+                <div>
+                    <div class="bar-row__top"><span>{{ p.nombre }} <small>{{ p.detalle }}</small></span><span>{{ p.total }}</span></div>
+                    <div class="bar-track"><div class="bar-fill" style="--pct: {{ p.pct }}%"></div></div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}<p class="net-vacio">Todavía no hay abonados activos.</p>{% endif %}
+        </div>
+    </section>
+
+    {# ── Tecnología + nodos ── #}
+    <section class="net-card net-col-4">
+        <div class="net-card__head"><h2 class="net-card__titulo">Red</h2><a class="net-card__link" href="{% url 'internet:nodos' %}">Nodos →</a></div>
+        <div class="net-card__body">
+            {% if por_tecnologia %}
+            <div class="bar-list mb-3">
+                {% for t in por_tecnologia %}
+                <div>
+                    <div class="bar-row__top"><span>{{ t.nombre }}</span><span>{{ t.total }}</span></div>
+                    <div class="bar-track"><div class="bar-fill bar-fill--cian" style="--pct: {{ t.pct }}%"></div></div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% if nodos %}
+            <div class="bar-list">
+                {% for n in nodos %}
+                <div>
+                    <div class="bar-row__top"><span>{{ n.nombre }} <small>{{ n.tipo }}</small></span>
+                        <span>{{ n.total }}{% if n.capacidad %}/{{ n.capacidad }}{% endif %}</span></div>
+                    <div class="bar-track"><div class="bar-fill {% if n.uso and n.uso >= 85 %}bar-fill--alerta{% else %}bar-fill--cian{% endif %}" style="--pct: {% if n.capacidad %}{{ n.pct }}{% else %}100{% endif %}%"></div></div>
+                </div>
+                {% endfor %}
+            </div>
+            {% elif not por_tecnologia %}<p class="net-vacio">Cargá nodos y abonados para ver la red.</p>{% endif %}
+        </div>
+    </section>
+
+    {# ── Tickets que requieren atención ── #}
+    <section class="net-card net-col-6">
+        <div class="net-card__head"><h2 class="net-card__titulo">Soporte que requiere atención</h2><a class="net-card__link" href="{% url 'internet:tickets' %}">Ver todos →</a></div>
+        <div class="net-card__body">
+            <ul class="lista-net">
+                {% for t in ultimos_tickets %}
+                <li>
+                    <div class="min-w-0">
+                        <a href="{% url 'internet:ticket_detalle' t.pk %}">{{ t.numero }} · {{ t.asunto }}</a>
+                        <small>{{ t.abonado.cliente.get_nombre_display }} · {{ t.fecha_apertura|hace }}</small>
+                    </div>
+                    <div class="lado">
+                        <span class="chip chip--{{ t.prioridad }}">{{ t.get_prioridad_display }}</span>
+                        {% if t.sla_vencido %}<span class="chip chip--sla chip--sin-punto">SLA vencido</span>{% endif %}
+                    </div>
+                </li>
+                {% empty %}
+                <li class="net-vacio d-block">Sin tickets abiertos. Todo en línea.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </section>
+
+    {# ── Próximas órdenes ── #}
+    <section class="net-card net-col-6">
+        <div class="net-card__head"><h2 class="net-card__titulo">Agenda técnica</h2><a class="net-card__link" href="{% url 'internet:ordenes' %}">Ver agenda →</a></div>
+        <div class="net-card__body">
+            <ul class="lista-net">
+                {% for o in proximas_ordenes %}
+                <li>
+                    <div>
+                        <a href="{% url 'internet:abonado_detalle' o.abonado_id %}#tab-soporte">{{ o.numero }} · {{ o.get_tipo_display }}</a>
+                        <small>{{ o.abonado.cliente.get_nombre_display }} · {{ o.abonado.domicilio }}</small>
+                    </div>
+                    <div class="lado">
+                        <span class="chip chip--{{ o.estado }}">{{ o.get_estado_display }}</span>
+                        <small>{% if o.fecha_programada %}{{ o.fecha_programada|date:"d/m H:i" }}{% else %}Sin fecha{% endif %}</small>
+                    </div>
+                </li>
+                {% empty %}
+                <li class="net-vacio d-block">No hay órdenes pendientes.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </section>
+</div>
+
+{% if puede_abonados %}
+<a href="{% url 'internet:abonado_nuevo' %}" class="fab-net" aria-label="Nuevo abonado">
+    <svg viewBox="0 0 16 16" width="22" height="22" fill="none" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+</a>
+{% endif %}
+{% endblock %}

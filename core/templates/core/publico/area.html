@@ -20,7 +20,11 @@
             {% else %}
             <a href="#contacto" class="pu-btn pu-btn--orange pu-btn--lg">{{ area.cta_label }}</a>
             {% endif %}
+            {% if area.consulta_abonados %}
+            <a href="{% url 'core:consulta' %}" class="pu-btn pu-btn--ghost pu-btn--lg">Ya soy abonado</a>
+            {% else %}
             <a href="#ofrecemos" class="pu-btn pu-btn--ghost pu-btn--lg">Qué ofrecemos</a>
+            {% endif %}
         </div>
 
         {% if area.destacado %}

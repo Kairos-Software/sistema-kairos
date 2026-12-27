@@ -252,7 +252,52 @@
       <circle cx="18" cy="145" r="1" fill="${ORANGE}" opacity="0.2"/>
     </svg>`;
 
+    /* ── SVG Internet: antena con ondas y paquetes viajando por la fibra ── */
+    var CYAN = '#19c8f0';
+    var svgInternet = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 320 165" style="display:block">
+      <defs>
+        <style>
+          @keyframes onda { 0% { opacity: 0; transform: scale(.6); } 30% { opacity: .9; } 100% { opacity: 0; transform: scale(1.25); } }
+          @keyframes paquete { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -60; } }
+          @keyframes titila { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+          .onda { transform-origin: 160px 70px; animation: onda 2.6s ease-out infinite; }
+          .onda-2 { animation-delay: .85s; } .onda-3 { animation-delay: 1.7s; }
+          .fibra { stroke-dasharray: 4 16; animation: paquete 1.4s linear infinite; }
+          .led { animation: titila 1.6s ease-in-out infinite; }
+        </style>
+        <linearGradient id="gInt" x1="0" x2="1"><stop offset="0" stop-color="${CYAN}"/><stop offset="1" stop-color="${ORANGE}"/></linearGradient>
+      </defs>
+      <rect width="320" height="165" fill="${BG}" rx="14"/>
+      <g opacity=".12" stroke="${CYAN}" stroke-width=".5">
+        <path d="M0 30H320M0 60H320M0 90H320M0 120H320M0 150H320"/>
+        <path d="M40 0V165M80 0V165M120 0V165M160 0V165M200 0V165M240 0V165M280 0V165"/>
+      </g>
+      <g fill="none" stroke="url(#gInt)" stroke-width="2" stroke-linecap="round">
+        <path class="onda" d="M128 58a40 40 0 0 1 64 0"/>
+        <path class="onda onda-2" d="M128 58a40 40 0 0 1 64 0"/>
+        <path class="onda onda-3" d="M128 58a40 40 0 0 1 64 0"/>
+      </g>
+      <path d="M160 70L146 128H174Z" fill="none" stroke="${ORANGE_L}" stroke-width="1.4" opacity=".8"/>
+      <path d="M150 112H170M153 98H167M156 84H164" stroke="${ORANGE_L}" stroke-width="1" opacity=".6"/>
+      <circle cx="160" cy="70" r="5" fill="${ORANGE}"/>
+      <circle cx="160" cy="70" r="9" fill="none" stroke="${ORANGE}" stroke-width=".8" opacity=".5"/>
+      <path d="M20 140C70 140 90 128 146 128M300 140C250 140 230 128 174 128" fill="none" stroke="#1f2a3d" stroke-width="3"/>
+      <path class="fibra" d="M20 140C70 140 90 128 146 128M300 140C250 140 230 128 174 128" fill="none" stroke="${CYAN}" stroke-width="2"/>
+      <g>
+        <rect x="22" y="22" width="56" height="20" rx="5" fill="#111826" stroke="#24324a"/>
+        <circle class="led" cx="32" cy="32" r="2.5" fill="#22c55e"/>
+        <text x="40" y="35" font-family="'Rajdhani',sans-serif" font-size="9" font-weight="700" fill="#9fb3cc">1000 Mb</text>
+        <rect x="242" y="22" width="56" height="20" rx="5" fill="#111826" stroke="#24324a"/>
+        <circle class="led" cx="252" cy="32" r="2.5" fill="${CYAN}" style="animation-delay:-.6s"/>
+        <text x="260" y="35" font-family="'Rajdhani',sans-serif" font-size="9" font-weight="700" fill="#9fb3cc">FTTH</text>
+      </g>
+      <text x="160" y="156" text-anchor="middle" font-family="'Nunito',sans-serif" font-size="7.5" font-weight="700" fill="#2a3a60" letter-spacing="1.5">INTERNET</text>
+    </svg>`;
+
     ready(function () {
+        var internetEl = document.getElementById('canvas-internet');
+        if (internetEl) { internetEl.innerHTML = svgInternet; }
         var usersEl = document.getElementById('canvas-users');
         if (usersEl) { usersEl.innerHTML = svgUsers; }
         var clientsEl = document.getElementById('canvas-clients');

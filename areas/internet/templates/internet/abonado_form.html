@@ -1,0 +1,136 @@
+{% extends 'internet/base_internet.html' %}
+
+{% block title %}Internet · {% if abonado %}Editar {{ abonado.numero }}{% else %}Nuevo abonado{% endif %}{% endblock %}
+
+{% block internet_content %}
+<div class="page-header net-header">
+    <div>
+        <div class="net-header__eyebrow">{% if abonado %}Edición · {{ abonado.numero }}{% else %}Alta de servicio{% endif %}</div>
+        <h1>{% if abonado %}Editar <span>abonado</span>{% else %}Nuevo <span>abonado</span>{% endif %}</h1>
+        <p class="page-subtitle">{% if abonado %}{{ abonado.cliente.get_nombre_display }} · el plan y el estado se cambian desde la ficha (quedan en el historial).{% else %}Titular, domicilio de instalación, usuario de servicio, datos técnicos y facturación.{% endif %}</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% if abonado %}{% url 'internet:abonado_detalle' abonado.pk %}{% else %}{% url 'internet:abonados' %}{% endif %}" class="btn-net btn-net--fantasma">← Volver</a>
+    </div>
+</div>
+
+{% if form.errors %}
+<div class="alerta-net alerta-net--error" role="alert">
+    Revisá los campos marcados.
+    {% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}
+    {% if form.cliente.errors %}<div>{{ form.cliente.errors.0 }}</div>{% endif %}
+</div>
+{% endif %}
+
+<form method="post" novalidate id="formAbonado">
+    {% csrf_token %}
+    {{ form.cliente }}
+    <div class="form-layout">
+        <nav class="form-indice" aria-label="Secciones del formulario">
+            {% for sid, titulo, campos in form.secciones %}
+            <a href="#sec-{{ sid }}"><span>{{ forloop.counter }}</span>{{ titulo }}</a>
+            {% endfor %}
+        </nav>
+
+        <div class="d-grid gap-3">
+            {% for sid, titulo, campos in form.secciones %}
+            <section class="net-card form-seccion" id="sec-{{ sid }}">
+                <div class="net-card__head"><h2 class="net-card__titulo"><span class="num">{{ forloop.counter }}</span>{{ titulo }}</h2></div>
+                <div class="net-card__body">
+                    {% if sid == 'titular' %}
+                    <div class="mb-3">
+                        {% if abonado %}
+                            <span class="form-label">Cliente titular</span>
+                            <div class="seleccion-chip show"><div><strong>{{ abonado.cliente.get_nombre_display }}</strong><small>{{ abonado.cliente.codigo }}{% if abonado.cliente.dni %} · DNI {{ abonado.cliente.dni }}{% endif %}</small></div>
+                                <a class="btn-mini" href="{% url 'core:cliente_detalle' abonado.cliente_id %}">Ver ficha</a></div>
+                        {% else %}
+                            <label class="form-label" for="clienteBuscar">Cliente titular <span class="text-danger">*</span></label>
+                            <div class="autocomplete-wrap">
+                                <input type="search" id="clienteBuscar" class="form-control {% if form.cliente.errors %}is-invalid{% endif %}"
+                                       placeholder="Buscá por apellido, razón social, DNI o código GK…" autocomplete="off"
+                                       data-autocomplete="{% url 'internet:cliente_buscar' %}" data-destino="#{{ form.cliente.id_for_label }}"
+                                       {% if cliente_sel %}hidden{% endif %}>
+                                <div class="autocomplete-list" role="listbox"></div>
+                            </div>
+                            <div class="seleccion-chip {% if cliente_sel %}show{% endif %}">
+                                <div><strong>{{ cliente_sel.get_nombre_display }}</strong><small>{{ cliente_sel.codigo }}</small></div>
+                                <button type="button" class="btn-mini" data-quitar>Cambiar</button>
+                            </div>
+                            <p class="field-hint">Los datos personales y fiscales se toman de la ficha del cliente. ¿No está cargado? <a href="{% url 'core:gestion_clientes' %}" target="_blank" rel="noopener">Crealo en Clientes</a>.</p>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <div class="row g-3">
+                        {% for f in campos %}
+                        {% if f.widget_type == 'checkbox' %}
+                        <div class="col-12 col-sm-6 col-lg-4 d-flex align-items-end">
+                            <label class="check-net" for="{{ f.id_for_label }}">{{ f }} {{ f.label }}</label>
+                            {% for e in f.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="{% if f.widget_type == 'textarea' %}col-12{% else %}col-12 col-sm-6 col-lg-4{% endif %}">
+                            <label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+                            {{ f }}
+                            {% for e in f.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                            {% if f.help_text %}<p class="field-hint">{{ f.help_text }}</p>{% endif %}
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+
+                        {% if sid == 'facturacion' and not abonado %}
+                        <div class="col-12 col-sm-6">
+                            <label class="check-net"><input type="checkbox" class="form-check-input" name="cobrar_instalacion" value="1" checked id="cobrarInstalacion">
+                                Cobrar instalación <span class="text-muted" id="costoInstalacion"></span></label>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="check-net"><input type="checkbox" class="form-check-input" name="crear_orden" value="1" checked>
+                                Crear orden de instalación (si queda pendiente)</label>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
+            {% endfor %}
+
+            <div class="form-acciones">
+                <a href="{% if abonado %}{% url 'internet:abonado_detalle' abonado.pk %}{% else %}{% url 'internet:abonados' %}{% endif %}" class="btn-net btn-net--claro">Cancelar</a>
+                <button type="submit" class="btn-net btn-net--primario">{% if abonado %}Guardar cambios{% else %}Crear abonado{% endif %}</button>
+            </div>
+        </div>
+    </div>
+</form>
+{{ planes_json|json_script:"planesJson" }}
+{% endblock %}
+
+{% block internet_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('formAbonado');
+    // Marca en rojo los campos con error que vinieron del servidor.
+    form.querySelectorAll('.invalid-feedback').forEach(fb => {
+        const input = fb.parentElement.querySelector('input, select, textarea');
+        if (input) input.classList.add('is-invalid');
+    });
+    // Al elegir el cliente, se completa el domicilio con el de su ficha (solo campos vacíos).
+    form.addEventListener('net:elegido', function (ev) {
+        const datos = (ev.detail && ev.detail.datos) || {};
+        Object.entries(datos).forEach(([nombre, valor]) => {
+            const el = form.querySelector('[name="' + nombre + '"]');
+            if (el && !el.value && valor) el.value = valor;
+        });
+    });
+    // Costo de instalación del plan elegido.
+    const planes = JSON.parse(document.getElementById('planesJson').textContent);
+    const selPlan = form.querySelector('[name="plan"]');
+    const costo = document.getElementById('costoInstalacion');
+    function actualizarCosto() {
+        if (!costo || !selPlan) return;
+        const p = planes[selPlan.value];
+        costo.textContent = p ? '($ ' + Number(p.instalacion).toLocaleString('es-AR', { minimumFractionDigits: 2 }) + ')' : '';
+    }
+    if (selPlan) selPlan.addEventListener('change', actualizarCosto);
+    actualizarCosto();
+});
+</script>
+{% endblock %}

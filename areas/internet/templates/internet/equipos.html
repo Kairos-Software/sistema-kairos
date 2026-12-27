@@ -1,0 +1,98 @@
+{% extends 'internet/base_internet.html' %}
+{% load internet_tags %}
+
+{% block title %}Internet · Equipos{% endblock %}
+
+{% block internet_content %}
+<div class="page-header net-header">
+    <div>
+        <div class="net-header__eyebrow">Inventario</div>
+        <h1>Equipos y <span>comodatos</span></h1>
+        <p class="page-subtitle">ONU, routers, antenas: qué hay en el depósito y qué tiene cada abonado.</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'internet:index' %}" class="btn-net btn-net--fantasma btn-net--oculta-mobile">← Panel</a>
+        {% if puede_equipos %}<button type="button" class="btn-net btn-net--primario" data-abrir-modal="#modalEquipoForm" data-titulo="Nuevo equipo">+ Nuevo equipo</button>{% endif %}
+    </div>
+</div>
+
+<nav class="filtro-rapido" aria-label="Filtrar por estado">
+    <a href="{% url 'internet:equipos' %}" class="{% if not filtro_estado %}activo{% endif %}">Todos</a>
+    {% for v, n, c in estados_conteo %}<a href="?estado={{ v }}" class="{% if filtro_estado == v %}activo{% endif %}">{{ n }} <b>{{ c }}</b></a>{% endfor %}
+</nav>
+
+<form method="get" class="filtros-bar" role="search">
+    <div class="search-wrapper">
+        <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.6"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input type="search" name="q" value="{{ q }}" class="search-input" placeholder="Serie, MAC, marca, modelo o abonado…" aria-label="Buscar equipos">
+    </div>
+    {% if filtro_estado %}<input type="hidden" name="estado" value="{{ filtro_estado }}">{% endif %}
+    <select name="tipo" class="filtro-select" data-autosubmit aria-label="Tipo">
+        <option value="">Todos los tipos</option>
+        {% for v, n in tipos %}<option value="{{ v }}" {% if filtro_tipo == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn-net btn-net--claro">Buscar</button>
+    {% if hay_filtros %}<a href="{% url 'internet:equipos' %}" class="btn-limpiar">× Limpiar</a>{% endif %}
+</form>
+
+<div class="table-card">
+    <table class="table">
+        <thead><tr><th>Equipo</th><th>N.º de serie</th><th>MAC</th><th>Estado</th><th>Abonado</th>{% if puede_equipos %}<th>Acciones</th>{% endif %}</tr></thead>
+        <tbody>
+            {% for e in equipos %}
+            <tr>
+                <td class="celda-principal"><strong>{{ e.marca }} {{ e.modelo }}</strong><span class="celda-sub">{{ e.get_tipo_display }}{% if e.costo %} · {{ e.costo|pesos }}{% endif %}</span></td>
+                <td><span class="mono">{{ e.numero_serie }}</span></td>
+                <td>{% if e.mac %}<span class="mono">{{ e.mac }}</span>{% else %}—{% endif %}</td>
+                <td><span class="chip chip--{{ e.estado }}">{{ e.get_estado_display }}</span></td>
+                <td>{% if e.abonado %}<a href="{% url 'internet:abonado_detalle' e.abonado_id %}#tab-equipos">{{ e.abonado.numero }}</a><span class="celda-sub">{{ e.abonado.cliente.get_nombre_display }} · desde {{ e.fecha_asignacion|date:"d/m/Y" }}</span>{% else %}—{% endif %}</td>
+                {% if puede_equipos %}<td><div class="acciones-cell">
+                    <button type="button" class="btn-accion" data-abrir-modal="#modalEquipoForm" data-titulo="Editar equipo"
+                            data-json="{{ e|json_campos:'pk,tipo,marca,modelo,numero_serie,mac,estado,costo,notas' }}">Editar</button>
+                    {% if e.abonado %}
+                    <button type="button" class="btn-accion" data-confirmar="¿Registrar la devolución de S/N {{ e.numero_serie }} al depósito?" data-confirmar-boton="Devolver" data-url="{% url 'internet:equipo_devolver' %}" data-pk="{{ e.pk }}" data-campo-estado="stock">Devolver</button>
+                    {% elif e.estado == 'stock' %}
+                    <button type="button" class="btn-accion btn-accion--cian" data-abrir-modal="#modalAsignar" data-json='{"pk": "{{ e.pk }}"}' data-titulo="Entregar S/N {{ e.numero_serie }}">Entregar</button>
+                    {% endif %}
+                    {% if not e.abonado %}<button type="button" class="btn-accion btn-accion--peligro" data-confirmar="¿Eliminar el equipo S/N {{ e.numero_serie }} del inventario?" data-confirmar-boton="Eliminar" data-url="{% url 'internet:equipo_eliminar' %}" data-pk="{{ e.pk }}">Eliminar</button>{% endif %}
+                </div></td>{% endif %}
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="empty-state">{% if hay_filtros %}No hay equipos con esos filtros.{% else %}El inventario está vacío.{% endif %}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include 'internet/_paginacion.html' with pagina=equipos %}
+{% endblock %}
+
+{% block internet_modales %}
+<div class="modal fade net-modal" id="modalEquipoForm" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:equipo_acciones' %}" data-exito="Equipo guardado.">
+            <div class="modal-header"><h5 class="modal-title" data-modal-titulo>Equipo</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <input type="hidden" name="pk" data-limpiar>
+                {% include 'internet/_campos_form.html' with form=form %}
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Guardar</button></div>
+        </form>
+    </div></div>
+</div>
+<div class="modal fade net-modal" id="modalAsignar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:equipo_asignar' %}" data-exito="Equipo entregado en comodato.">
+            <div class="modal-header"><h5 class="modal-title" data-modal-titulo>Entregar en comodato</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <input type="hidden" name="pk">
+                <input type="hidden" name="abonado" id="asignarAbonado" data-limpiar>
+                {% url 'internet:abonado_buscar' as url_buscar %}
+                {% include 'internet/_buscador.html' with url=url_buscar destino="asignarAbonado" etiqueta="Abonado" placeholder="Número, apellido, DNI o usuario PPPoE…" %}
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Entregar</button></div>
+        </form>
+    </div></div>
+</div>
+{% endblock %}
