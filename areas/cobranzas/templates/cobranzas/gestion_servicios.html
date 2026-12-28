@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/servicios_masivo.css' %}?v=20261228-6">
+<link rel="stylesheet" href="{% static 'cobranzas/css/servicios_masivo.css' %}?v=20261229-2">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -457,8 +457,8 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <p style="font-size:.88rem;color:#333;margin:0 0 .4rem;">¿Confirmás la eliminación de:</p>
-                <p style="font-weight:700;color:#111;font-size:.9rem;margin:0 0 .4rem;" id="nombreEliminar"></p>
+                <p style="font-size:.88rem;color:#333; color: light-dark(#333, var(--osc-txt-2));margin:0 0 .4rem;">¿Confirmás la eliminación de:</p>
+                <p style="font-weight:700;color:#111; color: light-dark(#111, var(--osc-txt));font-size:.9rem;margin:0 0 .4rem;" id="nombreEliminar"></p>
                 <p class="eliminar-warning">Esta acción no se puede deshacer.</p>
             </div>
             <div class="modal-footer">
@@ -609,7 +609,7 @@
                     <h5 class="modal-title" style="color:#fff;font-family:'Rajdhani',sans-serif;letter-spacing:1px;">
                         ¿Cómo escribir la Descripción?
                     </h5>
-                    <p style="color:#666;font-size:.75rem;margin:0;">
+                    <p style="color:#666; color: light-dark(#666, var(--osc-txt-3));font-size:.75rem;margin:0;">
                         Elegí el tipo de precio del servicio con el campo "Tipo de precio".
                     </p>
                 </div>
@@ -657,8 +657,8 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'cobranzas/js/gestion_servicios.js' %}?v=20261228-3"></script>
-<script src="{% static 'cobranzas/js/servicios_masivo.js' %}?v=20261228-4"></script>
+<script src="{% static 'cobranzas/js/gestion_servicios.js' %}?v=20261229-2"></script>
+<script src="{% static 'cobranzas/js/servicios_masivo.js' %}?v=20261229-2"></script>
 <script>
     window.servicioAccionesUrl   = "{% url 'cobranzas:servicio_acciones' %}";
     window.servicioEliminarUrl   = "{% url 'cobranzas:servicio_eliminar' %}";
@@ -709,12 +709,12 @@
 .ayuda-seccion-titulo {
     font-size: 0.82rem;
     font-weight: 700;
-    color: #111;
+    color: #111; color: light-dark(#111, var(--osc-txt));
     margin: 0 0 0.4rem;
 }
 .ayuda-texto {
     font-size: 0.8rem;
-    color: #666;
+    color: #666; color: light-dark(#666, var(--osc-txt-3));
     margin: 0 0 0.6rem;
     line-height: 1.5;
 }
@@ -728,9 +728,9 @@
     align-items: center;
     gap: 0.55rem;
     padding: 0.35rem 0.6rem;
-    background: #f8f9fb;
+    background: #f8f9fb; background: light-dark(#f8f9fb, var(--osc-sup));
     border-radius: 7px;
-    border: 1px solid #eee;
+    border: 1px solid #eee; border: 1px solid light-dark(#eee, var(--osc-borde));
     flex-wrap: wrap;
 }
 .ayuda-formato-badge {
@@ -746,32 +746,32 @@
     white-space: nowrap;
     flex-shrink: 0;
 }
-.ayuda-badge-gris  { background: #f0f0f5; color: #888; border-color: #ddd; }
-.ayuda-badge-verde { background: rgba(34,197,94,0.1); color: #16a34a; border-color: rgba(34,197,94,0.3); }
+.ayuda-badge-gris  { background: #f0f0f5; background: light-dark(#f0f0f5, var(--osc-sup-2)); color: #888; color: light-dark(#888, var(--osc-txt-3)); border-color: #ddd; border-color: light-dark(#ddd, var(--osc-borde-2)); }
+.ayuda-badge-verde { background: rgba(34,197,94,0.1); color: #16a34a; color: light-dark(#16a34a, #79eca3); border-color: rgba(34,197,94,0.3); }
 
 .ayuda-code {
     font-family: 'Courier New', monospace;
     font-size: 0.79rem;
-    color: #333;
-    background: #fff;
-    border: 1px solid #e0e0e8;
+    color: #333; color: light-dark(#333, var(--osc-txt-2));
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
+    border: 1px solid #e0e0e8; border: 1px solid light-dark(#e0e0e8, var(--osc-borde-2));
     border-radius: 5px;
     padding: 2px 7px;
     flex-shrink: 0;
 }
 .ayuda-formato-desc {
     font-size: 0.73rem;
-    color: #999;
+    color: #999; color: light-dark(#999, var(--osc-txt-4));
     flex: 1;
 }
 .ayuda-advertencia {
     margin-top: 1rem;
-    background: #fffbeb;
-    border: 1px solid #fde68a;
+    background: #fffbeb; background: light-dark(#fffbeb, var(--osc-sup-2));
+    border: 1px solid #fde68a; border: 1px solid light-dark(#fde68a, #7e6d25);
     border-radius: 8px;
     padding: 0.6rem 0.85rem;
     font-size: 0.78rem;
-    color: #78350f;
+    color: #78350f; color: light-dark(#78350f, #eca379);
     line-height: 1.5;
 }
 </style>{% endblock %}

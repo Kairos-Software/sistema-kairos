@@ -4,7 +4,7 @@
 {% block title %}Permisos — {{ usuario_obj.username }}{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'core/css/permisos_usuario.css' %}">
+<link rel="stylesheet" href="{% static 'core/css/permisos_usuario.css' %}?v=20261229-2">
 {% endblock %}
 
 {% block content %}
@@ -73,5 +73,5 @@
 <script>
     window.guardarPermisosUrl = "{% url 'core:guardar_permisos' usuario_obj.pk %}";
 </script>
-<script src="{% static 'core/js/permisos_usuario.js' %}"></script>
+<script src="{% static 'core/js/permisos_usuario.js' %}?v=20261229-2"></script>
 {% endblock %}

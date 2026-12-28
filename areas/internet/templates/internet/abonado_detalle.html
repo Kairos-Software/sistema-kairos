@@ -176,7 +176,7 @@
             <div class="saldo-box {% if saldo <= 0 %}saldo-box--ok{% endif %}">
                 <small>{% if saldo < 0 %}Saldo a favor{% else %}Saldo pendiente{% endif %}</small>
                 <strong>{% if saldo < 0 %}{{ saldo|absoluto|pesos }}{% else %}{{ saldo|pesos }}{% endif %}</strong>
-                <div class="small mt-1" style="color:#c3c8d6">{% if deuda_vencida > 0 %}Vencido (con gracia): {{ deuda_vencida|pesos }}{% else %}Sin deuda vencida{% endif %}</div>
+                <div class="small mt-1" style="color:#c3c8d6; color: light-dark(#c3c8d6, var(--osc-txt-5))">{% if deuda_vencida > 0 %}Vencido (con gracia): {{ deuda_vencida|pesos }}{% else %}Sin deuda vencida{% endif %}</div>
             </div>
             {% if puede_facturacion %}
             <button type="button" class="btn-net btn-net--primario" data-abrir-modal="#modalPago">Registrar pago</button>

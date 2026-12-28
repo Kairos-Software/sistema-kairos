@@ -4,11 +4,11 @@
    ============================================================ */
 
 .filtros-avanzados {
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     border-radius: 14px;
     padding: 1.2rem;
     margin-bottom: 1.5rem;
-    border: 1px solid #e8e8ee;
+    border: 1px solid #e8e8ee; border: 1px solid light-dark(#e8e8ee, var(--osc-borde));
     box-shadow: 0 1px 3px rgba(0,0,0,0.03);
 }
 
@@ -25,20 +25,20 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #777;
+    color: #777; color: light-dark(#777, var(--osc-txt-3));
     display: block;
     margin-bottom: 0.25rem;
 }
 
 .filtro-input {
-    border: 1.5px solid #e8e8ee;
+    border: 1.5px solid #e8e8ee; border: 1.5px solid light-dark(#e8e8ee, var(--osc-borde));
     border-radius: 8px;
     padding: 0.48rem 0.7rem;
     font-size: 0.86rem;
     font-family: 'Nunito', sans-serif;
     font-weight: 600;
-    background: #fafafa;
-    color: #111;
+    background: #fafafa; background: light-dark(#fafafa, var(--osc-sup));
+    color: #111; color: light-dark(#111, var(--osc-txt));
     outline: none;
     min-width: 140px;
 }
@@ -46,17 +46,17 @@
 .filtro-input:focus {
     border-color: rgba(var(--acento-rgb),0.5);
     box-shadow: 0 0 0 3px rgba(var(--acento-rgb),0.1);
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
 }
 
 .filtro-check-group {
     display: flex;
     flex-wrap: wrap;
     gap: 0.8rem;
-    background: #fafafa;
+    background: #fafafa; background: light-dark(#fafafa, var(--osc-sup));
     padding: 0.5rem 1rem;
     border-radius: 30px;
-    border: 1px solid #e8e8ee;
+    border: 1px solid #e8e8ee; border: 1px solid light-dark(#e8e8ee, var(--osc-borde));
 }
 
 .filtro-check-group label {
@@ -66,7 +66,7 @@
     font-weight: 600;
     text-transform: none;
     font-size: 0.82rem;
-    color: #333;
+    color: #333; color: light-dark(#333, var(--osc-txt-2));
     margin-bottom: 0;
     cursor: pointer;
     letter-spacing: normal;
@@ -105,8 +105,8 @@
 }
 
 .btn-limpiar {
-    background: #e9ecef;
-    color: #2d3748;
+    background: #e9ecef; background: light-dark(#e9ecef, var(--osc-sup-3));
+    color: #2d3748; color: light-dark(#2d3748, #a1aec4);
     border: none;
     padding: 0.5rem 1.3rem;
     border-radius: 30px;
@@ -116,14 +116,14 @@
 }
 
 .btn-limpiar:hover {
-    background: #dee2e6;
+    background: #dee2e6; background: light-dark(#dee2e6, var(--osc-sup-3));
 }
 
 .tabla-scroll {
     overflow-x: auto;
     border-radius: 14px;
-    border: 1px solid #eef2f6;
-    background: #fff;
+    border: 1px solid #eef2f6; border: 1px solid light-dark(#eef2f6, var(--osc-borde));
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
 }
 
 .tabla-base {
@@ -134,23 +134,23 @@
 }
 
 .tabla-base th {
-    background: #f8fafc;
+    background: #f8fafc; background: light-dark(#f8fafc, var(--osc-sup));
     padding: 0.7rem 0.8rem;
     text-align: left;
     font-size: 0.7rem;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #4b5563;
-    border-bottom: 1px solid #e2e8f0;
+    color: #4b5563; color: light-dark(#4b5563, var(--osc-txt-2));
+    border-bottom: 1px solid #e2e8f0; border-bottom: 1px solid light-dark(#e2e8f0, var(--osc-borde));
     white-space: nowrap;
 }
 
 .tabla-base td {
     padding: 0.7rem 0.8rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid #f1f5f9; border-bottom: 1px solid light-dark(#f1f5f9, var(--osc-borde));
     white-space: nowrap;
-    color: #1e293b;
+    color: #1e293b; color: light-dark(#1e293b, #9aaccb);
     font-weight: 500;
 }
 
@@ -159,11 +159,11 @@
 }
 
 .texto-sobrante {
-    color: #10b981;
+    color: #10b981; color: light-dark(#10b981, #79ecc6);
     font-weight: 700;
 }
 .texto-faltante {
-    color: #ef4444;
+    color: #ef4444; color: light-dark(#ef4444, #ec7979);
     font-weight: 700;
 }
 .texto-ok {
@@ -171,12 +171,12 @@
     font-weight: 700;
 }
 .texto-adicionales strong {
-    color: #16a34a;
+    color: #16a34a; color: light-dark(#16a34a, #79eca3);
 }
 
 .btn-eliminar-fila {
     background: none;
-    border: 1px solid #e2e8f0;
+    border: 1px solid #e2e8f0; border: 1px solid light-dark(#e2e8f0, var(--osc-borde));
     color: #94a3b8;
     border-radius: 6px;
     width: 28px;
@@ -188,9 +188,9 @@
 }
 
 .btn-eliminar-fila:hover {
-    background: #fef2f2;
-    border-color: #fca5a5;
-    color: #dc2626;
+    background: #fef2f2; background: light-dark(#fef2f2, var(--osc-sup));
+    border-color: #fca5a5; border-color: light-dark(#fca5a5, #7e2525);
+    color: #dc2626; color: light-dark(#dc2626, #ea7b7b);
 }
 
 .btn-eliminar-registros {
@@ -199,7 +199,7 @@
     gap: 0.4rem;
     padding: 0.42rem 0.9rem;
     background: rgba(220,38,38,0.07);
-    color: #dc2626;
+    color: #dc2626; color: light-dark(#dc2626, #ea7b7b);
     border: 1.5px solid rgba(220,38,38,0.28);
     border-radius: 30px;
     font-size: 0.82rem;
@@ -218,9 +218,9 @@
     align-items: center;
     gap: 0.35rem;
     padding: 0.45rem 1rem;
-    background: #fff;
-    color: #555;
-    border: 1.5px solid #ddd;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
+    color: #555; color: light-dark(#555, var(--osc-txt-2));
+    border: 1.5px solid #ddd; border: 1.5px solid light-dark(#ddd, var(--osc-borde-2));
     border-radius: 30px;
     font-size: 0.82rem;
     font-weight: 700;
@@ -235,12 +235,12 @@
 .estado-vacio {
     text-align: center;
     padding: 3rem 1rem;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     font-weight: 600;
 }
 
 .caja-modal .modal-body {
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     border-radius: 14px;
 }
 .caja-modal-icono {
@@ -259,12 +259,12 @@
     background: rgba(220,38,38,0.07);
     border: 1px solid rgba(220,38,38,0.2);
     border-radius: 8px;
-    color: #b91c1c;
+    color: #b91c1c; color: light-dark(#b91c1c, #eb7a7a);
 }
 .btn-caja-secundario {
-    background: #fff;
-    color: #555;
-    border: 1.5px solid #ddd;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
+    color: #555; color: light-dark(#555, var(--osc-txt-2));
+    border: 1.5px solid #ddd; border: 1.5px solid light-dark(#ddd, var(--osc-borde-2));
     padding: 0.52rem 1.1rem;
     border-radius: 8px;
     font-weight: 700;

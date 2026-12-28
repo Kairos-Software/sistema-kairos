@@ -4,7 +4,7 @@
 {% block title %}Clientes{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'core/css/gestion_clientes.css' %}">
+<link rel="stylesheet" href="{% static 'core/css/gestion_clientes.css' %}?v=20261229-2">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 {% endblock %}
 
@@ -612,5 +612,5 @@
     window.clienteBuscarUrl   = "{% url 'core:cliente_buscar' %}";
 </script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="{% static 'core/js/gestion_clientes.js' %}"></script>
+<script src="{% static 'core/js/gestion_clientes.js' %}?v=20261229-2"></script>
 {% endblock %}

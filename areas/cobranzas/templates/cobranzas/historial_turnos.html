@@ -5,15 +5,15 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261228-1-t">
-<link rel="stylesheet" href="{% static 'cobranzas/css/historial_turnos.css' %}?v=20261228-1-t">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/historial_turnos.css' %}?v=20261229-2">
 <style>
 .hist-nota-canales {
     margin: .6rem 0 0; padding: .55rem .8rem;
-    border-radius: 8px; background: #f7f7f9;
-    font-size: .8rem; color: #666; line-height: 1.45;
+    border-radius: 8px; background: #f7f7f9; background: light-dark(#f7f7f9, var(--osc-sup));
+    font-size: .8rem; color: #666; color: light-dark(#666, var(--osc-txt-3)); line-height: 1.45;
 }
-.hist-nota-canales strong { color: #333; }
+.hist-nota-canales strong { color: #333; color: light-dark(#333, var(--osc-txt-2)); }
 .hist-nota-canales a { color: var(--acento); font-weight: 600; }
 </style>
 {% endblock %}
@@ -281,8 +281,8 @@
             <div class="modal-body p-4 text-center">
                 <div class="caja-modal-icono"></div>
                 <h5 class="caja-modal-titulo">Eliminar turno(s)</h5>
-                <p id="elimTexto" style="margin:.8rem 0 0;color:#777;font-size:.9rem;"></p>
-                <p style="font-size:.8rem;color:#dc2626;margin-top:.5rem;font-weight:600;">
+                <p id="elimTexto" style="margin:.8rem 0 0;color:#777; color: light-dark(#777, var(--osc-txt-3));font-size:.9rem;"></p>
+                <p style="font-size:.8rem;color:#dc2626; color: light-dark(#dc2626, #ea7b7b);margin-top:.5rem;font-weight:600;">
                     Esta acción es irreversible. Los cobros del turno también serán eliminados.
                 </p>
                 <div id="elimError" class="caja-error-msg mt-2" style="display:none;"></div>
@@ -418,6 +418,6 @@
 </script>
 
 {% if user.is_staff or user.is_superuser %}
-<script src="{% static 'cobranzas/js/historial_eliminar.js' %}"></script>
+<script src="{% static 'cobranzas/js/historial_eliminar.js' %}?v=20261229-2"></script>
 {% endif %}
 {% endblock %}

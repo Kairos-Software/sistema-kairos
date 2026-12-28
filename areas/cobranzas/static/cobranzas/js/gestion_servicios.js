@@ -735,9 +735,9 @@ document.addEventListener('DOMContentLoaded', function () {
                         // Mostrar feedback breve sin cerrar
                         if (formError) {
                             formError.style.display = 'block';
-                            formError.style.backgroundColor = '#d4edda';
-                            formError.style.color = '#155724';
-                            formError.style.borderColor = '#c3e6cb';
+                            formError.style.backgroundColor = 'light-dark(#d4edda, #12351c)';
+                            formError.style.color = 'light-dark(#155724, #84e19a)';
+                            formError.style.borderColor = 'light-dark(#c3e6cb, #30733f)';
                             formError.textContent = `Servicio ${data.servicio.codigo} guardado. Podés seguir cargando.`;
                             setTimeout(() => {
                                 if (formError) formError.style.display = 'none';

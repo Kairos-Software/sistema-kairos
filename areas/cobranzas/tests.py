@@ -1134,7 +1134,7 @@ class AbmServiciosTests(TestCase):
         r = self.client.get(reverse('cobranzas:gestion_servicios'))
         self.assertContains(r, 'editar:   true')
         self.assertContains(r, 'eliminar: true')
-        self.assertContains(r, 'gestion_servicios.js?v=20261228-3')
+        self.assertContains(r, 'gestion_servicios.js?v=')   # carga el JS (la versión cambia con cada ajuste)
         comun = Usuario.objects.create_user('abm_lector', 'l@test.local', 'x')
         self.client.force_login(comun)
         r = self.client.post(reverse('cobranzas:servicio_acciones'), self.datos())

@@ -148,3 +148,16 @@ class InicioTests(TestCase):
     def test_superusuario_ve_copia_de_seguridad(self):
         self.client.force_login(Usuario.objects.create_superuser('admin_ini', 'a@test.local', 'x'))
         self.assertContains(self.client.get(reverse('core:home')), 'class="gk-modulo" href="%s"' % reverse('core:copia_seguridad'))
+
+
+class ModoOscuroTests(TestCase):
+    """Modo de trabajo: oscuro por defecto, con botón para pasar a claro (escritorio y celular)."""
+
+    def test_oscuro_por_defecto_y_boton_para_cambiar(self):
+        self.client.force_login(Usuario.objects.create_superuser('admin_modo', 'm@test.local', 'x'))
+        for nombre in ('core:home', 'cobranzas:index', 'software:index', 'internet:index'):
+            r = self.client.get(reverse(nombre))
+            self.assertContains(r, '<html lang="es" data-modo="oscuro" data-bs-theme="dark">', msg_prefix=nombre)
+            self.assertContains(r, "localStorage.getItem('kairos-modo')", msg_prefix=nombre)
+            self.assertContains(r, 'class="gk-modo-btn" data-modo-toggle', msg_prefix=nombre)          # barra de escritorio
+            self.assertContains(r, 'class="gk-modo-btn gk-modo-btn--movil" data-modo-toggle', msg_prefix=nombre)  # menú del celular

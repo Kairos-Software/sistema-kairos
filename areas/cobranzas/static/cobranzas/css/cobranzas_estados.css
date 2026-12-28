@@ -12,25 +12,25 @@
 /* ═══════════════════════════════════════════
    TEXTO SIMPLE
    ═══════════════════════════════════════════ */
-.texto-ok        { color: #16a34a; font-weight: 600; }
-.texto-sobrante  { color: #16a34a; font-weight: 600; }
-.texto-faltante  { color: #dc2626; font-weight: 600; }
-.texto-pendiente { color: #d97706; font-weight: 600; }
-.texto-negativo  { color: #dc2626; font-weight: 600; }
+.texto-ok        { color: #16a34a; color: light-dark(#16a34a, #79eca3); font-weight: 600; }
+.texto-sobrante  { color: #16a34a; color: light-dark(#16a34a, #79eca3); font-weight: 600; }
+.texto-faltante  { color: #dc2626; color: light-dark(#dc2626, #ea7b7b); font-weight: 600; }
+.texto-pendiente { color: #d97706; color: light-dark(#d97706, #ecb779); font-weight: 600; }
+.texto-negativo  { color: #dc2626; color: light-dark(#dc2626, #ea7b7b); font-weight: 600; }
 
 /* ═══════════════════════════════════════════
    BALANCE DE COBROS  (gestion_cobros.js)
    ═══════════════════════════════════════════ */
 .cobro-balance-ok {
-    color: #16a34a;
+    color: #16a34a; color: light-dark(#16a34a, #79eca3);
     font-weight: 700;
 }
 .cobro-balance-pendiente {
-    color: #dc2626;
+    color: #dc2626; color: light-dark(#dc2626, #ea7b7b);
     font-weight: 700;
 }
 .cobro-balance-exceso {
-    color: #2563eb;
+    color: #2563eb; color: light-dark(#2563eb, #799dec);
     font-weight: 700;
 }
 
@@ -46,8 +46,8 @@
     border-radius: 20px;
     font-size: .78rem;
     font-weight: 600;
-    background: #dcfce7;
-    color: #15803d;
+    background: #dcfce7; background: light-dark(#dcfce7, #133920);
+    color: #15803d; color: light-dark(#15803d, #7ce9a5);
 }
 .chip-faltante,
 .chip-negativo {
@@ -58,8 +58,8 @@
     border-radius: 20px;
     font-size: .78rem;
     font-weight: 600;
-    background: #fee2e2;
-    color: #b91c1c;
+    background: #fee2e2; background: light-dark(#fee2e2, #391313);
+    color: #b91c1c; color: light-dark(#b91c1c, #eb7a7a);
 }
 .chip-pendiente {
     display: inline-flex;
@@ -69,8 +69,8 @@
     border-radius: 20px;
     font-size: .78rem;
     font-weight: 600;
-    background: #fef9c3;
-    color: #92400e;
+    background: #fef9c3; background: light-dark(#fef9c3, #393613);
+    color: #92400e; color: light-dark(#92400e, #eca579);
 }
 
 /* ═══════════════════════════════════════════
@@ -86,31 +86,31 @@
     border-radius: 12px;
     padding: 1.1rem 1.3rem;
     border: 1.5px solid transparent;
-    background: var(--surface-raised, #f4f4f5);
+    background: var(--surface-raised, #f4f4f5); background: var(--surface-raised, light-dark(#f4f4f5, var(--osc-sup-2)));
 }
-.metrica-card-ok     { border-color: #bbf7d0; background: #f0fdf4; }
-.metrica-card-alerta { border-color: #fca5a5; background: #fff5f5; }
-.metrica-card-neutro { border-color: var(--border, #e5e7eb); }
+.metrica-card-ok     { border-color: #bbf7d0; border-color: light-dark(#bbf7d0, #257e44); background: #f0fdf4; background: light-dark(#f0fdf4, var(--osc-sup-2)); }
+.metrica-card-alerta { border-color: #fca5a5; border-color: light-dark(#fca5a5, #7e2525); background: #fff5f5; background: light-dark(#fff5f5, var(--osc-sup)); }
+.metrica-card-neutro { border-color: var(--border, #e5e7eb); border-color: var(--border, light-dark(#e5e7eb, var(--osc-borde))); }
 
 .metrica-label {
     font-size: .7rem;
     font-weight: 700;
     letter-spacing: .07em;
     text-transform: uppercase;
-    color: var(--text-muted, #6b7280);
+    color: var(--text-muted, #6b7280); color: var(--text-muted, light-dark(#6b7280, var(--osc-txt-3)));
     margin-bottom: .45rem;
 }
 .metrica-valor {
     font-size: 1.5rem;
     font-weight: 700;
     line-height: 1.2;
-    color: var(--text-primary, #111);
+    color: var(--text-primary, #111); color: var(--text-primary, light-dark(#111, var(--osc-txt)));
 }
-.metrica-valor-ok     { color: #15803d; }
-.metrica-valor-alerta { color: #b91c1c; }
+.metrica-valor-ok     { color: #15803d; color: light-dark(#15803d, #7ce9a5); }
+.metrica-valor-alerta { color: #b91c1c; color: light-dark(#b91c1c, #eb7a7a); }
 
 .metrica-sub {
     font-size: .78rem;
-    color: var(--text-muted, #6b7280);
+    color: var(--text-muted, #6b7280); color: var(--text-muted, light-dark(#6b7280, var(--osc-txt-3)));
     margin-top: .3rem;
 }

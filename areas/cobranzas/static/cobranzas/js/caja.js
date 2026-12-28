@@ -554,7 +554,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         <span>Diferencia de caja</span>
                         <strong>${signo}${fmt(Math.abs(diff))}</strong>
                     </div>
-                    <p style="margin-top:.8rem;font-size:.85rem;color:#888;">${data.fecha}</p>
+                    <p style="margin-top:.8rem;font-size:.85rem;color:#888; color:light-dark(#888, var(--osc-txt-4));">${data.fecha}</p>
                     <a href="${urlHistorial}" class="btn-caja-secundario" style="margin-top:.5rem;display:inline-flex;">
                         Ver historial de cierres
                     </a>

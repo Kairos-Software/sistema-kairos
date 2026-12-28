@@ -22,8 +22,8 @@
 
 /* ── Paneles base ── */
 .cobro-panel {
-    background: #fff;
-    border: 1px solid #e8e9ef;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
+    border: 1px solid #e8e9ef; border: 1px solid light-dark(#e8e9ef, var(--osc-borde));
     border-radius: 10px;
     overflow: hidden;
 }
@@ -33,16 +33,16 @@
     align-items: center;
     gap: .5rem;
     padding: .7rem 1rem;
-    background: #f8f9fb;
-    border-bottom: 1px solid #e8e9ef;
+    background: #f8f9fb; background: light-dark(#f8f9fb, var(--osc-sup));
+    border-bottom: 1px solid #e8e9ef; border-bottom: 1px solid light-dark(#e8e9ef, var(--osc-borde));
     font-size: .72rem;
     font-weight: 700;
     letter-spacing: .6px;
     text-transform: uppercase;
-    color: #666;
+    color: #666; color: light-dark(#666, var(--osc-txt-3));
 }
 .cobro-pagos-header {
-    border-top: 1px solid #e8e9ef;
+    border-top: 1px solid #e8e9ef; border-top: 1px solid light-dark(#e8e9ef, var(--osc-borde));
     margin-top: 0;
 }
 
@@ -63,10 +63,10 @@
     align-items: center;
     gap: .3rem;
     padding: .28rem .6rem;
-    border: 1.5px solid #ddd;
+    border: 1.5px solid #ddd; border: 1.5px solid light-dark(#ddd, var(--osc-borde-2));
     border-radius: 20px;
-    background: #fff;
-    color: #888;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
+    color: #888; color: light-dark(#888, var(--osc-txt-3));
     font-size: .68rem;
     font-weight: 700;
     text-transform: none;
@@ -74,12 +74,12 @@
     cursor: pointer;
     transition: all .15s;
 }
-.cobro-btn-sin-adicional:hover { border-color: #bbb; color: #555; }
+.cobro-btn-sin-adicional:hover { border-color: #bbb; border-color: light-dark(#bbb, var(--osc-borde-2)); color: #555; color: light-dark(#555, var(--osc-txt-2)); }
 .cobro-btn-sin-adicional svg { flex-shrink: 0; opacity: .55; }
 .cobro-btn-sin-adicional-activo {
-    background: #fee2e2;
+    background: #fee2e2; background: light-dark(#fee2e2, #391313);
     border-color: #dc2626;
-    color: #dc2626;
+    color: #dc2626; color: light-dark(#dc2626, #ea7b7b);
 }
 .cobro-btn-sin-adicional-activo svg { opacity: 1; }
 
@@ -87,7 +87,7 @@
 .cobro-search-wrap {
     position: relative;
     padding: .7rem .85rem .6rem;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid #eee; border-bottom: 1px solid light-dark(#eee, var(--osc-borde));
 }
 .cobro-search-icon {
     position: absolute;
@@ -103,17 +103,17 @@
 }
 .cobro-search-input {
     width: 100%;
-    border: 1px solid #dde0e8;
+    border: 1px solid #dde0e8; border: 1px solid light-dark(#dde0e8, var(--osc-borde-2));
     border-radius: 7px;
     padding: .42rem .75rem .42rem 2.1rem;
     font-size: .84rem;
-    background: #fafbfc;
+    background: #fafbfc; background: light-dark(#fafbfc, var(--osc-sup));
     outline: none;
     transition: border-color .15s;
 }
 .cobro-search-input:focus {
     border-color: var(--acento);
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
 }
 .cobro-search-clear {
     position: absolute;
@@ -122,13 +122,13 @@
     transform: translateY(-50%);
     background: none;
     border: none;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     cursor: pointer;
     font-size: 1rem;
     line-height: 1;
     padding: 0 2px;
 }
-.cobro-search-clear:hover { color: #555; }
+.cobro-search-clear:hover { color: #555; color: light-dark(#555, var(--osc-txt-2)); }
 
 /* ── Estados vacíos ── */
 .cobro-estado-vacio {
@@ -137,7 +137,7 @@
     align-items: center;
     gap: .5rem;
     padding: 2.2rem 1rem;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     font-size: .82rem;
     text-align: center;
     overflow: hidden;
@@ -158,8 +158,8 @@
     max-width: 44px;
     max-height: 44px;
 }
-.cobro-estado-vacio p { margin: 0; font-weight: 600; color: #aaa; }
-.cobro-estado-vacio span { font-size: .75rem; color: #ccc; }
+.cobro-estado-vacio p { margin: 0; font-weight: 600; color: #aaa; color: light-dark(#aaa, var(--osc-txt-4)); }
+.cobro-estado-vacio span { font-size: .75rem; color: #ccc; color: light-dark(#ccc, var(--osc-txt-5)); }
 .cobro-carrito-vacio-grande { padding: 3.5rem 1.5rem; }
 
 /* ── Lista de resultados ── */
@@ -168,7 +168,7 @@
     font-weight: 700;
     letter-spacing: .5px;
     text-transform: uppercase;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     padding: .5rem .85rem .2rem;
     margin: 0;
 }
@@ -180,7 +180,7 @@
 
 .cobro-resultado-item {
     padding: .5rem .65rem;
-    border: 1px solid #eee;
+    border: 1px solid #eee; border: 1px solid light-dark(#eee, var(--osc-borde));
     border-radius: 7px;
     margin-bottom: .3rem;
     cursor: pointer;
@@ -212,8 +212,8 @@
     padding: 2px 7px;
     border-radius: 20px;
 }
-.cobro-resultado-desc { font-size: .79rem; color: #444; }
-.cobro-resultado-proveedor { font-size: .7rem; color: #aaa; margin-top: .1rem; }
+.cobro-resultado-desc { font-size: .79rem; color: #444; color: light-dark(#444, var(--osc-txt-2)); }
+.cobro-resultado-proveedor { font-size: .7rem; color: #aaa; color: light-dark(#aaa, var(--osc-txt-4)); margin-top: .1rem; }
 
 /* ── Panel de carga ── */
 .cobro-panel-carga {
@@ -228,7 +228,7 @@
     gap: .6rem;
     margin-bottom: .85rem;
     padding-bottom: .75rem;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid #eee; border-bottom: 1px solid light-dark(#eee, var(--osc-borde));
 }
 .cobro-servicio-info {
     display: flex;
@@ -239,16 +239,16 @@
 }
 .cobro-servicio-info strong {
     font-size: .84rem;
-    color: #111;
+    color: #111; color: light-dark(#111, var(--osc-txt));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.cobro-servicio-proveedor { font-size: .7rem; color: #aaa; }
+.cobro-servicio-proveedor { font-size: .7rem; color: #aaa; color: light-dark(#aaa, var(--osc-txt-4)); }
 .cobro-deseleccionar {
     background: none;
     border: none;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     cursor: pointer;
     font-size: .8rem;
     padding: 2px 4px;
@@ -256,7 +256,7 @@
     flex-shrink: 0;
     transition: color .12s;
 }
-.cobro-deseleccionar:hover { color: #e53e3e; }
+.cobro-deseleccionar:hover { color: #e53e3e; color: light-dark(#e53e3e, #ec7979); }
 
 /* ── Campos del panel de carga ── */
 .cobro-carga-fields { display: flex; flex-direction: column; gap: .65rem; margin-bottom: .75rem; }
@@ -268,14 +268,14 @@
 .cobro-label-principal {
     font-size: .73rem;
     font-weight: 700;
-    color: #444;
+    color: #444; color: light-dark(#444, var(--osc-txt-2));
     text-transform: uppercase;
     letter-spacing: .4px;
 }
 .cobro-label-secundario {
     font-size: .68rem;
     font-weight: 600;
-    color: #888;
+    color: #888; color: light-dark(#888, var(--osc-txt-3));
     text-transform: uppercase;
     letter-spacing: .3px;
 }
@@ -285,19 +285,19 @@
 .cobro-input-grande-wrap {
     display: flex;
     align-items: center;
-    border: 2px solid #d0d1da;
+    border: 2px solid #d0d1da; border: 2px solid light-dark(#d0d1da, var(--osc-borde-2));
     border-radius: 8px;
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     transition: border-color .15s;
 }
 .cobro-input-grande-wrap:focus-within { border-color: var(--acento); }
 .cobro-signo-grande {
     padding: 0 .55rem;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     font-size: .9rem;
     font-weight: 700;
-    border-right: 1px solid #eee;
-    background: #f8f9fb;
+    border-right: 1px solid #eee; border-right: 1px solid light-dark(#eee, var(--osc-borde));
+    background: #f8f9fb; background: light-dark(#f8f9fb, var(--osc-sup));
     height: 100%;
     display: flex;
     align-items: center;
@@ -311,11 +311,11 @@
     font-weight: 700;
     width: 100%;
     background: transparent;
-    color: #111;
+    color: #111; color: light-dark(#111, var(--osc-txt));
 }
-.cobro-input-grande::placeholder { color: #ccc; font-weight: 400; }
+.cobro-input-grande::placeholder { color: #ccc; color: light-dark(#ccc, var(--osc-txt-5)); font-weight: 400; }
 .cobro-input-grande.cobro-input-error {
-    background: #fff5f5;
+    background: #fff5f5; background: light-dark(#fff5f5, var(--osc-sup));
     animation: shake .25s ease;
 }
 @keyframes shake {
@@ -341,12 +341,12 @@
 
 /* Select */
 .cobro-select {
-    border: 1px solid #d0d1da;
+    border: 1px solid #d0d1da; border: 1px solid light-dark(#d0d1da, var(--osc-borde-2));
     border-radius: 7px;
     padding: .4rem .55rem;
     font-size: .82rem;
-    background: #fff;
-    color: #333;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
+    color: #333; color: light-dark(#333, var(--osc-txt-2));
     width: 100%;
     outline: none;
     cursor: pointer;
@@ -358,12 +358,12 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: #f0f7f0;
-    border: 1px solid #c3e6cb;
+    background: #f0f7f0; background: light-dark(#f0f7f0, var(--osc-sup-2));
+    border: 1px solid #c3e6cb; border: 1px solid light-dark(#c3e6cb, #30733f);
     border-radius: 7px;
     padding: .35rem .65rem;
     font-size: .8rem;
-    color: #2b7a0b;
+    color: #2b7a0b; color: light-dark(#2b7a0b, #9aec79);
     margin-bottom: .65rem;
 }
 .cobro-subtotal-preview strong { font-weight: 700; }
@@ -391,11 +391,11 @@
 .cobro-items-lista { padding: .5rem .7rem 0; }
 
 .cobro-item-row {
-    border: 1px solid #eee;
+    border: 1px solid #eee; border: 1px solid light-dark(#eee, var(--osc-borde));
     border-radius: 8px;
     padding: .55rem .7rem;
     margin-bottom: .35rem;
-    background: #fdfdfd;
+    background: #fdfdfd; background: light-dark(#fdfdfd, var(--osc-sup));
 }
 .cobro-item-header {
     display: flex;
@@ -411,25 +411,25 @@
     padding: 2px 7px;
     border-radius: 20px;
 }
-.cobro-canal-pagofacil     { background: #d3f9d8; color: #2b7a0b; }
-.cobro-canal-rapipago      { background: #fce4d6; color: #b84a00; }
-.cobro-canal-western_union { background: #d7e9ff; color: #1257a0; }
-.cobro-canal-otro          { background: #f0f0f0; color: #666; }
+.cobro-canal-pagofacil     { background: #d3f9d8; background: light-dark(#d3f9d8, #133918); color: #2b7a0b; color: light-dark(#2b7a0b, #9aec79); }
+.cobro-canal-rapipago      { background: #fce4d6; background: light-dark(#fce4d6, #392113); color: #b84a00; color: light-dark(#b84a00, #eca779); }
+.cobro-canal-western_union { background: #d7e9ff; background: light-dark(#d7e9ff, #132439); color: #1257a0; color: light-dark(#1257a0, #79b1ec); }
+.cobro-canal-otro          { background: #f0f0f0; background: light-dark(#f0f0f0, var(--osc-sup-2)); color: #666; color: light-dark(#666, var(--osc-txt-3)); }
 
 .cobro-item-remove {
     margin-left: auto;
     background: none;
     border: none;
-    color: #ccc;
+    color: #ccc; color: light-dark(#ccc, var(--osc-txt-5));
     cursor: pointer;
     font-size: .95rem;
     line-height: 1;
     padding: 0 2px;
     transition: color .12s;
 }
-.cobro-item-remove:hover { color: #e53e3e; }
+.cobro-item-remove:hover { color: #e53e3e; color: light-dark(#e53e3e, #ec7979); }
 
-.cobro-item-desc { font-size: .77rem; color: #555; margin-bottom: .3rem; }
+.cobro-item-desc { font-size: .77rem; color: #555; color: light-dark(#555, var(--osc-txt-2)); margin-bottom: .3rem; }
 
 .cobro-item-montos {
     display: flex;
@@ -444,7 +444,7 @@
 }
 .cobro-item-subtotal { margin-left: auto; text-align: right; }
 .cobro-monto-mas {
-    color: #ccc;
+    color: #ccc; color: light-dark(#ccc, var(--osc-txt-5));
     font-size: .8rem;
     font-weight: 700;
     flex-shrink: 0;
@@ -453,21 +453,21 @@
     font-size: .62rem;
     text-transform: uppercase;
     letter-spacing: .3px;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     font-weight: 600;
 }
-.cobro-monto-val      { font-size: .82rem; font-weight: 600; color: #333; }
+.cobro-monto-val      { font-size: .82rem; font-weight: 600; color: #333; color: light-dark(#333, var(--osc-txt-2)); }
 .cobro-monto-val.cobro-monto-adicional { color: var(--acento); }
-.cobro-monto-total    { color: #111; font-weight: 800; }
+.cobro-monto-total    { color: #111; color: light-dark(#111, var(--osc-txt)); font-weight: 800; }
 
 /* ── Factura/Adicional editables (redondeo manual) ── */
 .cobro-monto-edit-wrap {
     display: flex;
     align-items: center;
     width: 96px;
-    border: 1px solid #dcdde4;
+    border: 1px solid #dcdde4; border: 1px solid light-dark(#dcdde4, var(--osc-borde-2));
     border-radius: 6px;
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     overflow: hidden;
     transition: border-color .15s, box-shadow .15s;
 }
@@ -477,7 +477,7 @@
 }
 .cobro-monto-edit-signo {
     padding: 0 .3rem 0 .4rem;
-    color: #aaa;
+    color: #aaa; color: light-dark(#aaa, var(--osc-txt-4));
     font-size: .78rem;
     flex-shrink: 0;
 }
@@ -488,7 +488,7 @@
     padding: .3rem .35rem .3rem 0;
     font-size: .82rem;
     font-weight: 600;
-    color: #333;
+    color: #333; color: light-dark(#333, var(--osc-txt-2));
     width: 100%;
     min-width: 0;
 }
@@ -504,12 +504,12 @@
 .cobro-input-cantidad {
     width: 90px;
     padding: .4rem .55rem;
-    border: 1px solid #dcdde4;
+    border: 1px solid #dcdde4; border: 1px solid light-dark(#dcdde4, var(--osc-borde-2));
     border-radius: 6px;
     font-size: .9rem;
     font-weight: 700;
-    color: #222;
-    background: #fff;
+    color: #222; color: light-dark(#222, var(--osc-txt));
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
 }
 .cobro-input-cantidad:focus {
     outline: none;
@@ -543,7 +543,7 @@
 
 /* ── Totales ── */
 .cobro-totales-bloque {
-    border-top: 1px solid #eee;
+    border-top: 1px solid #eee; border-top: 1px solid light-dark(#eee, var(--osc-borde));
     margin: .5rem .7rem 0;
     padding: .5rem 0 .6rem;
 }
@@ -551,19 +551,19 @@
     display: flex;
     justify-content: space-between;
     font-size: .8rem;
-    color: #666;
+    color: #666; color: light-dark(#666, var(--osc-txt-3));
     padding: .12rem 0;
 }
 .cobro-total-adicional strong { color: var(--acento); }
 .cobro-total-general {
-    border-top: 1px solid #eee;
+    border-top: 1px solid #eee; border-top: 1px solid light-dark(#eee, var(--osc-borde));
     margin-top: .3rem;
     padding-top: .35rem;
     font-size: .9rem;
     font-weight: 700;
-    color: #111;
+    color: #111; color: light-dark(#111, var(--osc-txt));
 }
-.cobro-total-general strong { font-size: .95rem; color: #111; }
+.cobro-total-general strong { font-size: .95rem; color: #111; color: light-dark(#111, var(--osc-txt)); }
 
 /* ── Ayuda contextual (texto corto con ícono) ── */
 .cobro-ayuda {
@@ -573,29 +573,29 @@
     margin: .1rem .7rem .45rem;
     padding: .45rem .6rem;
     border-radius: 7px;
-    background: #f7f7f9;
-    color: #666;
+    background: #f7f7f9; background: light-dark(#f7f7f9, var(--osc-sup));
+    color: #666; color: light-dark(#666, var(--osc-txt-3));
     font-size: .74rem;
     line-height: 1.4;
 }
-.cobro-ayuda svg { flex-shrink: 0; margin-top: .1rem; color: #999; }
-.cobro-ayuda strong { color: #333; }
+.cobro-ayuda svg { flex-shrink: 0; margin-top: .1rem; color: #999; color: light-dark(#999, var(--osc-txt-4)); }
+.cobro-ayuda strong { color: #333; color: light-dark(#333, var(--osc-txt-2)); }
 
 /* ── Redondeo del total (ganancia → va al adicional) ── */
 .cobro-total-redondeo strong { color: var(--acento); }
-.cobro-total-redondeo em { font-style: normal; color: #aaa; font-size: .72rem; }
+.cobro-total-redondeo em { font-style: normal; color: #aaa; color: light-dark(#aaa, var(--osc-txt-4)); font-size: .72rem; }
 .cobro-redondeo-quitar {
     margin-left: .3rem;
     padding: .05rem .4rem;
-    border: 1px solid #ddd;
+    border: 1px solid #ddd; border: 1px solid light-dark(#ddd, var(--osc-borde-2));
     border-radius: 20px;
-    background: #fff;
-    color: #888;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
+    color: #888; color: light-dark(#888, var(--osc-txt-3));
     font-size: .66rem;
     font-weight: 700;
     cursor: pointer;
 }
-.cobro-redondeo-quitar:hover { border-color: #dc2626; color: #dc2626; }
+.cobro-redondeo-quitar:hover { border-color: #dc2626; color: #dc2626; color: light-dark(#dc2626, #ea7b7b); }
 
 .cobro-btn-redondear {
     display: flex;
@@ -608,7 +608,7 @@
     padding: .35rem .7rem;
     border: 1.5px dashed rgba(var(--acento-rgb),.45);
     border-radius: 8px;
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     color: var(--acento);
     font-size: .78rem;
     font-weight: 700;
@@ -630,7 +630,7 @@
     margin-bottom: .4rem;
     font-size: .78rem;
     font-weight: 700;
-    color: #333;
+    color: #333; color: light-dark(#333, var(--osc-txt-2));
 }
 .cobro-redondeo-sugerencias {
     display: flex;
@@ -646,14 +646,14 @@
     min-width: 88px;
     min-height: 40px;
     padding: .3rem .55rem;
-    border: 1px solid #e3d5ca;
+    border: 1px solid #e3d5ca; border: 1px solid light-dark(#e3d5ca, #6b4f38);
     border-radius: 8px;
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     cursor: pointer;
     text-align: left;
     transition: border-color .12s, background .12s;
 }
-.cobro-redondeo-chip strong { font-size: .82rem; color: #111; }
+.cobro-redondeo-chip strong { font-size: .82rem; color: #111; color: light-dark(#111, var(--osc-txt)); }
 .cobro-redondeo-chip span   { font-size: .68rem; color: var(--acento); font-weight: 700; }
 .cobro-redondeo-chip:hover  { border-color: var(--acento); background: var(--acento-suave); }
 .cobro-redondeo-input-row {
@@ -679,16 +679,16 @@
 .cobro-redondeo-preview {
     margin: .45rem 0 0;
     font-size: .76rem;
-    color: #555;
+    color: #555; color: light-dark(#555, var(--osc-txt-2));
     line-height: 1.4;
 }
 .cobro-redondeo-preview strong { color: var(--acento); }
-.cobro-redondeo-preview.cobro-redondeo-error { color: #dc2626; font-weight: 600; }
-.cobro-redondeo-preview.cobro-redondeo-aviso { color: #b45309; }
+.cobro-redondeo-preview.cobro-redondeo-error { color: #dc2626; color: light-dark(#dc2626, #ea7b7b); font-weight: 600; }
+.cobro-redondeo-preview.cobro-redondeo-aviso { color: #b45309; color: light-dark(#b45309, #ecab79); }
 .cobro-redondeo-nota {
     margin: .35rem 0 0;
     font-size: .7rem;
-    color: #999;
+    color: #999; color: light-dark(#999, var(--osc-txt-4));
     line-height: 1.4;
 }
 
@@ -698,12 +698,12 @@
     padding: .5rem .65rem;
     border: 1px solid #fcd34d;
     border-radius: 7px;
-    background: #fffbeb;
+    background: #fffbeb; background: light-dark(#fffbeb, var(--osc-sup-2));
 }
 .cobro-excedente-aviso p {
     margin: 0 0 .45rem;
     font-size: .76rem;
-    color: #92400e;
+    color: #92400e; color: light-dark(#92400e, #eca579);
     line-height: 1.4;
 }
 .cobro-excedente-aviso .cobro-redondeo-aplicar { width: 100%; }
@@ -724,7 +724,7 @@
 
 .cobro-pagos-hint {
     font-size: .72rem;
-    color: #aaa;
+    color: #aaa; color: light-dark(#aaa, var(--osc-txt-4));
     line-height: 1.4;
     padding: .45rem 0 .5rem;
     margin: 0;
@@ -743,17 +743,17 @@
     flex: 1;
     display: flex;
     align-items: center;
-    border: 1px solid #d0d1da;
+    border: 1px solid #d0d1da; border: 1px solid light-dark(#d0d1da, var(--osc-borde-2));
     border-radius: 7px;
     overflow: hidden;
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
 }
 .cobro-pago-signo {
     padding: 0 .5rem;
-    color: #aaa;
+    color: #aaa; color: light-dark(#aaa, var(--osc-txt-4));
     font-size: .8rem;
-    background: #f5f6f9;
-    border-right: 1px solid #e8e9ef;
+    background: #f5f6f9; background: light-dark(#f5f6f9, var(--osc-sup-2));
+    border-right: 1px solid #e8e9ef; border-right: 1px solid light-dark(#e8e9ef, var(--osc-borde));
     height: 100%;
     display: flex;
     align-items: center;
@@ -769,21 +769,21 @@
 .cobro-pago-remove {
     background: none;
     border: none;
-    color: #ccc;
+    color: #ccc; color: light-dark(#ccc, var(--osc-txt-5));
     cursor: pointer;
     font-size: .95rem;
     padding: 0 3px;
     flex-shrink: 0;
     transition: color .12s;
 }
-.cobro-pago-remove:hover { color: #e53e3e; }
+.cobro-pago-remove:hover { color: #e53e3e; color: light-dark(#e53e3e, #ec7979); }
 
 .btn-add-metodo {
     width: 100%;
     background: none;
-    border: 1px dashed #ccc;
+    border: 1px dashed #ccc; border: 1px dashed light-dark(#ccc, var(--osc-borde-2));
     border-radius: 7px;
-    color: #999;
+    color: #999; color: light-dark(#999, var(--osc-txt-4));
     font-size: .75rem;
     padding: .32rem .6rem;
     cursor: pointer;
@@ -794,33 +794,33 @@
 
 /* ── Balance ── */
 .cobro-balance-bloque {
-    border: 1px solid #eee;
+    border: 1px solid #eee; border: 1px solid light-dark(#eee, var(--osc-borde));
     border-radius: 7px;
     padding: .45rem .65rem;
     margin-bottom: .6rem;
-    background: #fafafa;
+    background: #fafafa; background: light-dark(#fafafa, var(--osc-sup));
 }
 .cobro-balance-row {
     display: flex;
     justify-content: space-between;
     font-size: .79rem;
-    color: #666;
+    color: #666; color: light-dark(#666, var(--osc-txt-3));
     padding: .08rem 0;
 }
-.cobro-balance-pendiente { color: #e53e3e; font-weight: 700; }
-.cobro-balance-ok        { color: #22c55e; font-weight: 700; }
-.cobro-balance-exceso    { color: #f59e0b; font-weight: 700; }
+.cobro-balance-pendiente { color: #e53e3e; color: light-dark(#e53e3e, #ec7979); font-weight: 700; }
+.cobro-balance-ok        { color: #22c55e; color: light-dark(#22c55e, #7de8a4); font-weight: 700; }
+.cobro-balance-exceso    { color: #f59e0b; color: light-dark(#f59e0b, #ecc179); font-weight: 700; }
 
 /* ── Textarea ── */
 .cobro-textarea {
     width: 100%;
-    border: 1px solid #d0d1da;
+    border: 1px solid #d0d1da; border: 1px solid light-dark(#d0d1da, var(--osc-borde-2));
     border-radius: 7px;
     padding: .38rem .55rem;
     font-size: .81rem;
     resize: vertical;
     font-family: inherit;
-    color: #333;
+    color: #333; color: light-dark(#333, var(--osc-txt-2));
     margin-bottom: .1rem;
 }
 .cobro-textarea:focus { border-color: var(--acento); outline: none; }
@@ -846,20 +846,20 @@
     text-decoration: none;
 }
 .btn-cobro-confirmar:hover    { background: var(--acento); color: #fff; }
-.btn-cobro-confirmar:disabled { background: #ccc; cursor: not-allowed; }
+.btn-cobro-confirmar:disabled { background: #ccc; background: light-dark(#ccc, var(--osc-sup-4)); cursor: not-allowed; }
 
 /* ── Botón historial ── */
 .btn-historial {
     display: inline-flex;
     align-items: center;
     gap: .4rem;
-    border: 1px solid #d0d1da;
+    border: 1px solid #d0d1da; border: 1px solid light-dark(#d0d1da, var(--osc-borde-2));
     border-radius: 7px;
     padding: .4rem .85rem;
     font-size: .78rem;
     font-weight: 600;
-    color: #555;
-    background: #fff;
+    color: #555; color: light-dark(#555, var(--osc-txt-2));
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     text-decoration: none;
     transition: border-color .12s, color .12s;
 }
@@ -873,12 +873,12 @@
     font-size: 1.4rem;
     font-weight: 700;
     letter-spacing: 1px;
-    color: #111;
+    color: #111; color: light-dark(#111, var(--osc-txt));
     margin-bottom: .1rem;
 }
 .cobro-exito-id {
     font-size: .72rem;
-    color: #aaa;
+    color: #aaa; color: light-dark(#aaa, var(--osc-txt-4));
     font-weight: 700;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -886,7 +886,7 @@
 }
 .cobro-exito-totales,
 .cobro-exito-pagos {
-    border: 1px solid #eee;
+    border: 1px solid #eee; border: 1px solid light-dark(#eee, var(--osc-borde));
     border-radius: 8px;
     padding: .45rem .7rem;
     margin-bottom: .4rem;
@@ -896,22 +896,22 @@
     display: flex;
     justify-content: space-between;
     font-size: .79rem;
-    color: #666;
+    color: #666; color: light-dark(#666, var(--osc-txt-3));
     padding: .08rem 0;
 }
 .cobro-exito-total {
-    border-top: 1px solid #eee;
+    border-top: 1px solid #eee; border-top: 1px solid light-dark(#eee, var(--osc-borde));
     margin-top: .25rem;
     padding-top: .25rem;
     font-weight: 700;
-    color: #111;
+    color: #111; color: light-dark(#111, var(--osc-txt));
 }
-.cobro-exito-fecha { font-size: .7rem; color: #bbb; margin: .1rem 0 0; }
+.cobro-exito-fecha { font-size: .7rem; color: #bbb; color: light-dark(#bbb, var(--osc-txt-4)); margin: .1rem 0 0; }
 .cobro-exito-caja-grande {
     margin-top: .25rem;
     padding-top: .25rem;
     border-top: 1px dashed #f0c36d;
-    color: #92660a;
+    color: #92660a; color: light-dark(#92660a, #ecc779);
     font-weight: 700;
 }
 .cobro-exito-caja-grande-label {
@@ -938,17 +938,17 @@
 .filtro-fecha-label {
     font-size: .72rem;
     font-weight: 700;
-    color: #888;
+    color: #888; color: light-dark(#888, var(--osc-txt-3));
     text-transform: uppercase;
     letter-spacing: .3px;
     white-space: nowrap;
 }
 .filtro-fecha-input {
-    border: 1px solid #d0d1da;
+    border: 1px solid #d0d1da; border: 1px solid light-dark(#d0d1da, var(--osc-borde-2));
     border-radius: 7px;
     padding: .38rem .55rem;
     font-size: .82rem;
-    color: #333;
+    color: #333; color: light-dark(#333, var(--osc-txt-2));
     outline: none;
 }
 .filtro-fecha-input:focus { border-color: var(--acento); }
@@ -967,8 +967,8 @@
 }
 
 .hist-resumen-card {
-    background: #fff;
-    border: 1px solid #e8e9ef;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
+    border: 1px solid #e8e9ef; border: 1px solid light-dark(#e8e9ef, var(--osc-borde));
     border-radius: 9px;
     padding: .75rem 1rem;
     display: flex;
@@ -985,12 +985,12 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: .5px;
-    color: #aaa;
+    color: #aaa; color: light-dark(#aaa, var(--osc-txt-4));
 }
 .hist-resumen-valor {
     font-size: 1.15rem;
     font-weight: 800;
-    color: #111;
+    color: #111; color: light-dark(#111, var(--osc-txt));
     font-family: 'Rajdhani', sans-serif;
     letter-spacing: .5px;
 }
@@ -1000,8 +1000,8 @@
 .hist-id {
     font-size: .75rem;
     font-weight: 700;
-    color: #888;
-    background: #f0f1f5;
+    color: #888; color: light-dark(#888, var(--osc-txt-3));
+    background: #f0f1f5; background: light-dark(#f0f1f5, var(--osc-sup-2));
     border-radius: 4px;
     padding: 2px 6px;
 }
@@ -1009,21 +1009,21 @@
     display: block;
     font-size: .82rem;
     font-weight: 600;
-    color: #333;
+    color: #333; color: light-dark(#333, var(--osc-txt-2));
 }
 .hist-hora {
     font-size: .72rem;
-    color: #aaa;
+    color: #aaa; color: light-dark(#aaa, var(--osc-txt-4));
 }
 .hist-usuario {
     display: flex;
     align-items: center;
     gap: .4rem;
     font-size: .8rem;
-    color: #444;
+    color: #444; color: light-dark(#444, var(--osc-txt-2));
 }
 .hist-adicional { color: var(--acento); font-weight: 600; }
-.hist-total     { color: #111; font-size: .9rem; }
+.hist-total     { color: #111; color: light-dark(#111, var(--osc-txt)); font-size: .9rem; }
 
 .hist-metodos { display: flex; flex-direction: column; gap: .2rem; }
 .hist-metodo-pill {
@@ -1032,15 +1032,15 @@
     font-weight: 700;
     padding: 2px 7px;
     border-radius: 20px;
-    background: #f0f1f5;
-    color: #555;
+    background: #f0f1f5; background: light-dark(#f0f1f5, var(--osc-sup-2));
+    color: #555; color: light-dark(#555, var(--osc-txt-2));
     white-space: nowrap;
 }
-.hist-metodo-efectivo      { background: #d3f9d8; color: #2b7a0b; }
-.hist-metodo-transferencia { background: #dbeafe; color: #1d4ed8; }
-.hist-metodo-debito        { background: #ede9fe; color: #6d28d9; }
-.hist-metodo-credito       { background: #fce7f3; color: #9d174d; }
-.hist-metodo-qr            { background: #fef3c7; color: #92400e; }
+.hist-metodo-efectivo      { background: #d3f9d8; background: light-dark(#d3f9d8, #133918); color: #2b7a0b; color: light-dark(#2b7a0b, #9aec79); }
+.hist-metodo-transferencia { background: #dbeafe; background: light-dark(#dbeafe, #132439); color: #1d4ed8; color: light-dark(#1d4ed8, #7997ec); }
+.hist-metodo-debito        { background: #ede9fe; background: light-dark(#ede9fe, var(--osc-sup-2)); color: #6d28d9; color: light-dark(#6d28d9, #a77de8); }
+.hist-metodo-credito       { background: #fce7f3; background: light-dark(#fce7f3, var(--osc-sup-2)); color: #9d174d; color: light-dark(#9d174d, #eb7aa7); }
+.hist-metodo-qr            { background: #fef3c7; background: light-dark(#fef3c7, #393213); color: #92400e; color: light-dark(#92400e, #eca579); }
 /* ── Historial: tabla compacta sin scroll horizontal ── */
 
 /* La tabla del historial tiene 8 columnas — reducir padding y font para que entren */
@@ -1173,16 +1173,16 @@
 
 .btn-deseleccionar-todo {
     background: none;
-    border: 1px solid #ddd;
+    border: 1px solid #ddd; border: 1px solid light-dark(#ddd, var(--osc-borde-2));
     border-radius: 7px;
     padding: .32rem .75rem;
     font-size: .75rem;
     font-weight: 600;
-    color: #888;
+    color: #888; color: light-dark(#888, var(--osc-txt-3));
     cursor: pointer;
     transition: all .12s;
 }
-.btn-deseleccionar-todo:hover { border-color: #bbb; color: #555; }
+.btn-deseleccionar-todo:hover { border-color: #bbb; border-color: light-dark(#bbb, var(--osc-borde-2)); color: #555; color: light-dark(#555, var(--osc-txt-2)); }
 
 /* ── Botón de limpieza automática ── */
 .btn-limpiezaauto {
@@ -1194,7 +1194,7 @@
     padding: .4rem .85rem;
     font-size: .78rem;
     font-weight: 600;
-    color: #c0392b;
+    color: #c0392b; color: light-dark(#c0392b, #e38b82);
     background: rgba(192,57,43,.05);
     cursor: pointer;
     transition: all .15s;
@@ -1202,17 +1202,17 @@
 .btn-limpiezaauto:hover {
     background: rgba(192,57,43,.12);
     border-color: rgba(192,57,43,.55);
-    color: #a93226;
+    color: #a93226; color: light-dark(#a93226, #e38b82);
 }
 
 /* Botón eliminar individual */
 .btn-eliminar-cobro {
     background: none;
-    border: 1px solid #eee;
+    border: 1px solid #eee; border: 1px solid light-dark(#eee, var(--osc-borde));
     border-radius: 6px;
     padding: .2rem .45rem;
     font-size: .78rem;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     cursor: pointer;
     transition: all .12s;
     line-height: 1;
@@ -1220,7 +1220,7 @@
 .btn-eliminar-cobro:hover {
     background: rgba(192,57,43,.08);
     border-color: rgba(192,57,43,.3);
-    color: #c0392b;
+    color: #c0392b; color: light-dark(#c0392b, #e38b82);
 }
 
 /* ── Fila seleccionada ── */
@@ -1250,7 +1250,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: .4px;
-    color: #999;
+    color: #999; color: light-dark(#999, var(--osc-txt-4));
 }
 
 /* ── Previsualización del conteo ── */
@@ -1279,8 +1279,8 @@
 /* ── Tabs de modo de búsqueda ── */
 .cobro-tabs {
     display: flex;
-    border-bottom: 1px solid #e8e9ef;
-    background: #fafbfc;
+    border-bottom: 1px solid #e8e9ef; border-bottom: 1px solid light-dark(#e8e9ef, var(--osc-borde));
+    background: #fafbfc; background: light-dark(#fafbfc, var(--osc-sup));
 }
 
 .cobro-tab {
@@ -1294,7 +1294,7 @@
     font-weight: 700;
     letter-spacing: .4px;
     text-transform: uppercase;
-    color: #aaa;
+    color: #aaa; color: light-dark(#aaa, var(--osc-txt-4));
     background: none;
     border: none;
     border-bottom: 2px solid transparent;
@@ -1304,12 +1304,12 @@
     margin-bottom: -1px;
 }
 .cobro-tab:hover {
-    color: #666;
+    color: #666; color: light-dark(#666, var(--osc-txt-3));
 }
 .cobro-tab-active {
     color: var(--acento);
     border-bottom-color: var(--acento);
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
 }
 
 /* ── Panel de cada tab ── */
@@ -1336,7 +1336,7 @@
 
 /* ── Input prefijo ── */
 .cobro-input-prefijo {
-    border: 2px solid #d0d1da;
+    border: 2px solid #d0d1da; border: 2px solid light-dark(#d0d1da, var(--osc-borde-2));
     border-radius: 8px;
     padding: .42rem .65rem;
     font-size: 1rem;
@@ -1344,8 +1344,8 @@
     letter-spacing: 3px;
     width: 78px;
     outline: none;
-    color: #111;
-    background: #fff;
+    color: #111; color: light-dark(#111, var(--osc-txt));
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     text-align: center;
     transition: border-color .15s;
 }
@@ -1355,7 +1355,7 @@
 .cobro-input-prefijo::placeholder {
     font-weight: 400;
     letter-spacing: 1px;
-    color: #ccc;
+    color: #ccc; color: light-dark(#ccc, var(--osc-txt-5));
 }
 
 /* ── Dropdown de sugerencias de prefijo ── */
@@ -1367,7 +1367,7 @@
     min-width: 78px;
     max-height: 220px;
     overflow-y: auto;
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     border: 1.5px solid var(--acento);
     border-radius: 8px;
     box-shadow: 0 6px 18px rgba(0,0,0,.12);
@@ -1377,7 +1377,7 @@
     font-size: .85rem;
     font-weight: 700;
     letter-spacing: 1px;
-    color: #333;
+    color: #333; color: light-dark(#333, var(--osc-txt-2));
     cursor: pointer;
     white-space: nowrap;
 }
@@ -1387,17 +1387,17 @@
     color: var(--acento);
 }
 .cobro-prefijo-item + .cobro-prefijo-item {
-    border-top: 1px solid #f0f0f0;
+    border-top: 1px solid #f0f0f0; border-top: 1px solid light-dark(#f0f0f0, var(--osc-borde));
 }
 
 /* ── Texto de ayuda / hint ── */
 .cobro-hint-texto {
     font-size: .71rem;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     margin: 0 0 .6rem;
     line-height: 1.45;
 }
-.cobro-hint-texto strong { color: #888; }
+.cobro-hint-texto strong { color: #888; color: light-dark(#888, var(--osc-txt-3)); }
 
 /* ── Spinner / indicador de búsqueda ── */
 .cobro-buscando {
@@ -1405,14 +1405,14 @@
     align-items: center;
     gap: .45rem;
     font-size: .79rem;
-    color: #888;
+    color: #888; color: light-dark(#888, var(--osc-txt-3));
     margin-bottom: .55rem;
 }
 .cobro-spinner {
     display: inline-block;
     width: 13px;
     height: 13px;
-    border: 2px solid #e0e0e0;
+    border: 2px solid #e0e0e0; border: 2px solid light-dark(#e0e0e0, var(--osc-borde-2));
     border-top-color: var(--acento);
     border-radius: 50%;
     animation: cobro-spin .65s linear infinite;
@@ -1432,9 +1432,9 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: .5px;
-    color: #16a34a;
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
+    color: #16a34a; color: light-dark(#16a34a, #79eca3);
+    background: #f0fdf4; background: light-dark(#f0fdf4, var(--osc-sup-2));
+    border: 1px solid #bbf7d0; border: 1px solid light-dark(#bbf7d0, #257e44);
     border-radius: 20px;
     padding: 2px 9px;
     margin-bottom: .5rem;
@@ -1443,7 +1443,7 @@
 /* Reusar .cobro-panel-carga con borde verde en modo inteligente */
 #smartResultado.cobro-panel-carga {
     border-top-color: #22c55e;
-    background: #fafffe;
+    background: #fafffe; background: light-dark(#fafffe, var(--osc-sup));
     margin-top: .75rem;
 }
 
@@ -1481,7 +1481,7 @@
         width: 100%;
         margin: .25rem 0 0;
         padding-top: .35rem;
-        border-top: 1px solid #eee;
+        border-top: 1px solid #eee; border-top: 1px solid light-dark(#eee, var(--osc-borde));
         text-align: left;
     }
 }

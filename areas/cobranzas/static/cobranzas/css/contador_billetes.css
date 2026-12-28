@@ -10,7 +10,7 @@
     gap: 0.75rem;
     padding: 0.6rem 0.85rem;
     margin: 1px 0.6rem;
-    color: #888;
+    color: #888; color: light-dark(#888, var(--osc-txt-3));
     font-size: 0.83rem;
     font-weight: 600;
     text-decoration: none;
@@ -26,8 +26,8 @@
     text-align: left;
 }
 .btn-contador-sidebar:hover {
-    background: rgba(255,255,255,0.05);
-    color: #ddd;
+    background: rgba(255,255,255,0.05); background: light-dark(rgba(255,255,255,0.05), rgba(255, 255, 255, 0.03));
+    color: #ddd; color: light-dark(#ddd, var(--osc-txt-5));
 }
 
 /* Badge del atajo — naranja del sistema, bien visible sobre fondo negro */
@@ -56,9 +56,9 @@
     top: 80px;
     right: 24px;
     width: 300px;
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     border-radius: 16px;
-    border: 1px solid #e8e8ee;
+    border: 1px solid #e8e8ee; border: 1px solid light-dark(#e8e8ee, var(--osc-borde));
     box-shadow: 0 12px 40px rgba(0,0,0,0.16), 0 2px 8px rgba(0,0,0,0.08);
     z-index: 9999;
     display: none;
@@ -111,7 +111,7 @@
 .cbp-close {
     background: none;
     border: none;
-    color: #555;
+    color: #555; color: light-dark(#555, var(--osc-txt-2));
     cursor: pointer;
     padding: 0;
     display: flex;
@@ -123,7 +123,7 @@
     transition: all 0.15s;
     flex-shrink: 0;
 }
-.cbp-btn-minimizar:hover { color: #fff; background: rgba(255,255,255,0.12); }
+.cbp-btn-minimizar:hover { color: #fff; background: rgba(255,255,255,0.12); background: light-dark(rgba(255,255,255,0.12), rgba(255, 255, 255, 0.072)); }
 .cbp-close:hover         { color: #fff; background: rgba(192,57,43,0.4); }
 
 /* ── Barra minimizada ────────────────────────────────────── */
@@ -132,8 +132,8 @@
     align-items: center;
     gap: 0.6rem;
     padding: 0.55rem 0.9rem;
-    background: #fafafa;
-    border-top: 1px solid #f0f0f5;
+    background: #fafafa; background: light-dark(#fafafa, var(--osc-sup));
+    border-top: 1px solid #f0f0f5; border-top: 1px solid light-dark(#f0f0f5, var(--osc-borde));
     cursor: grab;
 }
 .cbp-minimizado-bar:active { cursor: grabbing; }
@@ -148,14 +148,14 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.8px;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     white-space: nowrap;
 }
 .cbp-mini-total {
     font-family: 'Rajdhani', sans-serif;
     font-size: 1.05rem;
     font-weight: 700;
-    color: #333;
+    color: #333; color: light-dark(#333, var(--osc-txt-2));
     flex: 1;
     letter-spacing: 0.5px;
 }
@@ -192,21 +192,21 @@
     overflow-y: auto;
 }
 .cbp-body::-webkit-scrollbar { width: 4px; }
-.cbp-body::-webkit-scrollbar-thumb { background: #e0e0e8; border-radius: 4px; }
+.cbp-body::-webkit-scrollbar-thumb { background: #e0e0e8; background: light-dark(#e0e0e8, var(--osc-sup-3)); border-radius: 4px; }
 
 .cbp-fila {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     padding: 0.28rem 0;
-    border-bottom: 1px solid #f5f5f8;
+    border-bottom: 1px solid #f5f5f8; border-bottom: 1px solid light-dark(#f5f5f8, var(--osc-borde));
 }
 .cbp-fila:last-child { border-bottom: none; }
 
 .cbp-denominacion {
     font-size: 0.79rem;
     font-weight: 700;
-    color: #555;
+    color: #555; color: light-dark(#555, var(--osc-txt-2));
     white-space: nowrap;
     min-width: 108px;
 }
@@ -214,14 +214,14 @@
 .cbp-cantidad {
     width: 62px;
     text-align: center;
-    border: 1px solid #e8e8ee;
+    border: 1px solid #e8e8ee; border: 1px solid light-dark(#e8e8ee, var(--osc-borde));
     border-radius: 7px;
     padding: 0.28rem 0.35rem;
     font-size: 0.87rem;
     font-weight: 700;
-    color: #222;
+    color: #222; color: light-dark(#222, var(--osc-txt));
     font-family: 'Nunito', sans-serif;
-    background: #fafafa;
+    background: #fafafa; background: light-dark(#fafafa, var(--osc-sup));
     transition: all 0.15s;
     outline: none;
     -moz-appearance: textfield;
@@ -230,14 +230,14 @@
 .cbp-cantidad::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .cbp-cantidad:focus {
     border-color: rgba(var(--acento-rgb),0.45);
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     box-shadow: 0 0 0 3px rgba(var(--acento-rgb),0.09);
 }
 
 .cbp-subtotal {
     font-size: 0.79rem;
     font-weight: 700;
-    color: #ccc;
+    color: #ccc; color: light-dark(#ccc, var(--osc-txt-5));
     min-width: 70px;
     text-align: right;
     font-family: 'Rajdhani', sans-serif;
@@ -248,8 +248,8 @@
 
 /* ── Footer ──────────────────────────────────────────────── */
 .cbp-footer {
-    background: #fafafa;
-    border-top: 1px solid #f0f0f5;
+    background: #fafafa; background: light-dark(#fafafa, var(--osc-sup));
+    border-top: 1px solid #f0f0f5; border-top: 1px solid light-dark(#f0f0f5, var(--osc-borde));
     padding: 0.7rem 0.9rem;
     display: flex;
     align-items: center;
@@ -263,7 +263,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 1px;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     margin-bottom: 1px;
 }
 
@@ -271,7 +271,7 @@
     font-family: 'Rajdhani', sans-serif;
     font-size: 1.22rem;
     font-weight: 700;
-    color: #111;
+    color: #111; color: light-dark(#111, var(--osc-txt));
     letter-spacing: 0.5px;
     transition: color 0.2s;
 }
@@ -279,12 +279,12 @@
 
 .cbp-btn-limpiar {
     background: none;
-    border: 1px solid #e8e8ee;
+    border: 1px solid #e8e8ee; border: 1px solid light-dark(#e8e8ee, var(--osc-borde));
     border-radius: 7px;
     padding: 0.28rem 0.7rem;
     font-size: 0.68rem;
     font-weight: 700;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     cursor: pointer;
     font-family: 'Nunito', sans-serif;
     transition: all 0.15s;
@@ -294,5 +294,5 @@
 .cbp-btn-limpiar:hover {
     background: rgba(192,57,43,0.07);
     border-color: rgba(192,57,43,0.3);
-    color: #c0392b;
+    color: #c0392b; color: light-dark(#c0392b, #e38b82);
 }

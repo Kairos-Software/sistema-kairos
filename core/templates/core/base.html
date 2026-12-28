@@ -1,16 +1,26 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-modo="oscuro" data-bs-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        /* Modo de trabajo: oscuro por defecto; cada navegador recuerda la elección. */
+        (function () {
+            var modo = 'oscuro';
+            try { modo = localStorage.getItem('kairos-modo') || 'oscuro'; } catch (e) { /* sin storage */ }
+            var h = document.documentElement;
+            h.setAttribute('data-modo', modo);
+            h.setAttribute('data-bs-theme', modo === 'oscuro' ? 'dark' : 'light');
+        })();
+    </script>
     <title>{% block title %}Sistema KAIROS{% endblock %} - Grupo Kairos</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'core/css/base.css' %}?v=20260824-2">
+    <link rel="stylesheet" href="{% static 'core/css/base.css' %}?v=20261229-2">
     {% block extra_css %}{% endblock %}
-    <link rel="stylesheet" href="{% static 'core/css/responsive.css' %}?v=20261228-2">
-    <link rel="stylesheet" href="{% static 'core/css/temas.css' %}?v=20261228-8">
+    <link rel="stylesheet" href="{% static 'core/css/responsive.css' %}?v=20261229-2">
+    <link rel="stylesheet" href="{% static 'core/css/temas.css' %}?v=20261229-3">
 </head>
 {# Tema visual según el área de la URL (core, cobranzas, software, internet): ver temas.css #}
 <body class="tema-{% if request.resolver_match.namespace in 'cobranzas software internet' and request.resolver_match.namespace %}{{ request.resolver_match.namespace }}{% else %}core{% endif %}">
@@ -75,6 +85,11 @@
                             </li>
                         {% endif %}
                         <li class="nav-item">
+                            <button type="button" class="gk-modo-btn" data-modo-toggle aria-label="Cambiar entre modo claro y oscuro">
+                                <i class="bi bi-sun" aria-hidden="true"></i><span>Modo claro</span>
+                            </button>
+                        </li>
+                        <li class="nav-item">
                             <span class="navbar-text">Hola, <span>{{ user.username }}</span></span>
                         </li>
                         <li class="nav-item">
@@ -126,6 +141,9 @@
                         </a>
                         {% endif %}
 
+                        <button type="button" class="gk-modo-btn gk-modo-btn--movil" data-modo-toggle aria-label="Cambiar entre modo claro y oscuro">
+                            <i class="bi bi-sun" aria-hidden="true"></i><span>Modo claro</span>
+                        </button>
                         <form action="{% url 'core:logout' %}" method="post" class="gk-menu__salir">
                             {% csrf_token %}
                             <button type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Cerrar sesión</button>
@@ -145,7 +163,31 @@
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{% static 'core/js/base.js' %}?v=20261228-3"></script>
+    <script src="{% static 'core/js/base.js' %}?v=20261229-2"></script>
+    <script>
+        /* Cambiar modo claro / oscuro y recordarlo en este navegador. */
+        (function () {
+            var h = document.documentElement;
+            function pintarBotones() {
+                var oscuro = h.getAttribute('data-modo') === 'oscuro';
+                document.querySelectorAll('[data-modo-toggle]').forEach(function (b) {
+                    b.querySelector('i').className = 'bi ' + (oscuro ? 'bi-sun' : 'bi-moon-stars');
+                    b.querySelector('span').textContent = oscuro ? 'Modo claro' : 'Modo oscuro';
+                    b.setAttribute('aria-pressed', oscuro ? 'true' : 'false');
+                });
+            }
+            document.addEventListener('click', function (ev) {
+                if (!ev.target.closest('[data-modo-toggle]')) return;
+                var nuevo = h.getAttribute('data-modo') === 'oscuro' ? 'claro' : 'oscuro';
+                h.setAttribute('data-modo', nuevo);
+                h.setAttribute('data-bs-theme', nuevo === 'oscuro' ? 'dark' : 'light');
+                try { localStorage.setItem('kairos-modo', nuevo); } catch (e) { /* sin storage */ }
+                pintarBotones();
+                if (window.kairosAjustarTablas) window.kairosAjustarTablas();
+            });
+            pintarBotones();
+        })();
+    </script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261228-1-t">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261229-2">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -266,14 +266,14 @@
 
 <style>
 .badge-entidad { display:inline-block; padding:.2rem .55rem; border-radius:20px; font-size:.78rem; font-weight:600; }
-.badge-entidad-pagofacil     { background:#fff3e0; color:#e65100; }
-.badge-entidad-rapipago      { background:#e8f5e9; color:#2e7d32; }
-.badge-entidad-western_union { background:#e3f2fd; color:#1565c0; }
-.dep-dif-favor  { color: #16a34a; font-weight: 700; }
-.dep-dif-contra { color: #dc2626; font-weight: 700; }
-.dep-dif-sindif   { color: #888; }
-.dep-dif-corregido { display: block; margin-top: .15rem; font-size: .74rem; font-weight: 600; color: #e65100; white-space: normal; }
-.hist-correccion-lista { margin-top: .8rem !important; padding-top: .4rem !important; border-top: 1.5px dashed #f2ddc9; }
+.badge-entidad-pagofacil     { background:#fff3e0; background: light-dark(#fff3e0, #392b13); color:#e65100; color: light-dark(#e65100, #eca279); }
+.badge-entidad-rapipago      { background:#e8f5e9; background: light-dark(#e8f5e9, var(--osc-sup-2)); color:#2e7d32; color: light-dark(#2e7d32, #8fd693); }
+.badge-entidad-western_union { background:#e3f2fd; background: light-dark(#e3f2fd, #132939); color:#1565c0; color: light-dark(#1565c0, #79afec); }
+.dep-dif-favor  { color: #16a34a; color: light-dark(#16a34a, #79eca3); font-weight: 700; }
+.dep-dif-contra { color: #dc2626; color: light-dark(#dc2626, #ea7b7b); font-weight: 700; }
+.dep-dif-sindif   { color: #888; color: light-dark(#888, var(--osc-txt-3)); }
+.dep-dif-corregido { display: block; margin-top: .15rem; font-size: .74rem; font-weight: 600; color: #e65100; color: light-dark(#e65100, #eca279); white-space: normal; }
+.hist-correccion-lista { margin-top: .8rem !important; padding-top: .4rem !important; border-top: 1.5px dashed #f2ddc9; border-top: 1.5px dashed light-dark(#f2ddc9, #7e5125); }
 /* ── Botón desplegar (bien visible, no un ícono perdido) ── */
 .btn-expandir-fila {
     display: flex; align-items: center; justify-content: center;
@@ -308,44 +308,44 @@
 .hist-detalle-titulo {
     font-family: 'Rajdhani', sans-serif;
     font-size: .95rem; font-weight: 700; letter-spacing: .3px;
-    color: #c2410c; margin-bottom: .8rem;
+    color: #c2410c; color: light-dark(#c2410c, #ec9b79); margin-bottom: .8rem;
 }
 .hist-detalle-grid {
     display: grid; grid-template-columns: minmax(240px, 340px) 1fr;
     gap: 1.2rem;
 }
 .hist-detalle-box {
-    background: #fff;
-    border: 1px solid #f2ddc9;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
+    border: 1px solid #f2ddc9; border: 1px solid light-dark(#f2ddc9, #7e5125);
     border-radius: 10px;
     padding: .9rem 1.1rem 1.1rem;
     box-shadow: 0 1px 4px rgba(0,0,0,.04);
 }
 .hist-detalle-box-titulo {
     display: flex; align-items: center; gap: .5rem;
-    font-size: .74rem; font-weight: 700; color: #c2410c;
+    font-size: .74rem; font-weight: 700; color: #c2410c; color: light-dark(#c2410c, #ec9b79);
     text-transform: uppercase; letter-spacing: .05em;
     padding-bottom: .55rem; margin-bottom: .55rem;
-    border-bottom: 1.5px solid #f5e6d8;
+    border-bottom: 1.5px solid #f5e6d8; border-bottom: 1.5px solid light-dark(#f5e6d8, #7e5025);
 }
 .hist-detalle-box-titulo svg { flex-shrink: 0; color: var(--acento); }
 .hist-composicion-lista { list-style: none; margin: 0; padding: 0; }
 .hist-composicion-lista li {
     display: flex; justify-content: space-between; gap: 1rem;
-    padding: .4rem 0; border-bottom: 1px solid #f3f3f3; font-size: .87rem; color: #555;
+    padding: .4rem 0; border-bottom: 1px solid #f3f3f3; border-bottom: 1px solid light-dark(#f3f3f3, var(--osc-borde)); font-size: .87rem; color: #555; color: light-dark(#555, var(--osc-txt-2));
 }
 .hist-composicion-lista li:last-child { border-bottom: none; }
-.hist-composicion-lista li strong { color: #111; font-weight: 700; }
-.hist-composicion-total { margin-top: .15rem; padding-top: .55rem !important; border-top: 1.5px solid #eee !important; }
-.hist-composicion-total strong { font-size: 1rem; color: #c2410c !important; }
-.hist-dias-vacio { font-size: .85rem; color: #888; margin: 0; }
+.hist-composicion-lista li strong { color: #111; color: light-dark(#111, var(--osc-txt)); font-weight: 700; }
+.hist-composicion-total { margin-top: .15rem; padding-top: .55rem !important; border-top: 1.5px solid #eee !important; border-top: 1.5px solid light-dark(#eee, var(--osc-borde)) !important; }
+.hist-composicion-total strong { font-size: 1rem; color: #c2410c !important; color: light-dark(#c2410c, #ec9b79) !important; }
+.hist-dias-vacio { font-size: .85rem; color: #888; color: light-dark(#888, var(--osc-txt-3)); margin: 0; }
 .tabla-mini { border-collapse: collapse; font-size: .84rem; width: 100%; }
 .tabla-mini th {
     text-align: left; padding: .35rem .8rem .35rem 0;
-    color: #999; font-size: .68rem; text-transform: uppercase; letter-spacing: .05em;
-    border-bottom: 1px solid #f0f0f0;
+    color: #999; color: light-dark(#999, var(--osc-txt-4)); font-size: .68rem; text-transform: uppercase; letter-spacing: .05em;
+    border-bottom: 1px solid #f0f0f0; border-bottom: 1px solid light-dark(#f0f0f0, var(--osc-borde));
 }
-.tabla-mini td { padding: .32rem .8rem .32rem 0; color: #333; border-bottom: 1px solid #f7f7f7; }
+.tabla-mini td { padding: .32rem .8rem .32rem 0; color: #333; color: light-dark(#333, var(--osc-txt-2)); border-bottom: 1px solid #f7f7f7; border-bottom: 1px solid light-dark(#f7f7f7, var(--osc-borde)); }
 .tabla-mini tr:last-child td { border-bottom: none; }
 
 @media (max-width: 900px) {
@@ -370,8 +370,8 @@
             <div class="modal-body p-4 text-center">
                 <div class="caja-modal-icono ui-icon-box"><i class="bi bi-trash" aria-hidden="true"></i></div>
                 <h5 class="caja-modal-titulo">Eliminar depósito(s)</h5>
-                <p id="elimTexto" style="margin:.8rem 0 0;color:#777;font-size:.9rem;"></p>
-                <p style="font-size:.8rem;color:#dc2626;margin-top:.5rem;font-weight:600;">
+                <p id="elimTexto" style="margin:.8rem 0 0;color:#777; color: light-dark(#777, var(--osc-txt-3));font-size:.9rem;"></p>
+                <p style="font-size:.8rem;color:#dc2626; color: light-dark(#dc2626, #ea7b7b);margin-top:.5rem;font-weight:600;">
                     Esta acción es irreversible.
                 </p>
                 <div id="elimError" class="caja-error-msg mt-2" style="display:none;"></div>
@@ -416,8 +416,8 @@ document.addEventListener('DOMContentLoaded', function () {
 {% block extra_js %}
 {{ block.super }}
 <script>window.ticketDepositoUrl = "{% url 'cobranzas:depositos_ticket' %}";</script>
-<script src="{% static 'cobranzas/js/ticket_deposito.js' %}"></script>
+<script src="{% static 'cobranzas/js/ticket_deposito.js' %}?v=20261229-2"></script>
 {% if user.is_staff or user.is_superuser %}
-<script src="{% static 'cobranzas/js/historial_eliminar.js' %}"></script>
+<script src="{% static 'cobranzas/js/historial_eliminar.js' %}?v=20261229-2"></script>
 {% endif %}
 {% endblock %}

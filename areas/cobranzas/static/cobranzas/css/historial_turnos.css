@@ -5,11 +5,11 @@
 
 /* ─── Filtros avanzados ───────────────────────────────────── */
 .filtros-avanzados {
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     border-radius: 14px;
     padding: 1.2rem;
     margin-bottom: 1.5rem;
-    border: 1px solid #e8e8ee;
+    border: 1px solid #e8e8ee; border: 1px solid light-dark(#e8e8ee, var(--osc-borde));
     box-shadow: 0 1px 3px rgba(0,0,0,0.03);
 }
 
@@ -26,20 +26,20 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #777;
+    color: #777; color: light-dark(#777, var(--osc-txt-3));
     display: block;
     margin-bottom: 0.25rem;
 }
 
 .filtro-input {
-    border: 1.5px solid #e8e8ee;
+    border: 1.5px solid #e8e8ee; border: 1.5px solid light-dark(#e8e8ee, var(--osc-borde));
     border-radius: 8px;
     padding: 0.48rem 0.7rem;
     font-size: 0.86rem;
     font-family: 'Nunito', sans-serif;
     font-weight: 600;
-    background: #fafafa;
-    color: #111;
+    background: #fafafa; background: light-dark(#fafafa, var(--osc-sup));
+    color: #111; color: light-dark(#111, var(--osc-txt));
     outline: none;
     transition: all 0.15s;
     min-width: 140px;
@@ -48,7 +48,7 @@
 .filtro-input:focus {
     border-color: rgba(var(--acento-rgb),0.5);
     box-shadow: 0 0 0 3px rgba(var(--acento-rgb),0.1);
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
 }
 
 /* Grupos de checkboxes (métodos / canales) */
@@ -56,10 +56,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.8rem;
-    background: #fafafa;
+    background: #fafafa; background: light-dark(#fafafa, var(--osc-sup));
     padding: 0.5rem 1rem;
     border-radius: 30px;
-    border: 1px solid #e8e8ee;
+    border: 1px solid #e8e8ee; border: 1px solid light-dark(#e8e8ee, var(--osc-borde));
 }
 
 .filtro-check-group label {
@@ -69,7 +69,7 @@
     font-weight: 600;
     text-transform: none;
     font-size: 0.82rem;
-    color: #333;
+    color: #333; color: light-dark(#333, var(--osc-txt-2));
     margin-bottom: 0;
     cursor: pointer;
     letter-spacing: normal;
@@ -108,8 +108,8 @@
 }
 
 .btn-limpiar {
-    background: #e9ecef;
-    color: #2d3748;
+    background: #e9ecef; background: light-dark(#e9ecef, var(--osc-sup-3));
+    color: #2d3748; color: light-dark(#2d3748, #a1aec4);
     border: none;
     padding: 0.5rem 1.3rem;
     border-radius: 30px;
@@ -120,7 +120,7 @@
 }
 
 .btn-limpiar:hover {
-    background: #dee2e6;
+    background: #dee2e6; background: light-dark(#dee2e6, var(--osc-sup-3));
 }
 
 /* ─── Botón de exportar CSV ──────────────────────────────── */
@@ -150,8 +150,8 @@
 .tabla-scroll {
     overflow-x: auto;
     border-radius: 14px;
-    border: 1px solid #eef2f6;
-    background: #fff;
+    border: 1px solid #eef2f6; border: 1px solid light-dark(#eef2f6, var(--osc-borde));
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
 }
 
 .tabla-base {
@@ -162,23 +162,23 @@
 }
 
 .tabla-base th {
-    background: #f8fafc;
+    background: #f8fafc; background: light-dark(#f8fafc, var(--osc-sup));
     padding: 0.7rem 0.8rem;
     text-align: left;
     font-size: 0.7rem;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #4b5563;
-    border-bottom: 1px solid #e2e8f0;
+    color: #4b5563; color: light-dark(#4b5563, var(--osc-txt-2));
+    border-bottom: 1px solid #e2e8f0; border-bottom: 1px solid light-dark(#e2e8f0, var(--osc-borde));
     white-space: nowrap;
 }
 
 .tabla-base td {
     padding: 0.7rem 0.8rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid #f1f5f9; border-bottom: 1px solid light-dark(#f1f5f9, var(--osc-borde));
     white-space: nowrap;
-    color: #1e293b;
+    color: #1e293b; color: light-dark(#1e293b, #9aaccb);
     font-weight: 500;
 }
 
@@ -188,11 +188,11 @@
 
 /* ─── Resaltado de diferencias ───────────────────────────── */
 .texto-sobrante {
-    color: #10b981;
+    color: #10b981; color: light-dark(#10b981, #79ecc6);
     font-weight: 700;
 }
 .texto-faltante {
-    color: #ef4444;
+    color: #ef4444; color: light-dark(#ef4444, #ec7979);
     font-weight: 700;
 }
 .texto-ok {
@@ -200,7 +200,7 @@
     font-weight: 700;
 }
 .texto-pendiente {
-    color: #d97706;
+    color: #d97706; color: light-dark(#d97706, #ecb779);
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -217,12 +217,12 @@
     text-transform: uppercase;
 }
 .badge-abierto {
-    background: #e0f2fe;
-    color: #0284c7;
+    background: #e0f2fe; background: light-dark(#e0f2fe, #132a39);
+    color: #0284c7; color: light-dark(#0284c7, #79c5ec);
 }
 .badge-cerrado {
-    background: #f1f5f9;
-    color: #475569;
+    background: #f1f5f9; background: light-dark(#f1f5f9, var(--osc-sup-2));
+    color: #475569; color: light-dark(#475569, #a4b0c1);
 }
 
 /* ─── Link de cierre diario ──────────────────────────────── */
@@ -230,22 +230,22 @@
     display: inline-flex;
     align-items: center;
     padding: 0.2rem 0.6rem;
-    background: #eef2ff;
-    color: #4f46e5;
+    background: #eef2ff; background: light-dark(#eef2ff, var(--osc-sup-2));
+    color: #4f46e5; color: light-dark(#4f46e5, #8079ec);
     border-radius: 20px;
     font-size: 0.7rem;
     font-weight: 700;
     text-decoration: none;
 }
 .badge-cierre-link:hover {
-    background: #e0e7ff;
-    color: #4338ca;
+    background: #e0e7ff; background: light-dark(#e0e7ff, #131c39);
+    color: #4338ca; color: light-dark(#4338ca, #8d86df);
 }
 
 /* ─── Botón eliminar fila (dentro de la tabla) ───────────── */
 .btn-eliminar-fila {
     background: none;
-    border: 1px solid #e2e8f0;
+    border: 1px solid #e2e8f0; border: 1px solid light-dark(#e2e8f0, var(--osc-borde));
     color: #94a3b8;
     border-radius: 6px;
     width: 28px;
@@ -257,16 +257,16 @@
     transition: all 0.15s;
 }
 .btn-eliminar-fila:hover {
-    background: #fef2f2;
-    border-color: #fca5a5;
-    color: #dc2626;
+    background: #fef2f2; background: light-dark(#fef2f2, var(--osc-sup));
+    border-color: #fca5a5; border-color: light-dark(#fca5a5, #7e2525);
+    color: #dc2626; color: light-dark(#dc2626, #ea7b7b);
 }
 
 /* ─── Botón reabrir turno ────────────────────────────────── */
 .btn-reabrir-turno {
-    background: #fff7ed;
-    border: 1px solid #fed7aa;
-    color: #c2410c;
+    background: #fff7ed; background: light-dark(#fff7ed, var(--osc-sup-2));
+    border: 1px solid #fed7aa; border: 1px solid light-dark(#fed7aa, #7e5525);
+    color: #c2410c; color: light-dark(#c2410c, #ec9b79);
     padding: 0.25rem 0.7rem;
     border-radius: 20px;
     font-size: 0.7rem;
@@ -275,15 +275,15 @@
     transition: all 0.15s;
 }
 .btn-reabrir-turno:hover {
-    background: #ffedd5;
+    background: #ffedd5; background: light-dark(#ffedd5, #392913);
     border-color: #fdba74;
 }
 .btn-reabrir-turno.btn-reabrir-bloqueado {
     opacity: 0.5;
     cursor: not-allowed;
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-    color: #64748b;
+    background: #f1f5f9; background: light-dark(#f1f5f9, var(--osc-sup-2));
+    border-color: #cbd5e1; border-color: light-dark(#cbd5e1, #3c5067);
+    color: #64748b; color: light-dark(#64748b, #a6b0bf);
 }
 
 /* ─── Botón eliminar seleccionados (header) ───────────────── */
@@ -293,7 +293,7 @@
     gap: 0.4rem;
     padding: 0.42rem 0.9rem;
     background: rgba(220,38,38,0.07);
-    color: #dc2626;
+    color: #dc2626; color: light-dark(#dc2626, #ea7b7b);
     border: 1.5px solid rgba(220,38,38,0.28);
     border-radius: 30px;
     font-size: 0.82rem;
@@ -311,7 +311,7 @@
 
 /* ─── Modal de reapertura y eliminación ───────────────────── */
 .caja-modal .modal-body {
-    background: #fff;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
     border-radius: 14px;
 }
 .caja-modal-icono {
@@ -326,29 +326,29 @@
     font-weight: 700;
     letter-spacing: 0.5px;
     margin-bottom: 1rem;
-    color: #111;
+    color: #111; color: light-dark(#111, var(--osc-txt));
 }
 .caja-modal-fila {
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 0.38rem 0;
-    border-bottom: 1px solid #f5f5f8;
+    border-bottom: 1px solid #f5f5f8; border-bottom: 1px solid light-dark(#f5f5f8, var(--osc-borde));
     font-size: 0.87rem;
-    color: #555;
+    color: #555; color: light-dark(#555, var(--osc-txt-2));
 }
 .caja-modal-fila span {
-    color: #888;
+    color: #888; color: light-dark(#888, var(--osc-txt-3));
 }
 .caja-modal-fila strong {
-    color: #111;
+    color: #111; color: light-dark(#111, var(--osc-txt));
 }
 .caja-error-msg {
     padding: 0.5rem 0.8rem;
     background: rgba(220,38,38,0.07);
     border: 1px solid rgba(220,38,38,0.2);
     border-radius: 8px;
-    color: #b91c1c;
+    color: #b91c1c; color: light-dark(#b91c1c, #eb7a7a);
     font-size: 0.83rem;
     font-weight: 600;
 }
@@ -357,9 +357,9 @@
     align-items: center;
     gap: 0.4rem;
     padding: 0.52rem 1.1rem;
-    background: #fff;
-    color: #555;
-    border: 1.5px solid #ddd;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
+    color: #555; color: light-dark(#555, var(--osc-txt-2));
+    border: 1.5px solid #ddd; border: 1.5px solid light-dark(#ddd, var(--osc-borde-2));
     border-radius: 8px;
     font-size: 0.84rem;
     font-weight: 700;
@@ -368,8 +368,8 @@
     transition: background 0.15s;
 }
 .btn-caja-secundario:hover {
-    background: #f5f5f8;
-    border-color: #bbb;
+    background: #f5f5f8; background: light-dark(#f5f5f8, var(--osc-sup-2));
+    border-color: #bbb; border-color: light-dark(#bbb, var(--osc-borde-2));
 }
 .btn-caja-advertencia {
     display: inline-flex;
@@ -419,24 +419,24 @@
 .reabrir-aviso-ok {
     background: rgba(22,163,74,0.07);
     border: 1px solid rgba(22,163,74,0.2);
-    color: #15803d;
+    color: #15803d; color: light-dark(#15803d, #7ce9a5);
 }
 .reabrir-aviso-warn {
     background: rgba(217,119,6,0.07);
     border: 1px solid rgba(217,119,6,0.25);
-    color: #92400e;
+    color: #92400e; color: light-dark(#92400e, #eca579);
 }
 .reabrir-aviso-bloqueado {
     background: rgba(100,116,139,0.07);
     border: 1px solid rgba(100,116,139,0.2);
-    color: #475569;
+    color: #475569; color: light-dark(#475569, #a4b0c1);
 }
 .reabrir-alerta {
     padding: 0.55rem 0.8rem;
     background: rgba(220,38,38,0.07);
     border: 1px solid rgba(220,38,38,0.2);
     border-radius: 8px;
-    color: #b91c1c;
+    color: #b91c1c; color: light-dark(#b91c1c, #eb7a7a);
     font-size: 0.83rem;
     margin-bottom: 0.5rem;
 }
@@ -445,7 +445,7 @@
 .estado-vacio {
     text-align: center;
     padding: 3rem 1rem;
-    color: #bbb;
+    color: #bbb; color: light-dark(#bbb, var(--osc-txt-4));
     font-size: 0.9rem;
     font-weight: 600;
 }
@@ -456,9 +456,9 @@
     align-items: center;
     gap: 0.35rem;
     padding: 0.45rem 1rem;
-    background: #fff;
-    color: #555;
-    border: 1.5px solid #ddd;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
+    color: #555; color: light-dark(#555, var(--osc-txt-2));
+    border: 1.5px solid #ddd; border: 1.5px solid light-dark(#ddd, var(--osc-borde-2));
     border-radius: 30px;
     font-size: 0.82rem;
     font-weight: 700;

@@ -5,8 +5,8 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261228-1-t">
-<link rel="stylesheet" href="{% static 'cobranzas/css/historial_turnos.css' %}?v=20261228-1-t">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/historial_turnos.css' %}?v=20261229-2">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -118,10 +118,10 @@
         </div>
         <div class="caja-resumen-item">
             <span class="caja-resumen-label">Movimientos</span>
-            <strong>{{ total_movimientos }}{% if anulados %} <span style="font-weight:600;color:#999;font-size:.8rem;">({{ anulados }} anulado{{ anulados|pluralize }})</span>{% endif %}</strong>
+            <strong>{{ total_movimientos }}{% if anulados %} <span style="font-weight:600;color:#999; color: light-dark(#999, var(--osc-txt-4));font-size:.8rem;">({{ anulados }} anulado{{ anulados|pluralize }})</span>{% endif %}</strong>
         </div>
     </div>
-    <p style="margin:.5rem 0 0;font-size:.72rem;color:#999;">
+    <p style="margin:.5rem 0 0;font-size:.72rem;color:#999; color: light-dark(#999, var(--osc-txt-4));">
         Los totales suman solo movimientos <strong>activos</strong> (los anulados no cuentan).
     </p>
 </div>
@@ -166,7 +166,7 @@
                     {% if m.turno.cierre_diario_id %}
                         <span class="mov-consolidado" title="El turno fue consolidado en un cierre diario">Cierre #{{ m.turno.cierre_diario_id }}</span>
                     {% else %}
-                        <span style="color:#bbb;">—</span>
+                        <span style="color:#bbb; color: light-dark(#bbb, var(--osc-txt-4));">—</span>
                     {% endif %}
                 </td>
                 <td>
@@ -189,23 +189,23 @@
 
 <style>
 .mov-nota {
-    font-size: .82rem; color: #666; line-height: 1.5;
-    background: #f8f9fb; border: 1px solid #eee; border-radius: 10px;
+    font-size: .82rem; color: #666; color: light-dark(#666, var(--osc-txt-3)); line-height: 1.5;
+    background: #f8f9fb; background: light-dark(#f8f9fb, var(--osc-sup)); border: 1px solid #eee; border: 1px solid light-dark(#eee, var(--osc-borde)); border-radius: 10px;
     padding: .7rem .9rem; margin-bottom: 1rem;
 }
 .badge-mov {
     display: inline-block; padding: .18rem .6rem; border-radius: 1rem;
     font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
 }
-.badge-mov-ingreso { background: rgba(22,163,74,.12); color: #15803d; border: 1px solid rgba(22,163,74,.25); }
-.badge-mov-retiro  { background: rgba(220,38,38,.10); color: #b91c1c; border: 1px solid rgba(220,38,38,.22); }
-.mov-monto-ingreso { color: #15803d; font-weight: 800; }
-.mov-monto-retiro  { color: #b91c1c; font-weight: 800; }
+.badge-mov-ingreso { background: rgba(22,163,74,.12); color: #15803d; color: light-dark(#15803d, #7ce9a5); border: 1px solid rgba(22,163,74,.25); }
+.badge-mov-retiro  { background: rgba(220,38,38,.10); color: #b91c1c; color: light-dark(#b91c1c, #eb7a7a); border: 1px solid rgba(220,38,38,.22); }
+.mov-monto-ingreso { color: #15803d; color: light-dark(#15803d, #7ce9a5); font-weight: 800; }
+.mov-monto-retiro  { color: #b91c1c; color: light-dark(#b91c1c, #eb7a7a); font-weight: 800; }
 .mov-fila-anulada td { opacity: .55; text-decoration: line-through; }
 .mov-fila-anulada td:first-child, .mov-fila-anulada td:last-child { text-decoration: none; }
 .mov-turno-link { color: var(--acento); font-weight: 700; text-decoration: none; }
 .mov-turno-link:hover { text-decoration: underline; }
-.mov-consolidado { font-size: .76rem; color: #64748b; font-weight: 600; }
+.mov-consolidado { font-size: .76rem; color: #64748b; color: light-dark(#64748b, #a6b0bf); font-weight: 600; }
 </style>
 
 {% endblock %}

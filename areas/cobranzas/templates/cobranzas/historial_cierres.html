@@ -5,8 +5,8 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261228-1-t">
-<link rel="stylesheet" href="{% static 'cobranzas/css/historial_cierres.css' %}?v=20261228-1-t">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/historial_cierres.css' %}?v=20261229-2">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -169,8 +169,8 @@
             <div class="modal-body p-4 text-center">
                 <div class="caja-modal-icono"></div>
                 <h5 class="caja-modal-titulo">Eliminar cierre(s)</h5>
-                <p id="elimTexto" style="margin:.8rem 0 0;color:#777;font-size:.9rem;"></p>
-                <p style="font-size:.8rem;color:#dc2626;margin-top:.5rem;font-weight:600;">
+                <p id="elimTexto" style="margin:.8rem 0 0;color:#777; color: light-dark(#777, var(--osc-txt-3));font-size:.9rem;"></p>
+                <p style="font-size:.8rem;color:#dc2626; color: light-dark(#dc2626, #ea7b7b);margin-top:.5rem;font-weight:600;">
                     Esta acción es irreversible. Los turnos asociados quedarán sin cierre asignado.
                 </p>
                 <div id="elimError" class="caja-error-msg mt-2" style="display:none;"></div>
@@ -195,6 +195,6 @@
 {% block extra_js %}
 {{ block.super }}
 {% if user.is_staff or user.is_superuser %}
-<script src="{% static 'cobranzas/js/historial_eliminar.js' %}"></script>
+<script src="{% static 'cobranzas/js/historial_eliminar.js' %}?v=20261229-2"></script>
 {% endif %}
 {% endblock %}

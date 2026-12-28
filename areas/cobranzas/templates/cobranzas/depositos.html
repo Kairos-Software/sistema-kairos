@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261228-1-t">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261229-2">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -512,18 +512,18 @@
     align-items: center;
     gap: .25rem;
     padding: 1rem;
-    background: var(--surface-raised, #f4f4f5);
+    background: var(--surface-raised, #f4f4f5); background: var(--surface-raised, light-dark(#f4f4f5, var(--osc-sup-2)));
     border: 2px solid transparent;
     border-radius: 10px;
     cursor: pointer;
     transition: border-color .15s, background .15s;
 }
-.dep-entidad-btn:hover        { border-color: var(--accent, var(--acento)); background: var(--surface, #fff); }
-.dep-entidad-activa           { border-color: var(--accent, var(--acento)) !important; background: var(--surface, #fff) !important; }
+.dep-entidad-btn:hover        { border-color: var(--accent, var(--acento)); background: var(--surface, #fff); background: var(--surface, light-dark(#fff, var(--osc-sup))); }
+.dep-entidad-activa           { border-color: var(--accent, var(--acento)) !important; background: var(--surface, #fff) !important; background: var(--surface, light-dark(#fff, var(--osc-sup))) !important; }
 .dep-entidad-icono            { font-size: 1.6rem; }
-.dep-entidad-nombre           { font-weight: 700; font-size: .95rem; color: var(--text-primary, #111); }
+.dep-entidad-nombre           { font-weight: 700; font-size: .95rem; color: var(--text-primary, #111); color: var(--text-primary, light-dark(#111, var(--osc-txt))); }
 .dep-entidad-total            { font-size: 1.05rem; font-weight: 600; color: var(--accent, var(--acento)); }
-.dep-entidad-cant             { font-size: .78rem; color: var(--text-muted, #888); }
+.dep-entidad-cant             { font-size: .78rem; color: var(--text-muted, #888); color: var(--text-muted, light-dark(#888, var(--osc-txt-3))); }
 .dep-entidad-label-activa     { color: var(--accent, var(--acento)); }
 
 /* ── Pill de pendiente/a favor en el selector de entidad ── */
@@ -531,9 +531,9 @@
     margin-top: .2rem; font-size: .75rem; font-weight: 600;
     padding: .15rem .55rem; border-radius: 99px;
 }
-.pill-alerta { background: #fff3cd; color: #856404; }
-.pill-ok     { background: #d1fae5; color: #065f46; }
-.pill-favor  { background: #dbeafe; color: #1e40af; }
+.pill-alerta { background: #fff3cd; background: light-dark(#fff3cd, #393013); color: #856404; color: light-dark(#856404, #eccf79); }
+.pill-ok     { background: #d1fae5; background: light-dark(#d1fae5, #133926); color: #065f46; color: light-dark(#065f46, #79eccc); }
+.pill-favor  { background: #dbeafe; background: light-dark(#dbeafe, #132439); color: #1e40af; color: light-dark(#1e40af, #7c96e9); }
 
 /* ── Form grid ── */
 .dep-form-grid {
@@ -546,10 +546,10 @@
 .dep-input {
     width: 100%;
     padding: .5rem .75rem;
-    border: 1.5px solid var(--border, #d1d5db);
+    border: 1.5px solid var(--border, #d1d5db); border: 1.5px solid var(--border, light-dark(#d1d5db, var(--osc-borde-2)));
     border-radius: 7px;
-    background: var(--surface, #fff);
-    color: var(--text-primary, #111);
+    background: var(--surface, #fff); background: var(--surface, light-dark(#fff, var(--osc-sup)));
+    color: var(--text-primary, #111); color: var(--text-primary, light-dark(#111, var(--osc-txt)));
     font-size: .9rem;
     outline: none;
     transition: border-color .15s, box-shadow .15s;
@@ -561,19 +561,19 @@
     box-shadow: 0 0 0 3px rgba(var(--acento-rgb),.12);
 }
 .dep-textarea  { resize: vertical; min-height: 72px; }
-.dep-input-money { display: flex; align-items: center; border: 1.5px solid var(--border, #d1d5db); border-radius: 7px; background: var(--surface, #fff); overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.dep-input-money { display: flex; align-items: center; border: 1.5px solid var(--border, #d1d5db); border: 1.5px solid var(--border, light-dark(#d1d5db, var(--osc-borde-2))); border-radius: 7px; background: var(--surface, #fff); background: var(--surface, light-dark(#fff, var(--osc-sup))); overflow: hidden; transition: border-color .15s, box-shadow .15s; }
 .dep-input-money:focus-within { border-color: var(--accent, var(--acento)); box-shadow: 0 0 0 3px rgba(var(--acento-rgb),.12); }
-.dep-signo { padding: 0 .5rem 0 .75rem; color: var(--text-muted, #6b7280); font-weight: 600; }
+.dep-signo { padding: 0 .5rem 0 .75rem; color: var(--text-muted, #6b7280); color: var(--text-muted, light-dark(#6b7280, var(--osc-txt-3))); font-weight: 600; }
 .dep-input-num { border: none !important; box-shadow: none !important; padding-left: 0; }
 .dep-input-num:focus { border: none !important; box-shadow: none !important; }
 
 /* ── Tabla header ── */
 .dep-table-header { display: flex; align-items: center; justify-content: space-between; }
-.dep-vacio { text-align: center; color: var(--text-muted, #888); padding: 1.5rem 0; }
+.dep-vacio { text-align: center; color: var(--text-muted, #888); color: var(--text-muted, light-dark(#888, var(--osc-txt-3))); padding: 1.5rem 0; }
 
 /* ── Diferencia (sobrante/faltante) ── */
-.dep-dif-favor  { color: #16a34a; font-weight: 700; }
-.dep-dif-contra { color: #dc2626; font-weight: 700; }
+.dep-dif-favor  { color: #16a34a; color: light-dark(#16a34a, #79eca3); font-weight: 700; }
+.dep-dif-contra { color: #dc2626; color: light-dark(#dc2626, #ea7b7b); font-weight: 700; }
 
 /* ── Mensajes clave (Recaudado pendiente / Neto a depositar / Última diferencia / Período) ── */
 .dep-mensajes-clave {
@@ -582,12 +582,12 @@
     gap: .6rem 1.2rem;
     margin: .9rem 0 1.1rem;
     padding: .8rem 1rem;
-    background: var(--surface-raised, #f4f4f5);
+    background: var(--surface-raised, #f4f4f5); background: var(--surface-raised, light-dark(#f4f4f5, var(--osc-sup-2)));
     border-radius: 9px;
 }
 .dep-mensaje-item  { display: flex; flex-direction: column; gap: .15rem; }
-.dep-mensaje-label { font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: var(--text-muted, #888); }
-.dep-mensaje-valor { font-size: 1.05rem; font-weight: 700; color: var(--text-primary, #111); }
+.dep-mensaje-label { font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: var(--text-muted, #888); color: var(--text-muted, light-dark(#888, var(--osc-txt-3))); }
+.dep-mensaje-valor { font-size: 1.05rem; font-weight: 700; color: var(--text-primary, #111); color: var(--text-primary, light-dark(#111, var(--osc-txt))); }
 .dep-mensaje-neto    { color: var(--accent, var(--acento)); }
 .dep-mensaje-periodo { font-size: .88rem; font-weight: 600; }
 
@@ -605,10 +605,10 @@
     margin-top: .4rem;
     max-height: 200px;
     overflow-y: auto;
-    border: 1.5px solid var(--border, #d1d5db);
+    border: 1.5px solid var(--border, #d1d5db); border: 1.5px solid var(--border, light-dark(#d1d5db, var(--osc-borde-2)));
     border-radius: 7px;
     padding: .3rem .5rem;
-    background: var(--surface, #fff);
+    background: var(--surface, #fff); background: var(--surface, light-dark(#fff, var(--osc-sup)));
 }
 .dep-pendiente-fila {
     display: flex;
@@ -616,13 +616,13 @@
     gap: .5rem;
     padding: .35rem .3rem;
     font-size: .87rem;
-    border-bottom: 1px solid var(--border, #eee);
+    border-bottom: 1px solid var(--border, #eee); border-bottom: 1px solid var(--border, light-dark(#eee, var(--osc-borde)));
 }
 .dep-pendiente-fila:last-child { border-bottom: none; }
 .dep-pendiente-fila input[type="checkbox"] { accent-color: var(--accent, var(--acento)); cursor: pointer; width: 15px; height: 15px; }
 .dep-pendiente-fecha { flex: 1; }
 .dep-pendiente-monto { font-weight: 600; }
-.dep-pendientes-vacio { text-align: center; color: var(--text-muted, #888); font-size: .85rem; padding: .5rem 0; margin: 0; }
+.dep-pendientes-vacio { text-align: center; color: var(--text-muted, #888); color: var(--text-muted, light-dark(#888, var(--osc-txt-3))); font-size: .85rem; padding: .5rem 0; margin: 0; }
 .dep-pendientes-acciones { display: flex; gap: .8rem; margin-top: .35rem; }
 .dep-pendientes-link { font-size: .78rem; color: var(--accent, var(--acento)); cursor: pointer; background: none; border: none; padding: 0; text-decoration: underline; }
 
@@ -632,15 +632,15 @@
 @media (max-width: 640px) {
     .dep-mensajes-clave { grid-template-columns: 1fr; }
 }
-.dep-dif-sindif   { color: var(--text-muted, #888); }
+.dep-dif-sindif   { color: var(--text-muted, #888); color: var(--text-muted, light-dark(#888, var(--osc-txt-3))); }
 
 /* ── Composición del depósito (efectivo / banco / corrección de saldo) ── */
 /* Sin display:flex en la <td>: la saca del layout de tabla y su fondo no llega al alto de la fila */
 .dep-composicion .badge-tipo-deposito { display: block; width: fit-content; margin: .12rem 0; }
 .badge-tipo-deposito { display:inline-block; padding:.2rem .55rem; border-radius:20px; font-size:.78rem; font-weight:600; white-space:nowrap; }
-.badge-tipo-efectivo   { background:#e8f5e9; color:#2e7d32; }
-.badge-tipo-banco      { background:#e3f2fd; color:#1565c0; }
-.badge-tipo-plataforma { background:#fff3e0; color:#e65100; }
+.badge-tipo-efectivo   { background:#e8f5e9; background: light-dark(#e8f5e9, var(--osc-sup-2)); color:#2e7d32; color: light-dark(#2e7d32, #8fd693); }
+.badge-tipo-banco      { background:#e3f2fd; background: light-dark(#e3f2fd, #132939); color:#1565c0; color: light-dark(#1565c0, #79afec); }
+.badge-tipo-plataforma { background:#fff3e0; background: light-dark(#fff3e0, #392b13); color:#e65100; color: light-dark(#e65100, #eca279); }
 
 /* ── Botón "Usar saldo a favor" ── */
 .btn-usar-saldo {
@@ -663,21 +663,21 @@
 .btn-eliminar-uso {
     width: 24px; height: 24px; padding: 0;
     border: none; border-radius: 6px;
-    background: transparent; color: #dc2626;
+    background: transparent; color: #dc2626; color: light-dark(#dc2626, #ea7b7b);
     font-size: 1.1rem; line-height: 1; cursor: pointer;
     transition: background .15s;
 }
-.btn-eliminar-uso:hover { background: #fee2e2; }
+.btn-eliminar-uso:hover { background: #fee2e2; background: light-dark(#fee2e2, #391313); }
 
 /* ── Corrección del saldo a favor ── */
-.dep-ayuda { display: block; margin-top: .3rem; font-size: .76rem; line-height: 1.35; color: var(--text-muted, #6b7280); }
-.dep-dif-corregido { display: block; margin-top: .15rem; font-size: .74rem; font-weight: 600; color: #e65100; white-space: normal; }
-.dep-resultado-vivo .dep-resultado-detalle { display: block; font-weight: 500; color: var(--text-muted, #6b7280); }
+.dep-ayuda { display: block; margin-top: .3rem; font-size: .76rem; line-height: 1.35; color: var(--text-muted, #6b7280); color: var(--text-muted, light-dark(#6b7280, var(--osc-txt-3))); }
+.dep-dif-corregido { display: block; margin-top: .15rem; font-size: .74rem; font-weight: 600; color: #e65100; color: light-dark(#e65100, #eca279); white-space: normal; }
+.dep-resultado-vivo .dep-resultado-detalle { display: block; font-weight: 500; color: var(--text-muted, #6b7280); color: var(--text-muted, light-dark(#6b7280, var(--osc-txt-3))); }
 
 /* ── Total en vivo (efectivo + banco) ── */
 .dep-total-row { display: flex; align-items: baseline; gap: 1rem; margin-top: .8rem; flex-wrap: wrap; }
-.dep-total-label { font-size: .9rem; color: var(--text-muted, #6b7280); }
-.dep-total-label strong { font-size: 1rem; color: var(--text-primary, #111); }
+.dep-total-label { font-size: .9rem; color: var(--text-muted, #6b7280); color: var(--text-muted, light-dark(#6b7280, var(--osc-txt-3))); }
+.dep-total-label strong { font-size: 1rem; color: var(--text-primary, #111); color: var(--text-primary, light-dark(#111, var(--osc-txt))); }
 
 @media (max-width: 640px) {
     .dep-entidad-selector { flex-direction: column; }
@@ -1403,5 +1403,5 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'cobranzas/js/ticket_deposito.js' %}"></script>
+<script src="{% static 'cobranzas/js/ticket_deposito.js' %}?v=20261229-2"></script>
 {% endblock %}

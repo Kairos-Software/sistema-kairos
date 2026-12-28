@@ -6,9 +6,9 @@
     --gk-dark:      #111111;
     --gk-dark2:     #1a1a1a;
     --gk-gray:      #2a2a2a;
-    --gk-light:     #f4f5f7;
+    --gk-light:     #f4f5f7; --gk-light: light-dark(#f4f5f7, var(--osc-sup-2));
     --gk-white:     #ffffff;
-    --gk-muted:     #8a8a9a;
+    --gk-muted:     #8a8a9a; --gk-muted: light-dark(#8a8a9a, var(--osc-txt-4));
     --navbar-height: 64px;
 }
 
@@ -17,7 +17,7 @@
 body {
     font-family: 'Nunito', sans-serif;
     background-color: var(--gk-light);
-    color: #1a1a2e;
+    color: #1a1a2e; color: light-dark(#1a1a2e, var(--osc-txt));
     min-height: 100vh;
 }
 
@@ -54,7 +54,7 @@ body {
     font-weight: 600;
     font-size: 0.9rem;
     letter-spacing: 0.5px;
-    color: #ccc !important;
+    color: #ccc !important; color: light-dark(#ccc, var(--osc-txt-5)) !important;
     padding: 0.4rem 1rem !important;
     border-radius: 6px;
     transition: all 0.2s;
@@ -66,7 +66,7 @@ body {
 }
 .navbar-text {
     font-size: 0.85rem;
-    color: #aaa !important;
+    color: #aaa !important; color: light-dark(#aaa, var(--osc-txt-4)) !important;
     font-weight: 600;
 }
 .navbar-text span { color: var(--gk-orange); }
@@ -117,7 +117,7 @@ main {
 .btn-secondary {
     background: #3a3a4a;
     border-color: #3a3a4a;
-    color: #ddd;
+    color: #ddd; color: light-dark(#ddd, var(--osc-txt-5));
     font-weight: 600;
     border-radius: 8px;
 }
@@ -220,7 +220,7 @@ body.sidebar-lock-scroll { overflow: hidden; }
     padding: 0.3rem 0;
 }
 .dropdown-item {
-    color: #ccc;
+    color: #ccc; color: light-dark(#ccc, var(--osc-txt-5));
     font-size: 0.85rem;
     font-weight: 600;
     padding: 0.5rem 1.2rem;

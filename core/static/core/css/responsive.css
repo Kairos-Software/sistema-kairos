@@ -125,8 +125,8 @@ textarea {
 .responsive-card-table.modo-tarjetas tbody tr {
     margin-bottom: .75rem;
     padding: .35rem .85rem;
-    background: #fff;
-    border: 1px solid #e5e7eb !important;
+    background: #fff; background: light-dark(#fff, var(--osc-sup));
+    border: 1px solid #e5e7eb !important; border: 1px solid light-dark(#e5e7eb, var(--osc-borde)) !important;
     border-left: 3px solid var(--gk-orange) !important;
     border-radius: 10px;
     box-shadow: 0 2px 10px rgba(17, 24, 39, .05);
@@ -150,7 +150,7 @@ textarea {
     overflow-wrap: anywhere;
     background: transparent !important;
     border: 0 !important;
-    border-bottom: 1px solid #f0f1f4 !important;
+    border-bottom: 1px solid #f0f1f4 !important; border-bottom: 1px solid light-dark(#f0f1f4, var(--osc-borde)) !important;
     box-shadow: none !important;
 }
 
@@ -160,7 +160,7 @@ textarea {
 
 .responsive-card-table.modo-tarjetas tbody td::before {
     content: attr(data-label);
-    color: #7b7f88;
+    color: #7b7f88; color: light-dark(#7b7f88, var(--osc-txt-3));
     font-size: .66rem;
     font-weight: 800;
     letter-spacing: .06em;
@@ -510,7 +510,7 @@ textarea {
     }
 
     .responsive-card-table.modo-tarjetas tbody td::before {
-        color: #9a9da5;
+        color: #9a9da5; color: light-dark(#9a9da5, var(--osc-txt-4));
     }
 
     .card,
@@ -657,7 +657,7 @@ textarea {
     letter-spacing: .08em;
     text-overflow: ellipsis;
     white-space: nowrap;
-    background: rgba(255, 255, 255, .08);
+    background: rgba(255, 255, 255, .08); background: light-dark(rgba(255, 255, 255, .08), rgba(255, 255, 255, 0.048));
     border-radius: 6px;
 }
 
@@ -691,7 +691,7 @@ textarea {
         text-overflow: ellipsis;
         white-space: nowrap;
     }
-    .gk-menu__usuario small { color: #a3a3ae; font-size: .74rem; font-weight: 600; }
+    .gk-menu__usuario small { color: #a3a3ae; color: light-dark(#a3a3ae, var(--osc-txt-4)); font-size: .74rem; font-weight: 600; }
     .gk-avatar {
         display: grid;
         place-items: center;
@@ -713,7 +713,7 @@ textarea {
 
 .gk-menu__titulo {
     margin: 1.15rem .3rem .5rem;
-    color: #8c8c99;
+    color: #8c8c99; color: light-dark(#8c8c99, var(--osc-txt-4));
     font-size: .66rem;
     font-weight: 800;
     letter-spacing: .14em;
@@ -757,7 +757,7 @@ textarea {
     font-weight: 800;
     line-height: 1.2;
 }
-.gk-menu__texto small { margin-top: .15rem; color: #9b9ba8; font-size: .72rem; font-weight: 600; }
+.gk-menu__texto small { margin-top: .15rem; color: #9b9ba8; color: light-dark(#9b9ba8, var(--osc-txt-4)); font-size: .72rem; font-weight: 600; }
 .gk-menu__item--peligro .gk-menu__icono { color: #ff7b7b; background: rgba(239, 68, 68, .14); }
 
 .gk-menu__areas {
@@ -784,7 +784,7 @@ textarea {
 .gk-area-tile:hover { color: #fff; border-color: var(--tile); }
 .gk-area-tile i { margin-bottom: .3rem; color: var(--tile); font-size: 1.4rem; line-height: 1; }
 .gk-area-tile strong { font-size: .92rem; }
-.gk-area-tile small { color: #9b9ba8; font-size: .7rem; font-weight: 600; line-height: 1.25; }
+.gk-area-tile small { color: #9b9ba8; color: light-dark(#9b9ba8, var(--osc-txt-4)); font-size: .7rem; font-weight: 600; line-height: 1.25; }
 .gk-area-tile--cobranzas { --tile: #ff8a3d; }
 .gk-area-tile--software { --tile: #a78bfa; }
 .gk-area-tile--internet { --tile: #19c8f0; }
@@ -859,7 +859,7 @@ textarea {
     color: #e5e5ea;
     font-size: .72rem;
     font-weight: 800;
-    background: rgba(255, 255, 255, .06);
+    background: rgba(255, 255, 255, .06); background: light-dark(rgba(255, 255, 255, .06), rgba(255, 255, 255, 0.036));
     border: 1px solid #3a3a42;
     border-radius: 999px;
 }

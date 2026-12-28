@@ -96,7 +96,7 @@
     margin-bottom: .6rem;
 }
 #modalTicket .ticket-modal-icono { font-size: 1.3rem; }
-#modalTicket .ticket-modal-titulo { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--text-primary, #111); }
+#modalTicket .ticket-modal-titulo { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--text-primary, #111); color: var(--text-primary, light-dark(#111, var(--osc-txt))); }
 #modalTicket .ticket-modal-tipo { color: var(--accent, var(--acento)); }
 
 #modalTicket .ticket-form-grid {
@@ -107,16 +107,16 @@
 #modalTicket .ticket-campo-ancho { grid-column: span 3; }
 
 #modalTicket .caja-field  { margin-bottom: 0; }
-#modalTicket .caja-label  { display: block; font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: var(--text-muted, #6b7280); margin-bottom: .2rem; }
+#modalTicket .caja-label  { display: block; font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: var(--text-muted, #6b7280); color: var(--text-muted, light-dark(#6b7280, var(--osc-txt-3))); margin-bottom: .2rem; }
 #modalTicket .caja-hint   { text-transform: none; font-weight: 400; }
 
 #modalTicket .dep-input {
     width: 100%;
     padding: .35rem .6rem;
-    border: 1.5px solid var(--border, #d1d5db);
+    border: 1.5px solid var(--border, #d1d5db); border: 1.5px solid var(--border, light-dark(#d1d5db, var(--osc-borde-2)));
     border-radius: 6px;
-    background: var(--surface, #fff);
-    color: var(--text-primary, #111);
+    background: var(--surface, #fff); background: var(--surface, light-dark(#fff, var(--osc-sup)));
+    color: var(--text-primary, #111); color: var(--text-primary, light-dark(#111, var(--osc-txt)));
     font-size: .84rem;
     outline: none;
     transition: border-color .15s, box-shadow .15s;
@@ -130,12 +130,12 @@
 #modalTicket .dep-textarea { resize: vertical; min-height: 40px; }
 #modalTicket .dep-input-money {
     display: flex; align-items: center;
-    border: 1.5px solid var(--border, #d1d5db); border-radius: 6px;
-    background: var(--surface, #fff); overflow: hidden;
+    border: 1.5px solid var(--border, #d1d5db); border: 1.5px solid var(--border, light-dark(#d1d5db, var(--osc-borde-2))); border-radius: 6px;
+    background: var(--surface, #fff); background: var(--surface, light-dark(#fff, var(--osc-sup))); overflow: hidden;
     transition: border-color .15s, box-shadow .15s;
 }
 #modalTicket .dep-input-money:focus-within { border-color: var(--accent, var(--acento)); box-shadow: 0 0 0 3px rgba(var(--acento-rgb),.12); }
-#modalTicket .dep-signo    { padding: 0 0 0 .6rem; color: var(--text-muted, #6b7280); font-weight: 600; font-size: .84rem; }
+#modalTicket .dep-signo    { padding: 0 0 0 .6rem; color: var(--text-muted, #6b7280); color: var(--text-muted, light-dark(#6b7280, var(--osc-txt-3))); font-weight: 600; font-size: .84rem; }
 #modalTicket .dep-input-num { border: none !important; box-shadow: none !important; padding-left: .25rem; }
 #modalTicket .dep-input-num:focus { border: none !important; box-shadow: none !important; }
 
@@ -152,15 +152,15 @@
     gap: .3rem;
     padding: .25rem .6rem;
     border-radius: 20px;
-    border: 1.5px solid var(--border, #d1d5db);
-    background: var(--surface, #fff);
+    border: 1.5px solid var(--border, #d1d5db); border: 1.5px solid var(--border, light-dark(#d1d5db, var(--osc-borde-2)));
+    background: var(--surface, #fff); background: var(--surface, light-dark(#fff, var(--osc-sup)));
     font-size: .78rem;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
 }
 .btn-ver-ticket:hover { border-color: var(--accent, var(--acento)); color: var(--accent, var(--acento)); }
-.btn-ver-ticket-cargado { border-color: #16a34a; color: #16a34a; background: #f0fdf4; }
+.btn-ver-ticket-cargado { border-color: #16a34a; color: #16a34a; color: light-dark(#16a34a, #79eca3); background: #f0fdf4; background: light-dark(#f0fdf4, var(--osc-sup-2)); }
 
 @media (max-width: 900px) {
     #modalTicket .ticket-form-grid { grid-template-columns: 1fr 1fr; }

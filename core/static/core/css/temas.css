@@ -23,7 +23,7 @@
     --acento-2: #ff7a29;
     --acento-claro: #ff8c42;
     --acento-suave: #fff5ef;
-    --acento-borde: #ffd0c0;
+    --acento-borde: #ffd0c0; --acento-borde: light-dark(#ffd0c0, #7e3c25);
     --tinta: #111111;          /* fondo del menú lateral */
     --tinta-2: #181818;
     --tinta-linea: #232323;
@@ -44,7 +44,7 @@
     --acento-2: #1d63d6;
     --acento-claro: #5b9bff;
     --acento-suave: #eef4ff;
-    --acento-borde: #c9dafb;
+    --acento-borde: #c9dafb; --acento-borde: light-dark(#c9dafb, #25437e);
     --amarillo: #ffc400;
     --amarillo-2: #ffd84d;
     --amarillo-rgb: 255, 196, 0;
@@ -62,7 +62,7 @@
     --acento-2: #8b5cf6;
     --acento-claro: #a78bfa;
     --acento-suave: #f5f1ff;
-    --acento-borde: #dccffd;
+    --acento-borde: #dccffd; --acento-borde: light-dark(#dccffd, #3e257e);
     --tinta: #0b0918;
     --tinta-2: #141030;
     --tinta-linea: #231c46;
@@ -78,7 +78,7 @@
     --acento-2: #0ea5e9;
     --acento-claro: #60a5fa;
     --acento-suave: #eff5ff;
-    --acento-borde: #c6d7fb;
+    --acento-borde: #c6d7fb; --acento-borde: light-dark(#c6d7fb, #25427e);
     --tinta: #050c18;
     --tinta-2: #0a1830;
     --tinta-linea: #14274a;
@@ -110,8 +110,8 @@
 input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--acento); }
 
 /* Fondo del área con su textura (detrás de todo el contenido) */
-.tema-cobranzas .cobranzas-layout { background: var(--patron), #eef2f8; }
-.tema-software .software-layout { background: var(--patron), #f2f1f8; }
+.tema-cobranzas .cobranzas-layout { background: var(--patron), #eef2f8; background: var(--patron), light-dark(#eef2f8, var(--osc-sup-2)); }
+.tema-software .software-layout { background: var(--patron), #f2f1f8; background: var(--patron), light-dark(#f2f1f8, var(--osc-sup-2)); }
 
 /* ── Menú lateral del área: tinta propia + emblema ─────────────────── */
 .app-main--area [data-sidebar] {
@@ -134,7 +134,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 }
 .app-main--area [data-sidebar] .sidebar-version { color: rgba(255, 255, 255, .38) !important; }
 .app-main--area [data-sidebar] .sidebar-nav a { color: rgba(255, 255, 255, .62); }
-.app-main--area [data-sidebar] .sidebar-nav a:hover:not(.disabled-link) { color: #fff; background: rgba(255, 255, 255, .06); }
+.app-main--area [data-sidebar] .sidebar-nav a:hover:not(.disabled-link) { color: #fff; background: rgba(255, 255, 255, .06); background: light-dark(rgba(255, 255, 255, .06), rgba(255, 255, 255, 0.036)); }
 .app-main--area [data-sidebar] .sidebar-nav a.active {
     color: #fff !important;
     background: linear-gradient(90deg, rgba(var(--acento-rgb), .38), rgba(var(--acento-rgb), .1)) !important;
@@ -142,14 +142,14 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 }
 .app-main--area [data-sidebar] .sidebar-nav a.active::before { background: var(--acento-claro) !important; }
 .app-main--area [data-sidebar] .sidebar-nav a.active .nav-icon { color: var(--acento-claro); }
-.app-main--area [data-sidebar] .sidebar-user-pill { border-color: var(--tinta-linea) !important; background: rgba(255, 255, 255, .04) !important; }
+.app-main--area [data-sidebar] .sidebar-user-pill { border-color: var(--tinta-linea) !important; background: rgba(255, 255, 255, .04) !important; background: light-dark(rgba(255, 255, 255, .04), rgba(255, 255, 255, 0.024)) !important; }
 .app-main--area [data-sidebar] .user-avatar-mini { background: linear-gradient(135deg, var(--acento), var(--acento-osc)) !important; }
 
 /* ── Ir a otra área (pie del menú lateral) ──────────────────────────── */
 .otras-areas {
     margin: .25rem .75rem .25rem;
     padding: .8rem .7rem .7rem;
-    background: rgba(255, 255, 255, .03);
+    background: rgba(255, 255, 255, .03); background: light-dark(rgba(255, 255, 255, .03), rgba(255, 255, 255, 0.018));
     border: 1px solid var(--tinta-linea);
     border-radius: 12px;
 }
@@ -174,13 +174,13 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
     font-size: .74rem;
     font-weight: 700;
     text-decoration: none;
-    background: rgba(255, 255, 255, .04);
+    background: rgba(255, 255, 255, .04); background: light-dark(rgba(255, 255, 255, .04), rgba(255, 255, 255, 0.024));
     border: 1px solid transparent;
     border-radius: 9px;
     transition: border-color .15s, background .15s, color .15s;
 }
 .otras-areas__link i { color: var(--c); font-size: .95rem; }
-.otras-areas__link:hover { color: #fff; border-color: var(--c); background: rgba(255, 255, 255, .07); }
+.otras-areas__link:hover { color: #fff; border-color: var(--c); background: rgba(255, 255, 255, .07); background: light-dark(rgba(255, 255, 255, .07), rgba(255, 255, 255, 0.042)); }
 .otras-areas__link--cobranzas { --c: #ffc400; }
 .otras-areas__link--software { --c: #a78bfa; }
 .otras-areas__link--internet { --c: #60a5fa; }
@@ -266,7 +266,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .tema-cobranzas .cobranzas-main > .page-header :is(.btn-volver, .btn-historial),
 .tema-software .software-main > .page-header :is(.btn-volver, .btn-historial) {
     color: #eef0f5 !important;
-    background: rgba(255, 255, 255, .08) !important;
+    background: rgba(255, 255, 255, .08) !important; background: light-dark(rgba(255, 255, 255, .08), rgba(255, 255, 255, 0.048)) !important;
     border: 1px solid rgba(255, 255, 255, .2) !important;
     -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
@@ -334,7 +334,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .tema-cobranzas [data-sidebar] .sidebar-nav a.active::before { background: var(--amarillo) !important; }
 .tema-cobranzas [data-sidebar] .sidebar-nav a.active .nav-icon { color: var(--amarillo); }
 .tema-cobranzas [data-sidebar] :is(.btn-contador-sidebar, .btn-vuelto-sidebar) { color: rgba(255, 255, 255, .62) !important; }
-.tema-cobranzas [data-sidebar] :is(.btn-contador-sidebar, .btn-vuelto-sidebar):hover { color: #fff !important; background: rgba(255, 255, 255, .06) !important; }
+.tema-cobranzas [data-sidebar] :is(.btn-contador-sidebar, .btn-vuelto-sidebar):hover { color: #fff !important; background: rgba(255, 255, 255, .06) !important; background: light-dark(rgba(255, 255, 255, .06), rgba(255, 255, 255, 0.036)) !important; }
 .tema-cobranzas [data-sidebar] .kbd-hint {
     color: var(--amarillo-2) !important;
     background: rgba(var(--amarillo-rgb), .1) !important;
@@ -406,3 +406,151 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .tema-cobranzas .responsive-card-table.modo-tarjetas tbody tr { border-left-color: var(--amarillo) !important; }
 .tema-cobranzas .deposito-reminder__titulo { color: #fff !important; }
 .tema-cobranzas .deposito-reminder__sub { color: #a9b7d3 !important; }
+
+/* ══════════════════════════════════════════════════════════════════
+   MODO DE TRABAJO: OSCURO (por defecto) / CLARO
+   Los CSS del sistema escriben cada color como light-dark(claro, oscuro):
+   el navegador elige según color-scheme. Acá se define el tono oscuro de
+   cada área (no negro puro: grafito, azul noche, tinta violeta, azul red)
+   para que trabajar horas no canse la vista y cada área siga siendo propia.
+   ══════════════════════════════════════════════════════════════════ */
+html { color-scheme: light; }
+html[data-modo="oscuro"] { color-scheme: dark; }
+
+:root,
+.tema-core {
+    --osc-fondo: #0e1015;
+    --osc-sup: #171a21;        /* tarjetas, tablas, formularios */
+    --osc-sup-2: #12151b;      /* paneles suaves, fondo de secciones */
+    --osc-sup-3: #1f232c;      /* hover, chips, encabezados de tabla */
+    --osc-sup-4: #2b303b;
+    --osc-txt: #e8ebf1;
+    --osc-txt-2: #c9ced9;
+    --osc-txt-3: #a3aab9;
+    --osc-txt-4: #939bab;     /* grises medios (#888-#aaa) */
+    --osc-txt-5: #c4c9d4;     /* grises claros (#bbb-#ddd): ya eran texto sobre oscuro (barra, menú) */
+    --osc-borde: rgba(255, 255, 255, .08);
+    --osc-borde-2: rgba(255, 255, 255, .15);
+}
+.tema-cobranzas {
+    --osc-fondo: #07101e;
+    --osc-sup: #0f1a2f;
+    --osc-sup-2: #0b1527;
+    --osc-sup-3: #17253f;
+    --osc-sup-4: #223352;
+    --osc-borde: rgba(147, 197, 253, .10);
+    --osc-borde-2: rgba(147, 197, 253, .19);
+}
+.tema-software {
+    --osc-fondo: #0c0a16;
+    --osc-sup: #171428;
+    --osc-sup-2: #120f20;
+    --osc-sup-3: #221d38;
+    --osc-sup-4: #2e2849;
+    --osc-borde: rgba(196, 181, 253, .10);
+    --osc-borde-2: rgba(196, 181, 253, .19);
+}
+.tema-internet {
+    --osc-fondo: #060c17;
+    --osc-sup: #0e1626;
+    --osc-sup-2: #0a111f;
+    --osc-sup-3: #152036;
+    --osc-sup-4: #20304b;
+    --osc-borde: rgba(125, 211, 252, .10);
+    --osc-borde-2: rgba(125, 211, 252, .19);
+}
+
+html[data-modo="oscuro"] {
+    --bs-body-bg: #0e1015;
+    --bs-body-color: #c9ced9;
+    --bs-border-color: rgba(255, 255, 255, .1);
+    --bs-secondary-bg: #1f232c;
+    --bs-tertiary-bg: #171a21;
+}
+html[data-modo="oscuro"] body { background: var(--osc-fondo) !important; color: var(--osc-txt-2); }
+
+/* Acentos un punto más luminosos sobre fondo oscuro (legibles sin encandilar) */
+html[data-modo="oscuro"] .tema-core {
+    --acento-suave: rgba(232, 92, 13, .14);
+    --acento-borde: rgba(232, 92, 13, .38);
+}
+html[data-modo="oscuro"] .tema-cobranzas {
+    --acento: #3b7ddd;
+    --acento-rgb: 59, 125, 221;
+    --acento-osc: #2c63b8;
+    --acento-claro: #7fb0ff;
+    --acento-suave: rgba(59, 125, 221, .16);
+    --acento-borde: rgba(59, 125, 221, .42);
+    --dorado-suave: rgba(255, 196, 0, .12);
+}
+html[data-modo="oscuro"] .tema-software {
+    --acento: #8b5cf6;
+    --acento-rgb: 139, 92, 246;
+    --acento-osc: #7c3aed;
+    --acento-claro: #c4b5fd;
+    --acento-suave: rgba(139, 92, 246, .16);
+    --acento-borde: rgba(139, 92, 246, .42);
+}
+html[data-modo="oscuro"] .tema-internet {
+    --acento: #3b82f6;
+    --acento-rgb: 59, 130, 246;
+    --acento-osc: #2563eb;
+    --acento-claro: #93c5fd;
+    --acento-suave: rgba(59, 130, 246, .16);
+    --acento-borde: rgba(59, 130, 246, .42);
+}
+/* Fondo de cada área: su tono + la textura propia */
+html[data-modo="oscuro"] .tema-cobranzas .cobranzas-layout {
+    background: radial-gradient(circle at 1px 1px, rgba(147, 197, 253, .07) 1px, transparent 0) 0 0 / 22px 22px, var(--osc-fondo);
+}
+html[data-modo="oscuro"] .tema-software .software-layout {
+    background:
+        linear-gradient(rgba(167, 139, 250, .045) 1px, transparent 1px) 0 0 / 26px 26px,
+        linear-gradient(90deg, rgba(167, 139, 250, .045) 1px, transparent 1px) 0 0 / 26px 26px,
+        var(--osc-fondo);
+}
+html[data-modo="oscuro"] .internet-layout {
+    background: radial-gradient(circle at 1px 1px, rgba(25, 200, 240, .09) 1px, transparent 0) 0 0 / 22px 22px, var(--osc-fondo);
+}
+html[data-modo="oscuro"] .cobranzas-main,
+html[data-modo="oscuro"] .software-main { background: transparent !important; }
+
+/* Sombras: sobre oscuro se marcan con un brillo de borde en vez de gris */
+html[data-modo="oscuro"] :is(.card, .table-card, .net-card, .kpi, .gk-area, .gk-modulo, .software-home-card, .cobr-acceso-card, .cobr-pronto-card, .caja-card) {
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 30px -20px rgba(0, 0, 0, .9) !important;
+}
+
+/* Botón para cambiar de modo (barra superior y menú del celular) */
+.gk-modo-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 34px;
+    padding: .3rem .75rem;
+    color: #e6e8ef;
+    font-size: .78rem;
+    font-weight: 700;
+    background: rgba(255, 255, 255, .06);
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.gk-modo-btn:hover { color: #fff; border-color: var(--acento-claro); background: rgba(var(--acento-rgb), .2); }
+.gk-modo-btn i { color: var(--acento-claro); }
+.gk-modo-btn--movil { width: 100%; justify-content: center; min-height: 48px; margin-top: .9rem; border-radius: 13px; font-size: .9rem; }
+
+/* Estados "activo"/hover que en claro usan fondo negro: sobre oscuro no se
+   distinguirían. En modo oscuro se marcan con el acento del área. */
+html[data-modo="oscuro"] :is(.filtro-rapido a.activo, .tabs-net .nav-link.active) {
+    color: #fff !important;
+    background: linear-gradient(135deg, rgba(var(--acento-rgb), .55), rgba(var(--acento-rgb), .3)) !important;
+    border-color: rgba(var(--acento-rgb), .75) !important;
+    box-shadow: 0 6px 18px -10px rgba(var(--acento-rgb), .9) !important;
+}
+html[data-modo="oscuro"] .filtro-rapido a.activo b { color: #fff !important; }
+html[data-modo="oscuro"] :is(.btn-accion, .btn-mini, .btn-editar, .btn-toggle-password):hover {
+    color: #fff !important;
+    background: rgba(255, 255, 255, .1) !important;
+    border-color: rgba(255, 255, 255, .28) !important;
+}

@@ -127,7 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }).join('');
             el('detallePagos').innerHTML = pagos.map(raw => {
                 const [metodo, monto] = raw.split('|');
-                return `<div class="cobro-pago-row" style="background:#f8f9fb;border-radius:6px;padding:.4rem .7rem;">
+                return `<div class="cobro-pago-row" style="background:#f8f9fb; background:light-dark(#f8f9fb, var(--osc-sup));border-radius:6px;padding:.4rem .7rem;">
                     <span style="font-size:.83rem;font-weight:600;">${metodo}</span>
                     <span style="font-size:.83rem;font-weight:700;margin-left:auto;">${fmt(monto)}</span>
                 </div>`;
@@ -402,18 +402,18 @@ document.addEventListener('DOMContentLoaded', () => {
                                data-idx="${idx}" data-field="monto_servicio"
                                value="${it.monto_servicio.toFixed(2)}">
                     </div>
-                    <span style="color:#aaa;font-size:.9rem;">+</span>
+                    <span style="color:#aaa; color:light-dark(#aaa, var(--osc-txt-4));font-size:.9rem;">+</span>
                     <div>
                         <span class="edit-monto-label">Adicional $</span>
                         <input type="number" class="edit-input-monto" min="0" step="0.01"
                                data-idx="${idx}" data-field="monto_adicional"
                                value="${it.monto_adicional.toFixed(2)}">
                     </div>
-                    <span style="color:#aaa;font-size:.9rem;">=</span>
+                    <span style="color:#aaa; color:light-dark(#aaa, var(--osc-txt-4));font-size:.9rem;">=</span>
                     <div>
                         <span class="edit-monto-label">Subtotal</span>
                         <span class="edit-input-monto" style="display:inline-flex;align-items:center;
-                              justify-content:flex-end;background:#f0f0f0;border-color:#e0e0e0;
+                              justify-content:flex-end;background:#f0f0f0; background:light-dark(#f0f0f0, var(--osc-sup-2));border-color:#e0e0e0; border-color:light-dark(#e0e0e0, var(--osc-borde-2));
                               font-weight:700;" id="editSubt${idx}">
                             ${fmt(it.monto_servicio + it.monto_adicional)}
                         </span>
@@ -453,7 +453,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         `<option value="${val}" ${p.metodo===val?'selected':''}>${lbl}</option>`
                     ).join('')}
                 </select>
-                <span style="font-size:.85rem;color:#777;">$</span>
+                <span style="font-size:.85rem;color:#777; color:light-dark(#777, var(--osc-txt-3));">$</span>
                 <input type="number" class="edit-pago-monto" min="0" step="0.01"
                        data-pago-id="${p.id}"
                        value="${p.monto > 0 ? p.monto.toFixed(2) : ''}">

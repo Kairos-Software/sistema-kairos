@@ -5,10 +5,10 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/cobranzas.css' %}?v=20261228-1-t">
-<link rel="stylesheet" href="{% static 'cobranzas/css/contador_billetes.css' %}?v=20261228-1-t">
-<link rel="stylesheet" href="{% static 'cobranzas/css/cobranzas_estados.css' %}?v=20261228-1-t">
-<link rel="stylesheet" href="{% static 'cobranzas/css/vuelto.css' %}?v=20261228-1-t">
+<link rel="stylesheet" href="{% static 'cobranzas/css/cobranzas.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/contador_billetes.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/cobranzas_estados.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/vuelto.css' %}?v=20261229-2">
 {% endblock %}
 
 {% block content %}
@@ -229,7 +229,7 @@
 {{ block.super }}
 {# URL del estado de caja para el indicador del sidebar, disponible en todas las páginas #}
 <script>window.cajaEstadoUrl = "{% url 'cobranzas:caja_estado' %}";</script>
-<script src="{% static 'cobranzas/js/cobranzas.js' %}"></script>
-<script src="{% static 'cobranzas/js/contador_billetes.js' %}?v=20260828-1"></script>
-<script src="{% static 'cobranzas/js/vuelto.js' %}?v=20260828-1"></script>
+<script src="{% static 'cobranzas/js/cobranzas.js' %}?v=20261229-2"></script>
+<script src="{% static 'cobranzas/js/contador_billetes.js' %}?v=20261229-2"></script>
+<script src="{% static 'cobranzas/js/vuelto.js' %}?v=20261229-2"></script>
 {% endblock %}
