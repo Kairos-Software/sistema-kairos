@@ -535,6 +535,7 @@ img { display: block; max-width: 100%; }
 .pu-badge--suspendido    { color: #edc23a; border-color: rgba(237,194,58,0.32); background: rgba(237,194,58,0.08); }
 .pu-badge--baja,
 .pu-badge--inactivo      { color: var(--muted); border-color: var(--line-2); }
+.pu-badge--pendiente,
 .pu-badge--potencial     { color: #5cb6e8; border-color: rgba(92,182,232,0.32); background: rgba(92,182,232,0.08); }
 .pu-badge--mantenimiento { color: var(--orange-2); border-color: rgba(232,92,13,0.32); background: rgba(232,92,13,0.08); }
 

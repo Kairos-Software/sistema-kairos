@@ -1,0 +1,518 @@
+{% extends 'internet/base_internet.html' %}
+{% load internet_tags %}
+
+{% block title %}Internet · {{ ab.numero }}{% endblock %}
+
+{% block internet_content %}
+{# ══ Encabezado ══ #}
+<div class="page-header net-header ficha-hero">
+    <div class="min-w-0">
+        <div class="net-header__eyebrow">{{ ab.numero }} · {{ ab.plan.get_tecnologia_display }}</div>
+        <h1>{{ ab.cliente.get_nombre_display }}</h1>
+        <div class="ficha-hero__datos">
+            <span class="estado-servicio estado-servicio--{{ ab.estado }}"><i></i>{{ ab.get_estado_display }}{% if ab.suspendido_por_mora %} · mora{% endif %}</span>
+            <span><strong class="text-white">{{ ab.plan.nombre }}</strong>&nbsp;{{ ab.plan.velocidad_display }}</span>
+            <span>📍 {{ ab.domicilio }}</span>
+            {% if ab.telefono_contacto %}<span>☎ <a href="tel:{{ ab.telefono_contacto }}">{{ ab.telefono_contacto }}</a></span>{% endif %}
+        </div>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'internet:abonados' %}" class="btn-net btn-net--fantasma btn-net--oculta-mobile">← Abonados</a>
+        {% if puede_abonados %}<a href="{% url 'internet:abonado_editar' ab.pk %}" class="btn-net btn-net--fantasma">Editar</a>{% endif %}
+        {% if puede_facturacion and ab.estado != 'baja' %}
+        <button type="button" class="btn-net btn-net--primario" data-abrir-modal="#modalPago">Registrar pago</button>
+        {% endif %}
+    </div>
+</div>
+
+{# ══ Resumen rápido ══ #}
+<div class="kpi-grid">
+    <div class="kpi {% if saldo > 0 %}kpi--rojo{% else %}kpi--verde{% endif %}">
+        <div class="kpi__top"><span class="kpi__label">{% if saldo < 0 %}Saldo a favor{% else %}Saldo{% endif %}</span></div>
+        <div class="kpi__valor">{% if saldo < 0 %}{{ saldo|absoluto|pesos }}{% else %}{{ saldo|pesos }}{% endif %}</div>
+        <div class="kpi__pie">{% if deuda_vencida > 0 %}Vencido: <strong class="text-danger">{{ deuda_vencida|pesos }}</strong>{% else %}Sin deuda vencida{% endif %}</div>
+    </div>
+    <div class="kpi kpi--cian">
+        <div class="kpi__top"><span class="kpi__label">Abono mensual</span></div>
+        <div class="kpi__valor">{{ ab.precio_mensual|pesos0 }}</div>
+        <div class="kpi__pie">Vence el día <strong>{{ ab.dia_vencimiento }}</strong> · gracia {{ ab.dias_gracia }} d</div>
+    </div>
+    <div class="kpi kpi--violeta">
+        <div class="kpi__top"><span class="kpi__label">Cliente desde</span></div>
+        <div class="kpi__valor">{{ ab.fecha_alta|date:"m/Y" }}</div>
+        <div class="kpi__pie">Servicio desde <strong>{{ ab.fecha_inicio_servicio|date:"d/m/Y"|default:"—" }}</strong></div>
+    </div>
+    <div class="kpi">
+        <div class="kpi__top"><span class="kpi__label">Señal</span></div>
+        <div class="kpi__valor">{% if ab.senal_dbm is not None %}{{ ab.senal_dbm }} <small class="fs-6">dBm</small>{% else %}—{% endif %}</div>
+        <div class="kpi__pie">{% if ab.nivel_senal %}<span class="senal senal--{{ ab.nivel_senal }}"><i></i><i></i><i></i><i></i></span> {{ ab.nivel_senal|capfirst }}{% else %}Sin medición{% endif %}{% if ab.nodo %} · {{ ab.nodo.nombre }}{% endif %}</div>
+    </div>
+</div>
+
+{# ══ Pestañas ══ #}
+<nav class="nav tabs-net" role="tablist" data-net-tabs>
+    <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#panel-servicio" type="button" role="tab">Servicio</button>
+    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#panel-tecnico" type="button" role="tab">Datos técnicos</button>
+    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#panel-cuenta" type="button" role="tab">Cuenta {% if deuda_vencida > 0 %}<span class="tab-n">!</span>{% endif %}</button>
+    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#panel-soporte" type="button" role="tab">Soporte <span class="tab-n">{{ tickets|length }}</span></button>
+    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#panel-equipos" type="button" role="tab">Equipos <span class="tab-n">{{ equipos|length }}</span></button>
+    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#panel-historial" type="button" role="tab">Historial</button>
+</nav>
+
+<div class="tab-content">
+
+{# ── SERVICIO ── #}
+<div class="tab-pane fade show active" id="panel-servicio" role="tabpanel">
+    <div class="net-grid">
+        <section class="net-card net-col-8">
+            <div class="net-card__head"><h2 class="net-card__titulo">Titular y servicio</h2>
+                <a class="net-card__link" href="{% url 'core:cliente_detalle' ab.cliente_id %}">Ficha del cliente →</a></div>
+            <div class="net-card__body">
+                <dl class="datos-grid">
+                    <div><dt>Cliente</dt><dd>{{ ab.cliente.get_nombre_display }}</dd></div>
+                    <div><dt>{% if ab.cliente.tipo == 'empresa' %}CUIT{% else %}DNI / CUIL{% endif %}</dt>
+                        <dd>{% if ab.cliente.tipo == 'empresa' %}{{ ab.cliente.cuit|default:"—" }}{% else %}{{ ab.cliente.dni|default:"—" }}{% if ab.cliente.cuil %} · {{ ab.cliente.cuil }}{% endif %}{% endif %}</dd></div>
+                    <div><dt>Condición IVA</dt><dd>{{ ab.cliente.cond_iva|default:"Consumidor final" }}</dd></div>
+                    <div><dt>Código de cliente</dt><dd><span class="mono">{{ ab.cliente.codigo }}</span></dd></div>
+                    <div><dt>Plan</dt><dd>{{ ab.plan.nombre }} · {{ ab.plan.velocidad_display }}</dd></div>
+                    <div><dt>Precio</dt><dd>{{ ab.precio_mensual|pesos }}{% if ab.precio_especial is not None %} <small class="text-muted">(especial)</small>{% elif ab.bonificacion_pct %} <small class="text-muted">(-{{ ab.bonificacion_pct|floatformat:"-2" }}%)</small>{% endif %}</dd></div>
+                    <div><dt>Fecha de alta</dt><dd>{{ ab.fecha_alta|date:"d/m/Y" }}</dd></div>
+                    <div><dt>Instalación</dt><dd class="{% if not ab.fecha_instalacion %}vacio{% endif %}">{{ ab.fecha_instalacion|date:"d/m/Y"|default:"Pendiente" }}</dd></div>
+                    <div><dt>Inicio del servicio</dt><dd class="{% if not ab.fecha_inicio_servicio %}vacio{% endif %}">{{ ab.fecha_inicio_servicio|date:"d/m/Y"|default:"—" }}</dd></div>
+                    {% if ab.estado == 'baja' %}<div><dt>Baja</dt><dd>{{ ab.fecha_baja|date:"d/m/Y" }} · {{ ab.motivo_baja }}</dd></div>{% endif %}
+                    <div><dt>Domicilio de instalación</dt><dd>{{ ab.calle }} {{ ab.altura }}{% if ab.piso_depto %}, {{ ab.piso_depto }}{% endif %}</dd></div>
+                    <div><dt>Localidad</dt><dd>{{ ab.barrio|default:"" }}{% if ab.barrio %} · {% endif %}{{ ab.localidad }}{% if ab.partido %}, {{ ab.partido }}{% endif %}</dd></div>
+                    <div><dt>Referencias</dt><dd class="{% if not ab.referencia %}vacio{% endif %}">{{ ab.referencia|default:"—" }}</dd></div>
+                    <div><dt>Ubicación</dt><dd>{% if ab.tiene_coordenadas %}<a href="https://www.google.com/maps?q={{ ab.latitud|stringformat:'s' }},{{ ab.longitud|stringformat:'s' }}" target="_blank" rel="noopener">{{ ab.latitud|stringformat:'s' }}, {{ ab.longitud|stringformat:'s' }} ↗</a>{% else %}<span class="text-muted">Sin coordenadas</span>{% endif %}</dd></div>
+                    <div><dt>Teléfono</dt><dd class="{% if not ab.telefono_contacto %}vacio{% endif %}">{{ ab.telefono_contacto|default:"—" }}</dd></div>
+                    <div><dt>Email</dt><dd class="{% if not ab.email_contacto %}vacio{% endif %}">{{ ab.email_contacto|default:"—" }}</dd></div>
+                </dl>
+                {% if ab.observaciones %}<div class="alerta-net alerta-net--info mt-3 mb-0">{{ ab.observaciones|linebreaksbr }}</div>{% endif %}
+            </div>
+        </section>
+
+        <section class="net-card net-col-4">
+            <div class="net-card__head"><h2 class="net-card__titulo">Acciones del servicio</h2></div>
+            <div class="net-card__body d-grid gap-2">
+                {% if puede_abonados and ab.estado != 'baja' %}
+                <button type="button" class="btn-net btn-net--claro" data-abrir-modal="#modalPlan">Cambiar plan</button>
+                {% endif %}
+                {% if puede_estado %}
+                    {% for valor, nombre in transiciones %}
+                    <button type="button" class="btn-net {% if valor == 'activo' %}btn-net--cian{% elif valor == 'baja' %}btn-net--peligro{% else %}btn-net--claro{% endif %}"
+                            data-abrir-modal="#modalEstado" data-json='{"estado": "{{ valor }}"}'
+                            data-titulo="{% if valor == 'activo' and ab.estado == 'pendiente' %}Marcar como instalado{% elif valor == 'activo' %}Reactivar servicio{% elif valor == 'suspendido' %}Suspender servicio{% else %}Dar de baja{% endif %}">
+                        {% if valor == 'activo' and ab.estado == 'pendiente' %}Marcar como instalado{% elif valor == 'activo' %}Reactivar servicio{% elif valor == 'suspendido' %}Suspender servicio{% else %}Dar de baja{% endif %}
+                    </button>
+                    {% endfor %}
+                {% endif %}
+                {% if puede_soporte and ab.estado != 'baja' %}
+                <button type="button" class="btn-net btn-net--claro" data-abrir-modal="#modalTicket">Nuevo ticket de soporte</button>
+                <button type="button" class="btn-net btn-net--claro" data-abrir-modal="#modalOrden">Nueva orden de trabajo</button>
+                {% endif %}
+                {% if puede_abonados %}
+                <button type="button" class="btn-net btn-net--claro" data-abrir-modal="#modalNota">Agregar nota</button>
+                {% endif %}
+                {% if puede_eliminar %}
+                <button type="button" class="btn-net btn-net--peligro" data-confirmar="¿Eliminar el abonado {{ ab.numero }}? Solo se puede si no tiene movimientos de cuenta ni equipos."
+                        data-confirmar-boton="Eliminar" data-url="{% url 'internet:abonado_eliminar' ab.pk %}">Eliminar abonado</button>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+</div>
+
+{# ── DATOS TÉCNICOS ── #}
+<div class="tab-pane fade" id="panel-tecnico" role="tabpanel">
+    <div class="net-grid">
+        <section class="net-card net-col-6">
+            <div class="net-card__head"><h2 class="net-card__titulo">Usuario de servicio</h2></div>
+            <div class="net-card__body">
+                <dl class="datos-grid">
+                    <div><dt>Tipo de acceso</dt><dd>{{ ab.get_tipo_acceso_display }}</dd></div>
+                    <div><dt>Usuario PPPoE / hotspot</dt><dd>{% if ab.usuario_pppoe %}<span class="secreto"><span class="mono">{{ ab.usuario_pppoe }}</span><button type="button" class="btn-mini" data-copiar="{{ ab.usuario_pppoe }}">Copiar</button></span>{% else %}<span class="text-muted">—</span>{% endif %}</dd></div>
+                    <div><dt>Clave</dt><dd>
+                        {% if not ab.clave_pppoe %}<span class="text-muted">—</span>
+                        {% elif puede_credenciales %}
+                        <span class="secreto"><span class="secreto__valor mono" id="clavePppoe" data-valor="{{ ab.clave_pppoe }}" data-visible="false">••••••••</span>
+                            <button type="button" class="btn-mini" data-toggle-secreto="#clavePppoe">Ver</button>
+                            <button type="button" class="btn-mini" data-copiar="{{ ab.clave_pppoe }}">Copiar</button></span>
+                        {% else %}<span class="text-muted">Oculta (sin permiso)</span>{% endif %}
+                    </dd></div>
+                    <div><dt>Perfil en el router</dt><dd class="{% if not ab.plan.perfil_router %}vacio{% endif %}">{{ ab.plan.perfil_router|default:"—" }}</dd></div>
+                    <div><dt>Usuario del portal</dt><dd class="{% if not ab.usuario_portal %}vacio{% endif %}">{{ ab.usuario_portal|default:"—" }}</dd></div>
+                    <div><dt>Portal de clientes</dt><dd>{% if ab.portal_habilitado %}<span class="chip chip--activo">Habilitado</span>{% else %}<span class="chip chip--inactivo">Deshabilitado</span>{% endif %}</dd></div>
+                </dl>
+            </div>
+        </section>
+        <section class="net-card net-col-6">
+            <div class="net-card__head"><h2 class="net-card__titulo">Red y conexión</h2></div>
+            <div class="net-card__body">
+                <dl class="datos-grid">
+                    <div><dt>Nodo / torre</dt><dd class="{% if not ab.nodo %}vacio{% endif %}">{{ ab.nodo.nombre|default:"Sin asignar" }}</dd></div>
+                    <div><dt>Tipo de IP</dt><dd>{{ ab.get_tipo_ip_display }}</dd></div>
+                    <div><dt>Dirección IP</dt><dd>{% if ab.ip %}<span class="mono">{{ ab.ip }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</dd></div>
+                    <div><dt>MAC</dt><dd>{% if ab.mac %}<span class="mono">{{ ab.mac }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</dd></div>
+                    {% if ab.plan.tecnologia == 'fibra' or ab.olt or ab.puerto_pon %}
+                    <div><dt>OLT</dt><dd class="{% if not ab.olt %}vacio{% endif %}">{{ ab.olt|default:"—" }}</dd></div>
+                    <div><dt>Puerto PON</dt><dd class="{% if not ab.puerto_pon %}vacio{% endif %}">{{ ab.puerto_pon|default:"—" }}</dd></div>
+                    <div><dt>ID de ONU</dt><dd class="{% if not ab.onu_id %}vacio{% endif %}">{{ ab.onu_id|default:"—" }}</dd></div>
+                    {% endif %}
+                    <div><dt>VLAN</dt><dd class="{% if not ab.vlan %}vacio{% endif %}">{{ ab.vlan|default:"—" }}</dd></div>
+                    {% if ab.plan.tecnologia != 'fibra' or ab.sector_ap %}
+                    <div><dt>AP / sector</dt><dd class="{% if not ab.sector_ap %}vacio{% endif %}">{{ ab.sector_ap|default:"—" }}</dd></div>
+                    {% endif %}
+                    <div><dt>Señal / potencia Rx</dt><dd>{% if ab.senal_dbm is not None %}<span class="senal senal--{{ ab.nivel_senal }}"><i></i><i></i><i></i><i></i></span> {{ ab.senal_dbm }} dBm{% else %}<span class="text-muted">—</span>{% endif %}</dd></div>
+                </dl>
+            </div>
+        </section>
+    </div>
+</div>
+
+{# ── CUENTA ── #}
+<div class="tab-pane fade" id="panel-cuenta" role="tabpanel">
+    <div class="net-grid">
+        <div class="net-col-4 d-grid gap-3 align-content-start">
+            <div class="saldo-box {% if saldo <= 0 %}saldo-box--ok{% endif %}">
+                <small>{% if saldo < 0 %}Saldo a favor{% else %}Saldo pendiente{% endif %}</small>
+                <strong>{% if saldo < 0 %}{{ saldo|absoluto|pesos }}{% else %}{{ saldo|pesos }}{% endif %}</strong>
+                <div class="small mt-1" style="color:#c3c8d6">{% if deuda_vencida > 0 %}Vencido (con gracia): {{ deuda_vencida|pesos }}{% else %}Sin deuda vencida{% endif %}</div>
+            </div>
+            {% if puede_facturacion %}
+            <button type="button" class="btn-net btn-net--primario" data-abrir-modal="#modalPago">Registrar pago</button>
+            <button type="button" class="btn-net btn-net--claro" data-abrir-modal="#modalCargo">Agregar cargo</button>
+            {% endif %}
+        </div>
+        <section class="net-card net-col-8">
+            <div class="net-card__head"><h2 class="net-card__titulo">Cargos</h2></div>
+            <div class="table-card border-0 shadow-none">
+                <table class="table">
+                    <thead><tr><th>Concepto</th><th>Vence</th><th>Monto</th><th>Pagado</th><th>Estado</th>{% if puede_facturacion %}<th></th>{% endif %}</tr></thead>
+                    <tbody>
+                        {% for c in cargos %}
+                        <tr>
+                            <td>{{ c.concepto }}<span class="celda-sub">{{ c.get_tipo_display }}</span></td>
+                            <td>{{ c.fecha_vencimiento|date:"d/m/Y" }}</td>
+                            <td><span class="monto">{{ c.monto|pesos }}</span></td>
+                            <td>{{ c.pagado|pesos }}</td>
+                            <td><span class="chip chip--{{ c.estado }}">{{ c.estado_display }}</span></td>
+                            {% if puede_facturacion %}<td>{% if not c.anulado %}<button type="button" class="btn-accion btn-accion--peligro" data-confirmar="¿Anular el cargo «{{ c.concepto }}»? Los pagos se vuelven a imputar." data-confirmar-boton="Anular" data-url="{% url 'internet:cargo_anular' c.pk %}">Anular</button>{% endif %}</td>{% endif %}
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="empty-state">Sin cargos todavía. El abono mensual se genera desde Facturación.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section class="net-card">
+            <div class="net-card__head"><h2 class="net-card__titulo">Pagos</h2></div>
+            <div class="table-card border-0 shadow-none">
+                <table class="table">
+                    <thead><tr><th>Fecha</th><th>Monto</th><th>Medio</th><th>Referencia</th><th>Registró</th>{% if puede_facturacion %}<th></th>{% endif %}</tr></thead>
+                    <tbody>
+                        {% for p in pagos %}
+                        <tr>
+                            <td>{{ p.fecha|date:"d/m/Y" }}</td>
+                            <td><span class="monto monto--ok">{{ p.monto|pesos }}</span></td>
+                            <td>{{ p.get_medio_display }}</td>
+                            <td>{{ p.referencia|default:"—" }}</td>
+                            <td>{{ p.registrado_por.username|default:"—" }}</td>
+                            {% if puede_facturacion %}<td><button type="button" class="btn-accion btn-accion--peligro" data-confirmar="¿Anular el pago de {{ p.monto|pesos }} del {{ p.fecha|date:'d/m/Y' }}?" data-confirmar-boton="Anular pago" data-url="{% url 'internet:pago_eliminar' p.pk %}">Anular</button></td>{% endif %}
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="empty-state">Sin pagos registrados.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+
+{# ── SOPORTE ── #}
+<div class="tab-pane fade" id="panel-soporte" role="tabpanel">
+    <div class="net-grid">
+        <section class="net-card">
+            <div class="net-card__head"><h2 class="net-card__titulo">Tickets</h2>
+                {% if puede_soporte and ab.estado != 'baja' %}<button type="button" class="btn-net btn-net--claro btn-net--sm" data-abrir-modal="#modalTicket">+ Nuevo ticket</button>{% endif %}</div>
+            <div class="table-card border-0 shadow-none">
+                <table class="table">
+                    <thead><tr><th>Ticket</th><th>Prioridad</th><th>Estado</th><th>Técnico</th><th>Abierto</th></tr></thead>
+                    <tbody>
+                        {% for t in tickets %}
+                        <tr data-estado="{{ t.prioridad }}">
+                            <td class="celda-principal"><a href="{% url 'internet:ticket_detalle' t.pk %}">{{ t.numero }} · {{ t.asunto }}</a><span class="celda-sub">{{ t.get_categoria_display }}</span></td>
+                            <td><span class="chip chip--{{ t.prioridad }}">{{ t.get_prioridad_display }}</span>{% if t.sla_vencido %} <span class="chip chip--sla chip--sin-punto">SLA</span>{% endif %}</td>
+                            <td><span class="chip chip--{{ t.estado }}">{{ t.get_estado_display }}</span></td>
+                            <td>{{ t.tecnico|nombre_usuario }}</td>
+                            <td>{{ t.fecha_apertura|date:"d/m/Y H:i" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="empty-state">Sin tickets.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section class="net-card">
+            <div class="net-card__head"><h2 class="net-card__titulo">Órdenes de trabajo</h2>
+                {% if puede_soporte and ab.estado != 'baja' %}<button type="button" class="btn-net btn-net--claro btn-net--sm" data-abrir-modal="#modalOrden">+ Nueva orden</button>{% endif %}</div>
+            <div class="table-card border-0 shadow-none">
+                <table class="table">
+                    <thead><tr><th>Orden</th><th>Programada</th><th>Técnico</th><th>Estado</th>{% if puede_soporte %}<th>Acciones</th>{% endif %}</tr></thead>
+                    <tbody>
+                        {% for o in ordenes %}
+                        <tr>
+                            <td class="celda-principal"><strong>{{ o.numero }}</strong> · {{ o.get_tipo_display }}<span class="celda-sub">{{ o.descripcion|truncatechars:80 }}</span></td>
+                            <td>{{ o.fecha_programada|date:"d/m/Y H:i"|default:"Sin fecha" }}</td>
+                            <td>{{ o.tecnico|nombre_usuario }}</td>
+                            <td><span class="chip chip--{{ o.estado }}">{{ o.get_estado_display }}</span>{% if o.informe %}<span class="celda-sub">{{ o.informe|truncatechars:60 }}</span>{% endif %}</td>
+                            {% if puede_soporte %}<td>{% if o.estado == 'pendiente' or o.estado == 'en_curso' %}<div class="acciones-cell">
+                                <button type="button" class="btn-accion btn-accion--cian" data-abrir-modal="#modalOrdenEstado" data-json='{"_action": "{% url 'internet:orden_estado' o.pk %}", "estado": "completada"}' data-titulo="Cerrar {{ o.numero }}">Actualizar</button>
+                            </div>{% endif %}</td>{% endif %}
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="empty-state">Sin órdenes de trabajo.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+
+{# ── EQUIPOS ── #}
+<div class="tab-pane fade" id="panel-equipos" role="tabpanel">
+    <section class="net-card">
+        <div class="net-card__head"><h2 class="net-card__titulo">Equipos en comodato</h2>
+            {% if puede_equipos and ab.estado != 'baja' %}<button type="button" class="btn-net btn-net--claro btn-net--sm" data-abrir-modal="#modalEquipo">+ Entregar equipo</button>{% endif %}</div>
+        <div class="table-card border-0 shadow-none">
+            <table class="table">
+                <thead><tr><th>Equipo</th><th>N.º de serie</th><th>MAC</th><th>Entregado</th>{% if puede_equipos %}<th>Acciones</th>{% endif %}</tr></thead>
+                <tbody>
+                    {% for e in equipos %}
+                    <tr>
+                        <td class="celda-principal"><strong>{{ e.marca }} {{ e.modelo }}</strong><span class="celda-sub">{{ e.get_tipo_display }}</span></td>
+                        <td><span class="mono">{{ e.numero_serie }}</span></td>
+                        <td>{% if e.mac %}<span class="mono">{{ e.mac }}</span>{% else %}—{% endif %}</td>
+                        <td>{{ e.fecha_asignacion|date:"d/m/Y"|default:"—" }}</td>
+                        {% if puede_equipos %}<td><div class="acciones-cell">
+                            <button type="button" class="btn-accion" data-confirmar="¿Registrar la devolución de {{ e.marca }} {{ e.modelo }} (S/N {{ e.numero_serie }}) al depósito?" data-confirmar-boton="Devolver" data-url="{% url 'internet:equipo_devolver' %}" data-pk="{{ e.pk }}" data-campo-estado="stock">Devolver</button>
+                            <button type="button" class="btn-accion btn-accion--peligro" data-confirmar="¿Retirar {{ e.marca }} {{ e.modelo }} y mandarlo a reparación?" data-confirmar-boton="A reparación" data-url="{% url 'internet:equipo_devolver' %}" data-pk="{{ e.pk }}" data-campo-estado="reparacion">A reparación</button>
+                        </div></td>{% endif %}
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="empty-state">No tiene equipos entregados.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+{# ── HISTORIAL ── #}
+<div class="tab-pane fade" id="panel-historial" role="tabpanel">
+    <div class="net-grid">
+        <section class="net-card net-col-6">
+            <div class="net-card__head"><h2 class="net-card__titulo">Bitácora</h2></div>
+            <div class="net-card__body">
+                <ul class="timeline">
+                    {% for ev in eventos %}
+                    <li>
+                        <span class="timeline__dot timeline__dot--{{ ev.tipo }}"></span>
+                        <div class="timeline__meta">{{ ev.fecha|date:"d/m/Y H:i" }} · {{ ev.get_tipo_display }}{% if ev.usuario %} · {{ ev.usuario.username }}{% endif %}</div>
+                        <div class="timeline__texto">{{ ev.descripcion }}</div>
+                    </li>
+                    {% empty %}
+                    <li class="net-vacio">Sin eventos.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </section>
+        <section class="net-card net-col-6">
+            <div class="net-card__head"><h2 class="net-card__titulo">Cambios de plan</h2></div>
+            <div class="table-card border-0 shadow-none">
+                <table class="table">
+                    <thead><tr><th>Fecha</th><th>De</th><th>A</th><th>Precio</th></tr></thead>
+                    <tbody>
+                        {% for c in cambios_plan %}
+                        <tr>
+                            <td>{{ c.fecha|date:"d/m/Y" }}<span class="celda-sub">{{ c.usuario.username|default:"" }}</span></td>
+                            <td>{{ c.plan_anterior.nombre|default:"—" }}</td>
+                            <td><strong>{{ c.plan_nuevo.nombre }}</strong>{% if c.motivo %}<span class="celda-sub">{{ c.motivo }}</span>{% endif %}</td>
+                            <td>{{ c.precio_anterior|pesos }} → {{ c.precio_nuevo|pesos }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="empty-state">Nunca cambió de plan.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+</div>
+{% endblock %}
+
+{% block internet_modales %}
+{# Cambiar plan #}
+<div class="modal fade net-modal" id="modalPlan" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:abonado_plan' ab.pk %}" data-exito="Plan actualizado.">
+            <div class="modal-header"><h5 class="modal-title">Cambiar plan</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <p class="small text-muted">Plan actual: <strong>{{ ab.plan.nombre }}</strong> ({{ ab.plan.velocidad_display }}, {{ ab.precio_mensual|pesos }}). El cambio queda en el historial y aplica desde el próximo abono.</p>
+                <label class="form-label" for="planNuevo">Plan nuevo</label>
+                <select name="plan" id="planNuevo" class="form-select mb-3" required>
+                    <option value="">Elegí un plan…</option>
+                    {% for p in planes_disponibles %}<option value="{{ p.pk }}">{{ p.nombre }} — {{ p.velocidad_display }} — {{ p.precio_mensual|pesos }}</option>{% endfor %}
+                </select>
+                <label class="form-label" for="planMotivo">Motivo (opcional)</label>
+                <input type="text" name="motivo" id="planMotivo" class="form-control" maxlength="200" placeholder="Ej: pidió más velocidad">
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Cambiar plan</button></div>
+        </form>
+    </div></div>
+</div>
+
+{# Cambio de estado #}
+<div class="modal fade net-modal" id="modalEstado" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:abonado_estado' ab.pk %}" data-exito="Estado actualizado.">
+            <div class="modal-header"><h5 class="modal-title" data-modal-titulo>Cambiar estado</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <input type="hidden" name="estado">
+                <label class="form-label" for="estadoMotivo">Motivo / detalle</label>
+                <input type="text" name="motivo" id="estadoMotivo" class="form-control" maxlength="200" placeholder="Obligatorio para la baja">
+                <p class="field-hint">Queda registrado en la bitácora del abonado.</p>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Confirmar</button></div>
+        </form>
+    </div></div>
+</div>
+
+{# Pago #}
+<div class="modal fade net-modal" id="modalPago" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:abonado_pago' ab.pk %}" data-exito="Pago registrado.">
+            <div class="modal-header"><h5 class="modal-title">Registrar pago</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6"><label class="form-label" for="pagoMonto">Monto</label>
+                        <input type="number" name="monto" id="pagoMonto" class="form-control" step="0.01" min="0.01" inputmode="decimal" required {% if saldo > 0 %}value="{{ saldo|stringformat:'s' }}"{% endif %}></div>
+                    <div class="col-12 col-sm-6"><label class="form-label" for="pagoFecha">Fecha</label>
+                        <input type="date" name="fecha" id="pagoFecha" class="form-control" value="{{ hoy|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}"></div>
+                    <div class="col-12 col-sm-6"><label class="form-label" for="pagoMedio">Medio</label>
+                        <select name="medio" id="pagoMedio" class="form-select">{% for v, n in medios_pago %}<option value="{{ v }}">{{ n }}</option>{% endfor %}</select></div>
+                    <div class="col-12 col-sm-6"><label class="form-label" for="pagoRef">Referencia</label>
+                        <input type="text" name="referencia" id="pagoRef" class="form-control" maxlength="100" placeholder="N.º de comprobante"></div>
+                </div>
+                <p class="field-hint mt-2">Se imputa a los cargos más viejos. Si estaba suspendido por mora y queda al día, se reactiva solo.</p>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Registrar pago</button></div>
+        </form>
+    </div></div>
+</div>
+
+{# Cargo #}
+<div class="modal fade net-modal" id="modalCargo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:abonado_cargo' ab.pk %}" data-exito="Cargo agregado.">
+            <div class="modal-header"><h5 class="modal-title">Agregar cargo</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <div class="row g-3">
+                    {% for f in cargo_form %}
+                    <div class="{% if f.name == 'concepto' %}col-12{% else %}col-12 col-sm-6{% endif %}"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Agregar</button></div>
+        </form>
+    </div></div>
+</div>
+
+{# Ticket #}
+<div class="modal fade net-modal" id="modalTicket" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:ticket_crear' %}">
+            <div class="modal-header"><h5 class="modal-title">Nuevo ticket · {{ ab.numero }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <input type="hidden" name="abonado" value="{{ ab.pk }}">
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6"><label class="form-label" for="{{ ticket_form.categoria.id_for_label }}">Categoría</label>{{ ticket_form.categoria }}</div>
+                    <div class="col-12 col-sm-6"><label class="form-label" for="{{ ticket_form.prioridad.id_for_label }}">Prioridad</label>{{ ticket_form.prioridad }}</div>
+                    <div class="col-12"><label class="form-label" for="{{ ticket_form.asunto.id_for_label }}">Asunto</label>{{ ticket_form.asunto }}</div>
+                    <div class="col-12"><label class="form-label" for="{{ ticket_form.descripcion.id_for_label }}">Descripción</label>{{ ticket_form.descripcion }}</div>
+                    <div class="col-12"><label class="form-label" for="{{ ticket_form.tecnico.id_for_label }}">Técnico asignado</label>{{ ticket_form.tecnico }}</div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Abrir ticket</button></div>
+        </form>
+    </div></div>
+</div>
+
+{# Orden de trabajo #}
+<div class="modal fade net-modal" id="modalOrden" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:orden_acciones' %}" data-exito="Orden creada.">
+            <div class="modal-header"><h5 class="modal-title">Nueva orden · {{ ab.numero }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <input type="hidden" name="abonado" value="{{ ab.pk }}">
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6"><label class="form-label" for="{{ orden_form.tipo.id_for_label }}">Tipo</label>{{ orden_form.tipo }}</div>
+                    <div class="col-12 col-sm-6"><label class="form-label" for="{{ orden_form.tecnico.id_for_label }}">Técnico</label>{{ orden_form.tecnico }}</div>
+                    <div class="col-12"><label class="form-label" for="{{ orden_form.fecha_programada.id_for_label }}">Fecha y hora</label>{{ orden_form.fecha_programada }}</div>
+                    <div class="col-12"><label class="form-label" for="{{ orden_form.descripcion.id_for_label }}">Tareas a realizar</label>{{ orden_form.descripcion }}</div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Crear orden</button></div>
+        </form>
+    </div></div>
+</div>
+
+{% include 'internet/_modal_orden_estado.html' %}
+
+{# Entregar equipo #}
+<div class="modal fade net-modal" id="modalEquipo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:equipo_asignar' %}" data-exito="Equipo entregado en comodato.">
+            <div class="modal-header"><h5 class="modal-title">Entregar equipo en comodato</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <input type="hidden" name="abonado" value="{{ ab.pk }}">
+                {% if equipos_stock %}
+                <label class="form-label" for="equipoSel">Equipo del depósito</label>
+                <select name="pk" id="equipoSel" class="form-select" required>
+                    <option value="">Elegí un equipo…</option>
+                    {% for e in equipos_stock %}<option value="{{ e.pk }}">{{ e.get_tipo_display }} · {{ e.marca }} {{ e.modelo }} · S/N {{ e.numero_serie }}</option>{% endfor %}
+                </select>
+                {% else %}
+                <div class="alerta-net alerta-net--aviso mb-0">No hay equipos en depósito. Cargalos en <a href="{% url 'internet:equipos' %}">Equipos</a>.</div>
+                {% endif %}
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button>{% if equipos_stock %}<button type="submit" class="btn-net btn-net--primario">Entregar</button>{% endif %}</div>
+        </form>
+    </div></div>
+</div>
+
+{# Nota #}
+<div class="modal fade net-modal" id="modalNota" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:abonado_nota' ab.pk %}" data-exito="Nota agregada.">
+            <div class="modal-header"><h5 class="modal-title">Agregar nota a la bitácora</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <textarea name="texto" class="form-control" rows="4" maxlength="300" required placeholder="Ej: el cliente pidió que lo llamen después de las 18 h."></textarea>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Guardar</button></div>
+        </form>
+    </div></div>
+</div>
+{% endblock %}

@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261228-1-t">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -82,7 +82,7 @@
                 {% if user.is_staff or user.is_superuser %}
                 <th style="width:36px;">
                     <input type="checkbox" id="checkTodos" title="Seleccionar todos"
-                           style="accent-color:#E85C0D;cursor:pointer;width:15px;height:15px;">
+                           style="accent-color:var(--acento);cursor:pointer;width:15px;height:15px;">
                 </th>
                 {% endif %}
                 <th style="width:44px;">Detalle</th>
@@ -109,7 +109,7 @@
                 {% if user.is_staff or user.is_superuser %}
                 <td>
                     <input type="checkbox" class="check-item" data-id="{{ d.pk }}"
-                           style="accent-color:#E85C0D;cursor:pointer;width:15px;height:15px;">
+                           style="accent-color:var(--acento);cursor:pointer;width:15px;height:15px;">
                 </td>
                 {% endif %}
                 <td>
@@ -278,31 +278,31 @@
 .btn-expandir-fila {
     display: flex; align-items: center; justify-content: center;
     width: 30px; height: 30px; padding: 0;
-    background: rgba(232,92,13,.08); border: 1.5px solid rgba(232,92,13,.35); border-radius: 8px;
-    color: #E85C0D; cursor: pointer; transition: all .15s;
+    background: rgba(var(--acento-rgb),.08); border: 1.5px solid rgba(var(--acento-rgb),.35); border-radius: 8px;
+    color: var(--acento); cursor: pointer; transition: all .15s;
 }
 .btn-expandir-fila:hover {
-    background: rgba(232,92,13,.18); border-color: #E85C0D;
-    box-shadow: 0 2px 6px rgba(232,92,13,.2);
+    background: rgba(var(--acento-rgb),.18); border-color: var(--acento);
+    box-shadow: 0 2px 6px rgba(var(--acento-rgb),.2);
 }
 .btn-expandir-fila svg { transition: transform .15s; }
 .btn-expandir-fila[aria-expanded="true"] {
-    background: #E85C0D; border-color: #E85C0D; color: #fff;
-    box-shadow: 0 2px 8px rgba(232,92,13,.4);
+    background: var(--acento); border-color: var(--acento); color: #fff;
+    box-shadow: 0 2px 8px rgba(var(--acento-rgb),.4);
 }
 .btn-expandir-fila[aria-expanded="true"] svg { transform: rotate(180deg); }
 
 /* Resalta la fila principal mientras su detalle está abierto */
 .tabla-base tbody tr.hist-fila-activa td {
-    background: rgba(232,92,13,.055);
-    border-top: 1px solid rgba(232,92,13,.25);
+    background: rgba(var(--acento-rgb),.055);
+    border-top: 1px solid rgba(var(--acento-rgb),.25);
 }
 
 /* ── Fila de detalle: bien diferenciada del resto de la tabla ── */
 .hist-detalle-fila td {
-    background: #fff8f2;
-    border-left: 4px solid #E85C0D;
-    border-bottom: 1px solid rgba(232,92,13,.25);
+    background: var(--acento-suave);
+    border-left: 4px solid var(--acento);
+    border-bottom: 1px solid rgba(var(--acento-rgb),.25);
     padding: 1.2rem 1.4rem 1.4rem;
 }
 .hist-detalle-titulo {
@@ -328,7 +328,7 @@
     padding-bottom: .55rem; margin-bottom: .55rem;
     border-bottom: 1.5px solid #f5e6d8;
 }
-.hist-detalle-box-titulo svg { flex-shrink: 0; color: #E85C0D; }
+.hist-detalle-box-titulo svg { flex-shrink: 0; color: var(--acento); }
 .hist-composicion-lista { list-style: none; margin: 0; padding: 0; }
 .hist-composicion-lista li {
     display: flex; justify-content: space-between; gap: 1rem;

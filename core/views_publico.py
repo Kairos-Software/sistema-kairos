@@ -98,9 +98,11 @@ AREAS = {
              'Dejamos todo funcionando y te explicamos cómo sacarle el jugo.'),
         ],
         'cta_titulo': '¿Querés mejorar tu conexión?',
-        'cta_texto': 'Contanos dónde estás y qué necesitás, y vemos la mejor opción.',
+        'cta_texto': 'Contanos dónde estás y qué necesitás, y vemos la mejor opción. '
+                     'Si ya sos abonado, consultá tu plan, tu saldo y el estado del servicio con tu DNI.',
         'cta_label': 'Escribinos',
         'cta_es_consulta': False,
+        'consulta_abonados': True,
     },
 }
 
@@ -207,6 +209,13 @@ class ConsultaClienteView(View):
                 'estado': inst.estado,
                 'estado_display': inst.get_estado_display(),
             })
+
+        # Internet: plan, velocidad, saldo y próximo vencimiento (solo si el
+        # abonado tiene el portal habilitado). Nunca se muestran credenciales
+        # ni datos técnicos.
+        from areas.internet.servicios import resumen_publico
+        for item in resumen_publico(cliente):
+            grupos.setdefault('Internet', []).append(item)
 
         return render(request, self.template_name, self._ctx({
             'cliente': cliente,

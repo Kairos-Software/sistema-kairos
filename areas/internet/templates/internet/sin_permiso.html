@@ -1,0 +1,13 @@
+{% extends 'internet/base_internet.html' %}
+{% block title %}Internet{% endblock %}
+{% block internet_content %}
+<div class="page-header net-header">
+    <div>
+        <div class="net-header__eyebrow">Acceso restringido</div>
+        <h1>Área <span>Internet</span></h1>
+    </div>
+    <div class="page-header-actions"><a href="{% url 'core:home' %}" class="btn-net btn-net--fantasma">← Volver al inicio</a></div>
+</div>
+<div class="alerta-net alerta-net--error" role="alert">{{ mensaje }}</div>
+<p class="text-muted small">Pedile a un administrador que te habilite el permiso desde la pantalla de permisos del usuario (módulo <strong>Internet</strong>).</p>
+{% endblock %}

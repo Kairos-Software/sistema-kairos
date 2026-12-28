@@ -1,0 +1,11 @@
+{# Buscador con autocompletar. Variables: url, destino (id del hidden), placeholder, etiqueta #}
+<label class="form-label" for="{{ destino }}Buscar">{{ etiqueta }} <span class="text-danger">*</span></label>
+<div class="autocomplete-wrap">
+    <input type="search" id="{{ destino }}Buscar" class="form-control" placeholder="{{ placeholder }}"
+           autocomplete="off" data-autocomplete="{{ url }}" data-destino="#{{ destino }}">
+    <div class="autocomplete-list" role="listbox"></div>
+</div>
+<div class="seleccion-chip">
+    <div><strong></strong><small></small></div>
+    <button type="button" class="btn-mini" data-quitar>Cambiar</button>
+</div>

@@ -1,0 +1,141 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block main_class %}app-main app-main--area{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'internet/css/internet.css' %}?v=20261228-1-t">
+{% endblock %}
+
+{% block content %}
+{% with url_name=request.resolver_match.url_name %}
+<div class="internet-layout">
+
+    <button type="button" class="area-sidebar-toggle" data-sidebar-toggle aria-expanded="false" aria-controls="internetSidebar">
+        <svg viewBox="0 0 20 20" fill="none" width="16" height="16" aria-hidden="true">
+            <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+        Menú de Internet
+    </button>
+    <div class="area-sidebar-backdrop" data-sidebar-backdrop></div>
+
+    {# ══ SIDEBAR ══ #}
+    <aside class="internet-sidebar" id="internetSidebar" data-sidebar>
+        <div class="sidebar-header">
+            <span class="net-logo" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+                    <path d="M2.5 9a14 14 0 0119 0M5.5 12.5a9.5 9.5 0 0113 0M8.6 16a5 5 0 016.8 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    <circle cx="12" cy="19.2" r="1.5" fill="currentColor"/>
+                </svg>
+            </span>
+            <div>
+                <h5>Internet</h5>
+                <span class="sidebar-version">Gestión ISP · v1.0</span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Secciones de Internet">
+            <div class="sidebar-grupo">Operación</div>
+            <ul>
+                <li>
+                    <a href="{% url 'internet:index' %}" class="{% if url_name == 'index' %}active{% endif %}">
+                        <span class="nav-icon"><svg viewBox="0 0 20 20" fill="none" width="18" height="18"><rect x="3" y="3" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="3" width="6" height="4" rx="1.5" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="9" width="6" height="8" rx="1.5" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.5"/></svg></span>
+                        <span>Panel</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'internet:abonados' %}" class="{% if url_name == 'abonados' or url_name == 'abonado_detalle' or url_name == 'abonado_nuevo' or url_name == 'abonado_editar' %}active{% endif %}">
+                        <span class="nav-icon"><svg viewBox="0 0 20 20" fill="none" width="18" height="18"><circle cx="8" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M2.5 16.5c.8-2.8 3-4.3 5.5-4.3s4.7 1.5 5.5 4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M13.5 4.5a2.6 2.6 0 010 5M15.5 12.6c1 .7 1.7 1.9 2 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+                        <span>Abonados</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'internet:tickets' %}" class="{% if url_name == 'tickets' or url_name == 'ticket_detalle' %}active{% endif %}">
+                        <span class="nav-icon"><svg viewBox="0 0 20 20" fill="none" width="18" height="18"><path d="M3 6a1 1 0 011-1h12a1 1 0 011 1v2a2 2 0 000 4v2a1 1 0 01-1 1H4a1 1 0 01-1-1v-2a2 2 0 000-4V6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 5v10" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/></svg></span>
+                        <span>Asistencia técnica</span>
+                        {% if nav_tickets_abiertos %}<span class="nav-badge">{{ nav_tickets_abiertos }}</span>{% endif %}
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'internet:ordenes' %}" class="{% if url_name == 'ordenes' %}active{% endif %}">
+                        <span class="nav-icon"><svg viewBox="0 0 20 20" fill="none" width="18" height="18"><rect x="3" y="4" width="14" height="13" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 8h14M7 2.5v3M13 2.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M7 12.5l2 2 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                        <span>Órdenes de trabajo</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'internet:facturacion' %}" class="{% if url_name == 'facturacion' %}active{% endif %}">
+                        <span class="nav-icon"><svg viewBox="0 0 20 20" fill="none" width="18" height="18"><path d="M5 2.5h10v15l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3V2.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 7h4M8 10h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+                        <span>Facturación y mora</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="sidebar-grupo">Red y catálogo</div>
+            <ul>
+                <li>
+                    <a href="{% url 'internet:planes' %}" class="{% if url_name == 'planes' %}active{% endif %}">
+                        <span class="nav-icon"><svg viewBox="0 0 20 20" fill="none" width="18" height="18"><path d="M3.5 13.5a7 7 0 1113 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M10 13.5l3.2-4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="13.5" r="1.3" fill="currentColor"/></svg></span>
+                        <span>Planes</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'internet:nodos' %}" class="{% if url_name == 'nodos' %}active{% endif %}">
+                        <span class="nav-icon"><svg viewBox="0 0 20 20" fill="none" width="18" height="18"><path d="M10 6v11M6.5 17h7M10 6l-4 11M10 6l4 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="10" cy="4.5" r="1.6" stroke="currentColor" stroke-width="1.4"/><path d="M5.8 2.2a6 6 0 000 4.6M14.2 2.2a6 6 0 010 4.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+                        <span>Nodos y torres</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'internet:equipos' %}" class="{% if url_name == 'equipos' %}active{% endif %}">
+                        <span class="nav-icon"><svg viewBox="0 0 20 20" fill="none" width="18" height="18"><rect x="2.5" y="10" width="15" height="5.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M6 10L8 4.5M14 10l-2-5.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="6" cy="12.8" r=".9" fill="currentColor"/><circle cx="9" cy="12.8" r=".9" fill="currentColor"/></svg></span>
+                        <span>Equipos y comodatos</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        {% include 'core/_otras_areas.html' with actual='internet' %}
+
+        <div class="sidebar-footer">
+            <div class="sidebar-user-pill">
+                <div class="user-avatar-mini">{{ user.username|first|upper }}</div>
+                <span class="sidebar-user-name">{{ user.username }}</span>
+            </div>
+        </div>
+    </aside>
+
+    {# ══ CONTENIDO ══ #}
+    <div class="internet-main">
+        {% block internet_content %}{% endblock %}
+    </div>
+</div>
+{% endwith %}
+
+{# Mensajes de Django → avisos flotantes (los muestra internet.js) #}
+{% for m in messages %}<span hidden data-django-mensaje="{{ m }}" data-tipo="{{ m.tags }}"></span>{% endfor %}
+
+{# Modal de confirmación compartido (data-confirmar) #}
+<div class="modal fade net-modal" id="netConfirmar" tabindex="-1" aria-labelledby="netConfirmarTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="netConfirmarTitulo">Confirmar</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body"><p class="m-0 fw-semibold" data-confirmar-texto></p></div>
+            <div class="modal-footer">
+                <button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-net btn-net--primario" data-confirmar-ok>Confirmar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block internet_modales %}{% endblock %}
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script src="{% static 'internet/js/internet.js' %}?v=20261228-2"></script>
+{% block internet_js %}{% endblock %}
+{% endblock %}

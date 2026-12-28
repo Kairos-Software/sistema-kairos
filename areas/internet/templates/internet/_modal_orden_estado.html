@@ -1,0 +1,21 @@
+{# Avanzar / cerrar una orden de trabajo. El botón que lo abre manda "_action" con la URL de la orden. #}
+<div class="modal fade net-modal" id="modalOrdenEstado" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form data-ajax-form action="#" data-exito="Orden actualizada.">
+            <div class="modal-header"><h5 class="modal-title" data-modal-titulo>Actualizar orden</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <label class="form-label" for="ordenEstadoSel">Nuevo estado</label>
+                <select name="estado" id="ordenEstadoSel" class="form-select mb-3">
+                    <option value="en_curso">En curso</option>
+                    <option value="completada">Completada</option>
+                    <option value="cancelada">Cancelada</option>
+                </select>
+                <label class="form-label" for="ordenInforme">Informe del técnico</label>
+                <textarea name="informe" id="ordenInforme" class="form-control" rows="4" placeholder="Qué se hizo, materiales usados, potencia medida… (obligatorio para completar)"></textarea>
+                <p class="field-hint">Al completar una instalación, el abonado pendiente pasa a <strong>activo</strong> y empieza a facturarse.</p>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Guardar</button></div>
+        </form>
+    </div></div>
+</div>

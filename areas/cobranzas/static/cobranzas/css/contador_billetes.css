@@ -38,15 +38,15 @@
     letter-spacing: 0.8px;
     text-transform: uppercase;
     white-space: nowrap;
-    background: rgba(232, 92, 13, 0.18);
-    color: #E85C0D;
-    border: 1px solid rgba(232, 92, 13, 0.40);
+    background: rgba(var(--acento-rgb), 0.18);
+    color: var(--acento);
+    border: 1px solid rgba(var(--acento-rgb), 0.40);
     padding: 2px 7px;
     border-radius: 5px;
 }
 .btn-contador-sidebar:hover .kbd-hint {
-    background: rgba(232, 92, 13, 0.28);
-    border-color: rgba(232, 92, 13, 0.6);
+    background: rgba(var(--acento-rgb), 0.28);
+    border-color: rgba(var(--acento-rgb), 0.6);
     color: #f07333;
 }
 
@@ -159,19 +159,19 @@
     flex: 1;
     letter-spacing: 0.5px;
 }
-.cbp-mini-total.positivo { color: #E85C0D; }
+.cbp-mini-total.positivo { color: var(--acento); }
 
 .cbp-btn-expandir {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    background: rgba(232,92,13,0.08);
-    border: 1px solid rgba(232,92,13,0.25);
+    background: rgba(var(--acento-rgb),0.08);
+    border: 1px solid rgba(var(--acento-rgb),0.25);
     border-radius: 7px;
     padding: 0.22rem 0.6rem;
     font-size: 0.67rem;
     font-weight: 700;
-    color: #c94e0a;
+    color: var(--acento-osc);
     cursor: pointer;
     font-family: 'Nunito', sans-serif;
     letter-spacing: 0.4px;
@@ -181,8 +181,8 @@
     white-space: nowrap;
 }
 .cbp-btn-expandir:hover {
-    background: rgba(232,92,13,0.16);
-    border-color: rgba(232,92,13,0.45);
+    background: rgba(var(--acento-rgb),0.16);
+    border-color: rgba(var(--acento-rgb),0.45);
 }
 
 /* ── Cuerpo ──────────────────────────────────────────────── */
@@ -229,9 +229,9 @@
 .cbp-cantidad::-webkit-inner-spin-button,
 .cbp-cantidad::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .cbp-cantidad:focus {
-    border-color: rgba(232,92,13,0.45);
+    border-color: rgba(var(--acento-rgb),0.45);
     background: #fff;
-    box-shadow: 0 0 0 3px rgba(232,92,13,0.09);
+    box-shadow: 0 0 0 3px rgba(var(--acento-rgb),0.09);
 }
 
 .cbp-subtotal {
@@ -244,7 +244,7 @@
     letter-spacing: 0.5px;
     transition: color 0.15s;
 }
-.cbp-subtotal.tiene-valor { color: #c94e0a; }
+.cbp-subtotal.tiene-valor { color: var(--acento-osc); }
 
 /* ── Footer ──────────────────────────────────────────────── */
 .cbp-footer {
@@ -275,7 +275,7 @@
     letter-spacing: 0.5px;
     transition: color 0.2s;
 }
-.cbp-total-valor.positivo { color: #E85C0D; }
+.cbp-total-valor.positivo { color: var(--acento); }
 
 .cbp-btn-limpiar {
     background: none;

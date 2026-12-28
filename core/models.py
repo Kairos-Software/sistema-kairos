@@ -70,6 +70,17 @@ PERMISOS_CHOICES = [
     ('crear_notas',    'Crear notas'),
     ('editar_notas',   'Editar notas'),
     ('eliminar_notas', 'Eliminar notas'),
+
+    # ── Módulo: Internet (ISP) ────────────────────────────────────────
+    ('ver_internet',                   'Ver el área Internet (panel, abonados, planes, soporte)'),
+    ('gestionar_abonados_internet',    'Cargar y editar abonados, credenciales y datos técnicos'),
+    ('eliminar_abonados_internet',     'Eliminar abonados'),
+    ('ver_credenciales_internet',      'Ver claves PPPoE / hotspot'),
+    ('suspender_servicio_internet',    'Suspender, reactivar y dar de baja el servicio; procesar mora'),
+    ('gestionar_planes_internet',      'Gestionar planes y nodos'),
+    ('gestionar_soporte_internet',     'Gestionar tickets y órdenes de trabajo'),
+    ('gestionar_equipos_internet',     'Gestionar el inventario de equipos y comodatos'),
+    ('gestionar_facturacion_internet', 'Registrar cargos y pagos, generar abonos'),
 ]
 
 CODIGOS_PERMISOS = {codigo for codigo, _ in PERMISOS_CHOICES}

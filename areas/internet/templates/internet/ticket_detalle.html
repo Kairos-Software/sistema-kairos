@@ -1,0 +1,135 @@
+{% extends 'internet/base_internet.html' %}
+{% load internet_tags %}
+
+{% block title %}Internet · {{ t.numero }}{% endblock %}
+
+{% block internet_content %}
+<div class="page-header net-header ficha-hero">
+    <div class="min-w-0">
+        <div class="net-header__eyebrow">{{ t.numero }} · {{ t.get_categoria_display }}</div>
+        <h1>{{ t.asunto }}</h1>
+        <div class="ficha-hero__datos">
+            <span class="chip chip--{{ t.estado }}">{{ t.get_estado_display }}</span>
+            <span class="chip chip--{{ t.prioridad }}">Prioridad {{ t.get_prioridad_display|lower }}</span>
+            {% if t.sla_vencido %}<span class="chip chip--sla chip--sin-punto">SLA vencido</span>{% elif t.abierto %}<span>Vence SLA: {{ t.vence_sla|date:"d/m H:i" }}</span>{% endif %}
+            <span>Abierto {{ t.fecha_apertura|date:"d/m/Y H:i" }}{% if t.creado_por %} por {{ t.creado_por.username }}{% endif %}</span>
+        </div>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'internet:tickets' %}" class="btn-net btn-net--fantasma">← Tickets</a>
+        {% if puede_soporte and t.abierto %}<button type="button" class="btn-net btn-net--primario" data-abrir-modal="#modalOrden">Generar visita</button>{% endif %}
+    </div>
+</div>
+
+<div class="net-grid">
+    <div class="net-col-8 d-grid gap-3 align-content-start">
+        <section class="net-card">
+            <div class="net-card__head"><h2 class="net-card__titulo">Detalle</h2></div>
+            <div class="net-card__body">
+                <p class="mb-0" style="white-space: pre-line">{{ t.descripcion|default:"Sin descripción." }}</p>
+                {% if t.solucion %}<div class="alerta-net alerta-net--info mt-3 mb-0"><strong>Solución:</strong> {{ t.solucion|linebreaksbr }}</div>{% endif %}
+            </div>
+        </section>
+
+        <section class="net-card">
+            <div class="net-card__head"><h2 class="net-card__titulo">Seguimiento</h2></div>
+            <div class="net-card__body">
+                <ul class="timeline">
+                    {% for n in notas %}
+                    <li class="{% if n.sistema %}es-sistema{% endif %}">
+                        <span class="timeline__dot {% if n.sistema %}timeline__dot--sistema{% else %}timeline__dot--usuario{% endif %}"></span>
+                        <div class="timeline__meta">{{ n.fecha|date:"d/m/Y H:i" }} · {{ n.autor.username|default:"Sistema" }}</div>
+                        <div class="timeline__texto">{{ n.texto }}</div>
+                    </li>
+                    {% empty %}
+                    <li class="net-vacio">Sin notas.</li>
+                    {% endfor %}
+                </ul>
+                {% if puede_soporte %}
+                <form data-ajax-form action="{% url 'internet:ticket_nota' t.pk %}" data-exito="Nota agregada." class="mt-3">
+                    <div class="form-errores"></div>
+                    <label class="form-label" for="notaTexto">Agregar nota</label>
+                    <textarea name="texto" id="notaTexto" class="form-control mb-2" rows="3" maxlength="5000" placeholder="Qué se probó, qué dijo el cliente…" required></textarea>
+                    <div class="text-end"><button type="submit" class="btn-net btn-net--claro">Agregar nota</button></div>
+                </form>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+
+    <div class="net-col-4 d-grid gap-3 align-content-start">
+        <section class="net-card">
+            <div class="net-card__head"><h2 class="net-card__titulo">Abonado</h2><a class="net-card__link" href="{% url 'internet:abonado_detalle' ab.pk %}">Ficha →</a></div>
+            <div class="net-card__body">
+                <dl class="datos-grid">
+                    <div><dt>Cliente</dt><dd>{{ ab.cliente.get_nombre_display }}</dd></div>
+                    <div><dt>Abonado</dt><dd>{{ ab.numero }} · <span class="chip chip--{{ ab.estado }}">{{ ab.get_estado_display }}</span></dd></div>
+                    <div><dt>Plan</dt><dd>{{ ab.plan.nombre }} · {{ ab.plan.velocidad_display }}</dd></div>
+                    <div><dt>Domicilio</dt><dd>{{ ab.domicilio }}</dd></div>
+                    <div><dt>Teléfono</dt><dd>{% if ab.telefono_contacto %}<a href="tel:{{ ab.telefono_contacto }}">{{ ab.telefono_contacto }}</a>{% else %}—{% endif %}</dd></div>
+                    <div><dt>Red</dt><dd>{{ ab.nodo.nombre|default:"Sin nodo" }}{% if ab.ip %} · <span class="mono">{{ ab.ip }}</span>{% endif %}{% if ab.usuario_pppoe %} · <span class="mono">{{ ab.usuario_pppoe }}</span>{% endif %}</dd></div>
+                </dl>
+            </div>
+        </section>
+
+        {% if puede_soporte %}
+        <section class="net-card">
+            <div class="net-card__head"><h2 class="net-card__titulo">Gestionar</h2></div>
+            <div class="net-card__body">
+                <form data-ajax-form action="{% url 'internet:ticket_actualizar' t.pk %}" data-exito="Ticket actualizado.">
+                    <div class="form-errores"></div>
+                    <label class="form-label" for="tkEstado">Estado</label>
+                    <select name="estado" id="tkEstado" class="form-select mb-2">{% for v, n in estados %}<option value="{{ v }}" {% if t.estado == v %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+                    <label class="form-label" for="tkPrioridad">Prioridad</label>
+                    <select name="prioridad" id="tkPrioridad" class="form-select mb-2">{% for v, n in prioridades %}<option value="{{ v }}" {% if t.prioridad == v %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+                    <label class="form-label" for="tkTecnico">Técnico</label>
+                    <select name="tecnico" id="tkTecnico" class="form-select mb-2">
+                        <option value="">Sin asignar</option>
+                        {% for u in tecnicos %}<option value="{{ u.pk }}" {% if t.tecnico_id == u.pk %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+                    </select>
+                    <label class="form-label" for="tkSolucion">Solución</label>
+                    <textarea name="solucion" id="tkSolucion" class="form-control mb-3" rows="3" placeholder="Obligatoria para resolver o cerrar">{{ t.solucion }}</textarea>
+                    <button type="submit" class="btn-net btn-net--primario w-100">Guardar cambios</button>
+                </form>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if ordenes %}
+        <section class="net-card">
+            <div class="net-card__head"><h2 class="net-card__titulo">Órdenes vinculadas</h2></div>
+            <div class="net-card__body">
+                <ul class="lista-net">
+                    {% for o in ordenes %}
+                    <li><div><strong>{{ o.numero }}</strong> · {{ o.get_tipo_display }}<small>{{ o.fecha_programada|date:"d/m/Y H:i"|default:"Sin fecha" }} · {{ o.tecnico.username|default:"sin técnico" }}</small></div>
+                        <span class="chip chip--{{ o.estado }}">{{ o.get_estado_display }}</span></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </section>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block internet_modales %}
+<div class="modal fade net-modal" id="modalOrden" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:orden_acciones' %}" data-exito="Orden de visita creada.">
+            <div class="modal-header"><h5 class="modal-title">Generar orden de trabajo</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <input type="hidden" name="abonado" value="{{ ab.pk }}">
+                <input type="hidden" name="ticket" value="{{ t.pk }}">
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6"><label class="form-label" for="{{ orden_form.tipo.id_for_label }}">Tipo</label>{{ orden_form.tipo }}</div>
+                    <div class="col-12 col-sm-6"><label class="form-label" for="{{ orden_form.tecnico.id_for_label }}">Técnico</label>{{ orden_form.tecnico }}</div>
+                    <div class="col-12"><label class="form-label" for="{{ orden_form.fecha_programada.id_for_label }}">Fecha y hora</label>{{ orden_form.fecha_programada }}</div>
+                    <div class="col-12"><label class="form-label" for="{{ orden_form.descripcion.id_for_label }}">Tareas a realizar</label>{{ orden_form.descripcion }}</div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Crear orden</button></div>
+        </form>
+    </div></div>
+</div>
+{% endblock %}

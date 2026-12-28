@@ -68,3 +68,83 @@ class CopiaSeguridadTests(TestCase):
             self.assertIn('core_usuario', lista)
         finally:
             os.unlink(ruta)
+
+
+class NavegacionTests(TestCase):
+    """Menú general: en celular/tablet es un panel lateral con la ubicación marcada."""
+
+    def setUp(self):
+        self.admin = Usuario.objects.create_superuser('admin_nav', 'n@test.local', 'x')
+        self.comun = Usuario.objects.create_user('comun_nav', 'c2@test.local', 'x', is_staff=True)
+
+    def test_menu_marca_el_area_actual(self):
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse('internet:index'))
+        self.assertContains(r, 'id="gkMenu"')
+        self.assertContains(r, 'data-bs-target="#gkMenu"')
+        self.assertContains(r, 'gk-area-tile gk-area-tile--internet active')
+        self.assertNotContains(r, 'gk-area-tile gk-area-tile--cobranzas active')
+        self.assertContains(r, '<span class="gk-menu-toggler__area">Internet</span>', html=True)
+        r = self.client.get(reverse('core:gestion_clientes'))
+        self.assertNotContains(r, 'gk-menu-toggler__area')
+        self.assertContains(r, 'class="nav-link active" href="%s"' % reverse('core:gestion_clientes'))
+
+    def test_administracion_solo_para_superusuarios(self):
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse('core:home')), 'Reiniciar sistema')
+        self.client.force_login(self.comun)
+        r = self.client.get(reverse('core:home'))
+        self.assertNotContains(r, 'Reiniciar sistema')
+        self.assertNotContains(r, reverse('core:copia_seguridad'))
+        self.assertContains(r, 'Cerrar sesión', count=2)   # barra de escritorio + panel móvil
+
+    def test_sin_sesion_solo_iniciar_sesion(self):
+        r = self.client.get(reverse('core:login'))
+        self.assertNotContains(r, 'id="gkMenu"')
+
+
+class TemasPorAreaTests(TestCase):
+    """Cada área tiene su tema visual y accesos a las demás desde su menú lateral."""
+
+    def setUp(self):
+        self.client.force_login(Usuario.objects.create_superuser('admin_tema', 't@test.local', 'x'))
+
+    def test_clase_de_tema_segun_el_area(self):
+        casos = {'core:home': 'tema-core', 'core:gestion_clientes': 'tema-core', 'cobranzas:index': 'tema-cobranzas',
+                 'software:index': 'tema-software', 'internet:index': 'tema-internet'}
+        for nombre, clase in casos.items():
+            r = self.client.get(reverse(nombre))
+            self.assertContains(r, f'<body class="{clase}">', msg_prefix=nombre)
+            self.assertContains(r, 'core/css/temas.css', msg_prefix=nombre)
+
+    def test_ir_a_otra_area_no_repite_la_actual(self):
+        for area in ('cobranzas', 'software', 'internet'):
+            r = self.client.get(reverse(f'{area}:index'))
+            html = r.content.decode()
+            bloque = html[html.index('class="otras-areas"'):html.index('</nav>', html.index('class="otras-areas"'))]
+            self.assertIn(reverse('core:gestion_clientes'), bloque)
+            self.assertNotIn(f'otras-areas__link--{area}', bloque)
+            otras = {'cobranzas', 'software', 'internet'} - {area}
+            for o in otras:
+                self.assertIn(f'otras-areas__link--{o}', bloque)
+
+
+class InicioTests(TestCase):
+    """Inicio: portada de la empresa y las áreas como menú principal."""
+
+    def test_muestra_las_tres_areas_con_entrada_y_accesos(self):
+        self.client.force_login(Usuario.objects.create_user('comun_ini', 'i@test.local', 'x'))
+        r = self.client.get(reverse('core:home'))
+        for area in ('cobranzas', 'software', 'internet'):
+            self.assertContains(r, f'gk-area gk-area--{area}')
+            self.assertContains(r, f'href="{reverse(area + ":index")}"')
+        for url in ('cobranzas:gestion_cobros', 'software:gestion_vps', 'internet:abonados',
+                    'core:gestion_clientes', 'core:gestion_usuarios'):
+            self.assertContains(r, f'href="{reverse(url)}"')
+        self.assertContains(r, 'Grupo <span>Kairos</span>', html=True)
+        # Copia de seguridad solo aparece para superusuarios
+        self.assertNotContains(r, 'Copia de seguridad')
+
+    def test_superusuario_ve_copia_de_seguridad(self):
+        self.client.force_login(Usuario.objects.create_superuser('admin_ini', 'a@test.local', 'x'))
+        self.assertContains(self.client.get(reverse('core:home')), 'class="gk-modulo" href="%s"' % reverse('core:copia_seguridad'))

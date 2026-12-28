@@ -1,0 +1,98 @@
+{% extends 'internet/base_internet.html' %}
+{% load internet_tags %}
+
+{% block title %}Internet · Asistencia técnica{% endblock %}
+
+{% block internet_content %}
+<div class="page-header net-header">
+    <div>
+        <div class="net-header__eyebrow">Mesa de ayuda</div>
+        <h1>Asistencia <span>técnica</span></h1>
+        <p class="page-subtitle">{{ total_abiertos }} ticket{{ total_abiertos|pluralize }} abierto{{ total_abiertos|pluralize }} · SLA: crítica 4 h, alta 24 h, media 48 h, baja 72 h.</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'internet:index' %}" class="btn-net btn-net--fantasma btn-net--oculta-mobile">← Panel</a>
+        {% if puede_soporte %}<button type="button" class="btn-net btn-net--primario" data-abrir-modal="#modalTicketNuevo">+ Nuevo ticket</button>{% endif %}
+    </div>
+</div>
+
+<nav class="filtro-rapido" aria-label="Filtrar">
+    <a href="?estado=abiertos" class="{% if filtro_estado == 'abiertos' and not filtro_prioridad and not filtro_tecnico %}activo{% endif %}">Abiertos <b>{{ total_abiertos }}</b></a>
+    <a href="?estado=abiertos&prioridad=critica" class="{% if filtro_prioridad == 'critica' %}activo{% endif %}">Críticos <b>{{ por_prioridad.critica|default:0 }}</b></a>
+    <a href="?estado=abiertos&prioridad=alta" class="{% if filtro_prioridad == 'alta' %}activo{% endif %}">Alta <b>{{ por_prioridad.alta|default:0 }}</b></a>
+    <a href="?estado=abiertos&tecnico=mios" class="{% if filtro_tecnico == 'mios' %}activo{% endif %}">Asignados a mí</a>
+    <a href="?estado=abiertos&tecnico=sin" class="{% if filtro_tecnico == 'sin' %}activo{% endif %}">Sin asignar</a>
+    <a href="?estado=todos" class="{% if filtro_estado == 'todos' %}activo{% endif %}">Todos</a>
+</nav>
+
+<form method="get" class="filtros-bar" role="search">
+    <div class="search-wrapper">
+        <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.6"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input type="search" name="q" value="{{ q }}" class="search-input" placeholder="N.º de ticket, asunto, abonado o apellido…" aria-label="Buscar tickets">
+    </div>
+    <select name="estado" class="filtro-select" data-autosubmit aria-label="Estado">
+        <option value="abiertos" {% if filtro_estado == 'abiertos' %}selected{% endif %}>Abiertos</option>
+        <option value="todos" {% if filtro_estado == 'todos' %}selected{% endif %}>Todos</option>
+        {% for v, n in estados %}<option value="{{ v }}" {% if filtro_estado == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+    <select name="prioridad" class="filtro-select" data-autosubmit aria-label="Prioridad">
+        <option value="">Toda prioridad</option>
+        {% for v, n in prioridades %}<option value="{{ v }}" {% if filtro_prioridad == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+    <select name="tecnico" class="filtro-select" data-autosubmit aria-label="Técnico">
+        <option value="">Todos los técnicos</option>
+        <option value="mios" {% if filtro_tecnico == 'mios' %}selected{% endif %}>Asignados a mí</option>
+        <option value="sin" {% if filtro_tecnico == 'sin' %}selected{% endif %}>Sin asignar</option>
+        {% for u in tecnicos %}<option value="{{ u.pk }}" {% if filtro_tecnico == u.pk|stringformat:'s' %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn-net btn-net--claro">Buscar</button>
+    {% if hay_filtros %}<a href="{% url 'internet:tickets' %}" class="btn-limpiar">× Limpiar</a>{% endif %}
+</form>
+
+<div class="table-card">
+    <table class="table">
+        <thead><tr><th>Ticket</th><th>Abonado</th><th>Prioridad</th><th>Estado</th><th>Técnico</th><th>Abierto</th></tr></thead>
+        <tbody>
+            {% for t in tickets %}
+            <tr data-estado="{{ t.prioridad }}">
+                <td class="celda-principal"><a href="{% url 'internet:ticket_detalle' t.pk %}">{{ t.numero }} · {{ t.asunto }}</a><span class="celda-sub">{{ t.get_categoria_display }}</span></td>
+                <td><a href="{% url 'internet:abonado_detalle' t.abonado_id %}">{{ t.abonado.cliente.get_nombre_display }}</a><span class="celda-sub">{{ t.abonado.numero }}</span></td>
+                <td><span class="chip chip--{{ t.prioridad }}">{{ t.get_prioridad_display }}</span>{% if t.sla_vencido %} <span class="chip chip--sla chip--sin-punto">SLA vencido</span>{% endif %}</td>
+                <td><span class="chip chip--{{ t.estado }}">{{ t.get_estado_display }}</span></td>
+                <td>{{ t.tecnico|nombre_usuario }}</td>
+                <td>{{ t.fecha_apertura|date:"d/m/Y H:i" }}<span class="celda-sub">{{ t.fecha_apertura|hace }}</span></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="empty-state">{% if hay_filtros %}No hay tickets con esos filtros.{% else %}Sin tickets abiertos. Todo en línea.{% endif %}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include 'internet/_paginacion.html' with pagina=tickets %}
+{% endblock %}
+
+{% block internet_modales %}
+<div class="modal fade net-modal" id="modalTicketNuevo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:ticket_crear' %}">
+            <div class="modal-header"><h5 class="modal-title">Nuevo ticket</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <input type="hidden" name="abonado" id="ticketAbonado" data-limpiar>
+                <div class="mb-3">
+                    {% url 'internet:abonado_buscar' as url_buscar %}
+                    {% include 'internet/_buscador.html' with url=url_buscar destino="ticketAbonado" etiqueta="Abonado" placeholder="Número, apellido, DNI o usuario PPPoE…" %}
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6"><label class="form-label" for="{{ form.categoria.id_for_label }}">Categoría</label>{{ form.categoria }}</div>
+                    <div class="col-12 col-sm-6"><label class="form-label" for="{{ form.prioridad.id_for_label }}">Prioridad</label>{{ form.prioridad }}</div>
+                    <div class="col-12"><label class="form-label" for="{{ form.asunto.id_for_label }}">Asunto <span class="text-danger">*</span></label>{{ form.asunto }}</div>
+                    <div class="col-12"><label class="form-label" for="{{ form.descripcion.id_for_label }}">Descripción</label>{{ form.descripcion }}</div>
+                    <div class="col-12"><label class="form-label" for="{{ form.tecnico.id_for_label }}">Técnico asignado</label>{{ form.tecnico }}</div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Abrir ticket</button></div>
+        </form>
+    </div></div>
+</div>
+{% endblock %}

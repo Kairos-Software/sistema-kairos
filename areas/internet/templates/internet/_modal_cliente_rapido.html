@@ -1,0 +1,81 @@
+{% comment %}
+Ventana flotante de alta rápida de cliente. Guarda en el maestro de clientes
+(core.Cliente), así el cliente queda disponible en todas las áreas.
+Al guardar: si se abrió desde un buscador, el cliente queda elegido ahí;
+si no, sigue al alta del abonado con ese cliente precargado.
+{% endcomment %}
+<div class="modal fade net-modal" id="modalClienteRapido" tabindex="-1" aria-hidden="true" aria-labelledby="clienteRapidoTitulo">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"><div class="modal-content">
+        <form id="formClienteRapido" data-ajax-form data-evento="cliente" novalidate
+              action="{% url 'internet:cliente_nuevo' %}" data-continuar="{% url 'internet:abonado_nuevo' %}">
+            <div class="modal-header">
+                <div>
+                    <div class="modal-eyebrow">Maestro de clientes · todas las áreas</div>
+                    <h5 class="modal-title" id="clienteRapidoTitulo">Nuevo cliente</h5>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <div class="cliente-existente" data-cliente-existente hidden>
+                    <div>
+                        <span class="cliente-existente__titulo">Este cliente ya está cargado</span>
+                        <strong data-existente-nombre></strong>
+                        <small data-existente-detalle></small>
+                    </div>
+                    <button type="button" class="btn-net btn-net--primario btn-net--sm" data-usar-existente>Usar este cliente</button>
+                </div>
+
+                <fieldset class="tipo-cliente-switch" aria-label="Tipo de cliente">
+                    {% for r in form.tipo %}
+                    <label class="tipo-cliente-op">{{ r.tag }}<span>{% if r.data.value == 'empresa' %}Empresa{% else %}Persona{% endif %}</span></label>
+                    {% endfor %}
+                </fieldset>
+
+                <section class="cr-seccion">
+                    <h6 class="cr-seccion__titulo"><span>1</span>Identificación</h6>
+                    <div class="row g-3">
+                        {% include 'internet/_campo_cliente.html' with f=form.nombre solo='persona' req=True %}
+                        {% include 'internet/_campo_cliente.html' with f=form.apellido solo='persona' %}
+                        {% include 'internet/_campo_cliente.html' with f=form.dni solo='persona' %}
+                        {% include 'internet/_campo_cliente.html' with f=form.cuil solo='persona' %}
+                        {% include 'internet/_campo_cliente.html' with f=form.razon_social solo='empresa' req=True %}
+                        {% include 'internet/_campo_cliente.html' with f=form.nombre_comercial solo='empresa' %}
+                        {% include 'internet/_campo_cliente.html' with f=form.cuit solo='empresa' %}
+                        {% include 'internet/_campo_cliente.html' with f=form.cond_iva solo='empresa' %}
+                    </div>
+                </section>
+
+                <section class="cr-seccion">
+                    <h6 class="cr-seccion__titulo"><span>2</span>Contacto</h6>
+                    <div class="row g-3">
+                        {% include 'internet/_campo_cliente.html' with f=form.telefono %}
+                        {% include 'internet/_campo_cliente.html' with f=form.email_principal %}
+                        <div class="col-12"><label class="check-net" for="{{ form.whatsapp.id_for_label }}">{{ form.whatsapp }} {{ form.whatsapp.label }}</label></div>
+                    </div>
+                </section>
+
+                <section class="cr-seccion">
+                    <h6 class="cr-seccion__titulo"><span>3</span>Domicilio</h6>
+                    <div class="row g-3">
+                        {% include 'internet/_campo_cliente.html' with f=form.calle col='col-12 col-sm-8' %}
+                        {% include 'internet/_campo_cliente.html' with f=form.numero col='col-6 col-sm-4' %}
+                        {% include 'internet/_campo_cliente.html' with f=form.piso_depto col='col-6 col-sm-4' %}
+                        {% include 'internet/_campo_cliente.html' with f=form.barrio col='col-12 col-sm-8' %}
+                        {% include 'internet/_campo_cliente.html' with f=form.localidad %}
+                        {% include 'internet/_campo_cliente.html' with f=form.partido %}
+                        {% include 'internet/_campo_cliente.html' with f=form.provincia %}
+                        {% include 'internet/_campo_cliente.html' with f=form.codigo_postal %}
+                    </div>
+                    <p class="field-hint mt-2">El domicilio se copia como domicilio de instalación del abonado; después podés cambiarlo.</p>
+                </section>
+                <datalist id="netCondIva">{% for c in condiciones_iva %}<option value="{{ c }}">{% endfor %}</datalist>
+            </div>
+            <div class="modal-footer">
+                <span class="modal-footer__nota">La ficha completa (fotos, contactos, grupo familiar) se edita en Clientes.</span>
+                <button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn-net btn-net--primario">Guardar cliente</button>
+            </div>
+        </form>
+    </div></div>
+</div>

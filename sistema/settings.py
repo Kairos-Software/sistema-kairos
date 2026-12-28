@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'core',  # tu aplicación core
     'areas.cobranzas.apps.CobranzasConfig',
     'areas.software.apps.SoftwareConfig',
+    'areas.internet.apps.InternetConfig',
 ]
 
 MIDDLEWARE = [

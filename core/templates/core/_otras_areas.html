@@ -1,0 +1,28 @@
+{% comment %}
+Accesos cruzados al pie del menú lateral de cada área. Uso:
+  {% include 'core/_otras_areas.html' with actual='cobranzas' %}
+Clientes va siempre: es la ficha única que comparten todas las áreas.
+{% endcomment %}
+<nav class="otras-areas" aria-label="Ir a otra área">
+    <span class="otras-areas__titulo">Ir a otra área</span>
+    <div class="otras-areas__lista">
+        <a class="otras-areas__link otras-areas__link--clientes" href="{% url 'core:gestion_clientes' %}" title="Fichas de clientes compartidas por todas las áreas">
+            <i class="bi bi-people" aria-hidden="true"></i><span>Clientes</span>
+        </a>
+        {% if actual != 'cobranzas' %}
+        <a class="otras-areas__link otras-areas__link--cobranzas" href="{% url 'cobranzas:index' %}" title="Cobros, caja y depósitos">
+            <i class="bi bi-cash-coin" aria-hidden="true"></i><span>Cobranzas</span>
+        </a>
+        {% endif %}
+        {% if actual != 'software' %}
+        <a class="otras-areas__link otras-areas__link--software" href="{% url 'software:index' %}" title="VPS, servicios y scripts">
+            <i class="bi bi-code-slash" aria-hidden="true"></i><span>Software</span>
+        </a>
+        {% endif %}
+        {% if actual != 'internet' %}
+        <a class="otras-areas__link otras-areas__link--internet" href="{% url 'internet:index' %}" title="Abonados, red y soporte">
+            <i class="bi bi-wifi" aria-hidden="true"></i><span>Internet</span>
+        </a>
+        {% endif %}
+    </div>
+</nav>

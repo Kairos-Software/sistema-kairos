@@ -1,0 +1,15 @@
+{# Campos de un ModelForm en grilla responsive (1 columna en celular, 2 desde 576 px). #}
+<div class="row g-3">
+    {% for f in form %}
+    {% if f.is_hidden %}{{ f }}
+    {% elif f.widget_type == 'checkbox' %}
+    <div class="col-12 col-sm-6 d-flex align-items-end"><label class="check-net" for="{{ f.id_for_label }}">{{ f }} {{ f.label }}</label></div>
+    {% else %}
+    <div class="{% if f.widget_type == 'textarea' %}col-12{% else %}col-12 col-sm-6{% endif %}">
+        <label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+        {{ f }}
+        {% if f.help_text %}<p class="field-hint">{{ f.help_text }}</p>{% endif %}
+    </div>
+    {% endif %}
+    {% endfor %}
+</div>

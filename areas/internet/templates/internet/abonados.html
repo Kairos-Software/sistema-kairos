@@ -1,0 +1,126 @@
+{% extends 'internet/base_internet.html' %}
+{% load internet_tags %}
+
+{% block title %}Internet · Abonados{% endblock %}
+
+{% block internet_content %}
+<div class="page-header net-header">
+    <div>
+        <div class="net-header__eyebrow">Cartera de servicio</div>
+        <h1>Abonados <span>Internet</span></h1>
+        <p class="page-subtitle">{{ abonados.paginator.count }} resultado{{ abonados.paginator.count|pluralize }} · {{ total_abonados }} en total</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'internet:index' %}" class="btn-net btn-net--fantasma btn-net--oculta-mobile">← Panel</a>
+        {% if puede_crear_clientes and puede_abonados %}
+        <button type="button" class="btn-net btn-net--cian" data-nuevo-cliente="">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><circle cx="6.5" cy="5" r="2.6" stroke="currentColor" stroke-width="1.6"/><path d="M1.8 13.5c.6-2.4 2.4-3.6 4.7-3.6s4.1 1.2 4.7 3.6M12.5 5.5v4M10.5 7.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            Nuevo cliente
+        </button>
+        {% endif %}
+        {% if puede_abonados %}
+        <a href="{% url 'internet:abonado_nuevo' %}" class="btn-net btn-net--primario">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Nuevo abonado
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<nav class="filtro-rapido" aria-label="Filtrar por estado">
+    <a href="?{% if q %}q={{ q|urlencode }}{% endif %}" class="{% if not filtro_estado and not filtro_mora %}activo{% endif %}">Todos <b>{{ total_abonados }}</b></a>
+    {% for valor, nombre, n in estados_conteo %}
+    <a href="?estado={{ valor }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{% if filtro_estado == valor %}activo{% endif %}">{{ nombre }} <b>{{ n }}</b></a>
+    {% endfor %}
+    <a href="?mora=1" class="{% if filtro_mora %}activo{% endif %}">Con deuda vencida</a>
+</nav>
+
+<form method="get" class="filtros-bar" id="formFiltros" role="search">
+    <div class="search-wrapper">
+        <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.6"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input type="search" name="q" value="{{ q }}" class="search-input" placeholder="N.º, cliente, DNI, usuario PPPoE, IP, MAC o calle…" aria-label="Buscar abonados">
+    </div>
+    {% if filtro_estado %}<input type="hidden" name="estado" value="{{ filtro_estado }}">{% endif %}
+    {% if filtro_mora %}<input type="hidden" name="mora" value="1">{% endif %}
+    <select name="plan" class="filtro-select" data-autosubmit aria-label="Plan">
+        <option value="">Todos los planes</option>
+        {% for p in planes %}<option value="{{ p.pk }}" {% if filtro_plan == p.pk %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
+    </select>
+    <select name="tecnologia" class="filtro-select" data-autosubmit aria-label="Tecnología">
+        <option value="">Toda tecnología</option>
+        {% for v, n in tecnologias %}<option value="{{ v }}" {% if filtro_tecnologia == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+    <select name="nodo" class="filtro-select" data-autosubmit aria-label="Nodo">
+        <option value="">Todos los nodos</option>
+        {% for n in nodos_lista %}<option value="{{ n.pk }}" {% if filtro_nodo == n.pk %}selected{% endif %}>{{ n.nombre }}</option>{% endfor %}
+    </select>
+    <select name="orden" class="filtro-select" data-autosubmit aria-label="Ordenar">
+        <option value="recientes" {% if orden == 'recientes' %}selected{% endif %}>Más recientes</option>
+        <option value="numero" {% if orden == 'numero' %}selected{% endif %}>N.º de abonado</option>
+        <option value="cliente" {% if orden == 'cliente' %}selected{% endif %}>Cliente A → Z</option>
+        <option value="deuda" {% if orden == 'deuda' %}selected{% endif %}>Mayor deuda</option>
+        <option value="localidad" {% if orden == 'localidad' %}selected{% endif %}>Localidad</option>
+    </select>
+    <button type="submit" class="btn-net btn-net--claro">Buscar</button>
+    {% if hay_filtros %}<a href="{% url 'internet:abonados' %}" class="btn-limpiar">× Limpiar</a>{% endif %}
+</form>
+
+<div class="table-card">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Abonado</th>
+                <th>Plan</th>
+                <th>Domicilio</th>
+                <th>Acceso</th>
+                <th>Estado</th>
+                <th>Deuda</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for a in abonados %}
+            <tr data-estado="{{ a.estado }}">
+                <td class="celda-principal">
+                    <a href="{% url 'internet:abonado_detalle' a.pk %}">{{ a.cliente.get_nombre_display }}</a>
+                    <span class="celda-sub">{{ a.numero }}{% if a.cliente.dni %} · DNI {{ a.cliente.dni }}{% endif %}</span>
+                </td>
+                <td>{{ a.plan.nombre }}<span class="celda-sub">{{ a.plan.velocidad_display }} · {{ a.plan.get_tecnologia_display }}</span></td>
+                <td>{{ a.calle }} {{ a.altura }}<span class="celda-sub">{{ a.localidad }}{% if a.nodo %} · {{ a.nodo.nombre }}{% endif %}</span></td>
+                <td>
+                    {% if a.usuario_pppoe %}<span class="mono">{{ a.usuario_pppoe }}</span>{% else %}<span class="text-muted">—</span>{% endif %}
+                    {% if a.ip %}<span class="celda-sub">{{ a.ip }}</span>{% endif %}
+                </td>
+                <td>
+                    <span class="chip chip--{{ a.estado }}">{{ a.get_estado_display }}</span>
+                    {% if a.en_mora %}<span class="chip chip--vencido chip--sin-punto mt-1">Mora</span>{% endif %}
+                </td>
+                <td>{% if a.deuda > 0 %}<span class="monto monto--deuda">{{ a.deuda|pesos }}</span>{% else %}<span class="monto monto--ok">Al día</span>{% endif %}</td>
+                <td>
+                    <div class="acciones-cell">
+                        <a class="btn-accion btn-accion--cian" href="{% url 'internet:abonado_detalle' a.pk %}">Ver ficha</a>
+                        {% if puede_abonados %}<a class="btn-accion" href="{% url 'internet:abonado_editar' a.pk %}">Editar</a>{% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" class="empty-state">
+                {% if hay_filtros %}No hay abonados con esos filtros.{% else %}Todavía no hay abonados. {% if puede_abonados %}<a href="{% url 'internet:abonado_nuevo' %}">Cargá el primero</a>.{% endif %}{% endif %}
+            </td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% include 'internet/_paginacion.html' with pagina=abonados %}
+
+{% if puede_abonados %}
+<a href="{% url 'internet:abonado_nuevo' %}" class="fab-net" aria-label="Nuevo abonado">
+    <svg viewBox="0 0 16 16" width="22" height="22" fill="none" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+</a>
+{% endif %}
+{% endblock %}
+
+{% block internet_modales %}
+{% if puede_crear_clientes and puede_abonados %}{% modal_cliente_rapido %}{% endif %}
+{% endblock %}

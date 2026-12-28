@@ -5,8 +5,8 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}">
-<link rel="stylesheet" href="{% static 'cobranzas/css/historial_turnos.css' %}">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261228-1-t">
+<link rel="stylesheet" href="{% static 'cobranzas/css/historial_turnos.css' %}?v=20261228-1-t">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -203,7 +203,7 @@
 .mov-monto-retiro  { color: #b91c1c; font-weight: 800; }
 .mov-fila-anulada td { opacity: .55; text-decoration: line-through; }
 .mov-fila-anulada td:first-child, .mov-fila-anulada td:last-child { text-decoration: none; }
-.mov-turno-link { color: #E85C0D; font-weight: 700; text-decoration: none; }
+.mov-turno-link { color: var(--acento); font-weight: 700; text-decoration: none; }
 .mov-turno-link:hover { text-decoration: underline; }
 .mov-consolidado { font-size: .76rem; color: #64748b; font-weight: 600; }
 </style>

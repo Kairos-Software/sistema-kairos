@@ -1,0 +1,4 @@
+<div class="{{ col|default:'col-12 col-sm-6' }}"{% if solo %} data-solo="{{ solo }}"{% endif %}>
+    <label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}{% if req %} <span class="text-danger">*</span>{% endif %}</label>
+    {{ f }}
+</div>

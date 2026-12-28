@@ -5,8 +5,8 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/gestion_cobros.css' %}?v=20261125-2">
-<link rel="stylesheet" href="{% static 'cobranzas/css/historial_cobros.css' %}">
+<link rel="stylesheet" href="{% static 'cobranzas/css/gestion_cobros.css' %}?v=20261228-1-t">
+<link rel="stylesheet" href="{% static 'cobranzas/css/historial_cobros.css' %}?v=20261228-1-t">
 <style>
 /* ── Modal edición ── */
 .edit-items-lista { display:flex; flex-direction:column; gap:.6rem; }
@@ -27,7 +27,7 @@
     font-size:.8rem; background:#fff;
 }
 .edit-item-remove {
-    margin-left:auto; background:none; border:none; color:#e85c0d;
+    margin-left:auto; background:none; border:none; color:var(--acento);
     cursor:pointer; font-size:1rem; line-height:1; padding:.1rem .3rem;
 }
 .edit-pagos-lista { display:flex; flex-direction:column; gap:.4rem; }
@@ -41,7 +41,7 @@
     border-radius:6px; font-size:.83rem; text-align:right;
 }
 .edit-pago-remove {
-    background:none; border:none; color:#e85c0d;
+    background:none; border:none; color:var(--acento);
     cursor:pointer; font-size:1rem; line-height:1;
 }
 .edit-balance {
@@ -50,13 +50,13 @@
     font-size:.83rem; font-weight:600; margin-top:.3rem;
 }
 .edit-balance-ok    { color:#16a34a; }
-.edit-balance-faltan { color:#e85c0d; }
+.edit-balance-faltan { color:var(--acento); }
 .hist-redondeo-nota {
     margin: -.4rem 0 .9rem; padding: .45rem .65rem;
-    border: 1px solid rgba(232,92,13,.3); border-radius: 7px;
-    background: #fffaf6; font-size: .8rem; color: #555; line-height: 1.4;
+    border: 1px solid rgba(var(--acento-rgb),.3); border-radius: 7px;
+    background: var(--acento-suave); font-size: .8rem; color: #555; line-height: 1.4;
 }
-.hist-redondeo-nota strong { color: #E85C0D; }
+.hist-redondeo-nota strong { color: var(--acento); }
 
 /* Boletas del cobro: código + descripción (para distinguir, ej. una extracción) */
 .hist-boletas-cell, .hist-boletas-cell * { white-space: normal; }
@@ -68,11 +68,11 @@
 .hist-boletas-lista li { display: flex; gap: .4rem; align-items: flex-start; }
 .hist-boletas-lista .codigo-badge { flex-shrink: 0; }
 .hist-boleta-desc { font-size: .78rem; color: #555; line-height: 1.3; overflow-wrap: anywhere; }
-.hist-boleta-desc strong { color: #E85C0D; }
-.hist-redondeo-mini { display: block; font-size: .72rem; font-weight: 600; color: #E85C0D; white-space: nowrap; }
+.hist-boleta-desc strong { color: var(--acento); }
+.hist-redondeo-mini { display: block; font-size: .72rem; font-weight: 600; color: var(--acento); white-space: nowrap; }
 .hist-resumen-nota { font-size: .7rem; line-height: 1.3; color: #6b7280; }
 @media (min-width: 1800px) { .hist-resumen-nota { font-size: .8rem; } }
-.edit-input-redondeo { color: #E85C0D; }
+.edit-input-redondeo { color: var(--acento); }
 .edit-balance-sobra  { color:#b45309; }
 .edit-section-label {
     font-size:.75rem; font-weight:700; color:#888;
@@ -92,7 +92,7 @@
     color:#555; font-size:.8rem; padding:.3rem .7rem;
     cursor:pointer; margin-top:.2rem; width:100%;
 }
-.btn-edit-add-pago:hover { border-color:#e85c0d; color:#e85c0d; }
+.btn-edit-add-pago:hover { border-color:var(--acento); color:var(--acento); }
 .modal-header-edit {
     background: linear-gradient(135deg,#1a1a2e,#16213e);
     color:#fff; border-radius: .5rem .5rem 0 0;
@@ -100,8 +100,8 @@
 .modal-header-edit .btn-close { filter:invert(1); }
 .edit-badge-editando {
     display:inline-flex; align-items:center; gap:.3rem;
-    background:rgba(232,92,13,.15); color:#e85c0d;
-    border:1px solid rgba(232,92,13,.3); border-radius:20px;
+    background:rgba(var(--acento-rgb),.15); color:var(--acento);
+    border:1px solid rgba(var(--acento-rgb),.3); border-radius:20px;
     font-size:.7rem; font-weight:700; padding:.15rem .55rem;
     text-transform:uppercase; letter-spacing:.04em;
 }
@@ -109,11 +109,11 @@
 .btn-editar-cobro {
     display:inline-flex; align-items:center; gap:.25rem;
     padding:.28rem .55rem; border-radius:6px;
-    background:rgba(232,92,13,.1); border:1px solid rgba(232,92,13,.3);
-    color:#e85c0d; font-size:.75rem; font-weight:600; cursor:pointer;
+    background:rgba(var(--acento-rgb),.1); border:1px solid rgba(var(--acento-rgb),.3);
+    color:var(--acento); font-size:.75rem; font-weight:600; cursor:pointer;
     white-space:nowrap; transition:background .15s;
 }
-.btn-editar-cobro:hover { background:rgba(232,92,13,.2); }
+.btn-editar-cobro:hover { background:rgba(var(--acento-rgb),.2); }
 </style>
 {% endblock %}
 
@@ -255,7 +255,7 @@
                 {% if user.is_staff or user.is_superuser %}
                 <th style="width:32px;">
                     <input type="checkbox" id="checkTodos" title="Seleccionar todos"
-                           style="accent-color:#E85C0D;cursor:pointer;">
+                           style="accent-color:var(--acento);cursor:pointer;">
                 </th>
                 {% endif %}
                 <th>#</th>
@@ -281,7 +281,7 @@
                 {% if user.is_staff or user.is_superuser %}
                 <td>
                     <input type="checkbox" class="check-cobro" data-id="{{ cobro.pk }}"
-                           style="accent-color:#E85C0D;cursor:pointer;">
+                           style="accent-color:var(--acento);cursor:pointer;">
                 </td>
                 {% endif %}
 
@@ -471,7 +471,7 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-sm" id="btnGuardarEdicion"
-                        style="background:#e85c0d;color:#fff;font-weight:600;">
+                        style="background:var(--acento);color:#fff;font-weight:600;">
                     Guardar cambios
                 </button>
             </div>
@@ -559,8 +559,8 @@
                 </div>
                 <div class="elim-preview" id="elimFiltroPreview" style="display:none;">
                     <svg viewBox="0 0 16 16" fill="none" width="14" height="14" style="flex-shrink:0;">
-                        <circle cx="8" cy="8" r="6.5" stroke="#E85C0D" stroke-width="1.4"/>
-                        <path d="M8 5v3.5M8 10.5v.5" stroke="#E85C0D" stroke-width="1.4" stroke-linecap="round"/>
+                        <circle cx="8" cy="8" r="6.5" style="stroke:var(--acento)" stroke-width="1.4"/>
+                        <path d="M8 5v3.5M8 10.5v.5" style="stroke:var(--acento)" stroke-width="1.4" stroke-linecap="round"/>
                     </svg>
                     <span>Se eliminarán <strong id="elimFiltroCount">—</strong> cobros con los criterios ingresados.</span>
                 </div>
@@ -755,7 +755,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const red = parseFloat(redondeo) || 0;
                 const adi = (parseFloat(adicional) || 0) - red;
                 const cantBadge = cant > 1
-                    ? `<span class="codigo-badge" style="background:#fff4ec;color:#E85C0D;border:1px solid rgba(232,92,13,.3);">×${cant}</span>`
+                    ? `<span class="codigo-badge" style="background:var(--acento-suave);color:var(--acento);border:1px solid rgba(var(--acento-rgb),.3);">×${cant}</span>`
                     : '';
                 const unitInfo = cant > 1
                     ? `<div class="cobro-item-desc" style="color:#999;">Unitario: ${fmt(fac / cant)} + ${fmt(adi / cant)}</div>`
@@ -1052,7 +1052,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="edit-item-row" data-idx="${idx}">
                 <div class="edit-item-header">
                     <span class="codigo-badge">${escHtml(it.codigo)}</span>
-                    ${it.cantidad > 1 ? `<span class="edit-badge-editando" style="background:rgba(232,92,13,.12);">×${it.cantidad} unidades</span>` : ''}
+                    ${it.cantidad > 1 ? `<span class="edit-badge-editando" style="background:rgba(var(--acento-rgb),.12);">×${it.cantidad} unidades</span>` : ''}
                     <select class="edit-canal-sel" data-idx="${idx}" data-field="canal">
                         <option value="pagofacil"     ${it.canal==='pagofacil'    ?'selected':''}>Pago Fácil</option>
                         <option value="rapipago"      ${it.canal==='rapipago'     ?'selected':''}>Rapipago</option>

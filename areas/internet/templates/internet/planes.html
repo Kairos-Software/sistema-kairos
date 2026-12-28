@@ -1,0 +1,74 @@
+{% extends 'internet/base_internet.html' %}
+{% load internet_tags %}
+
+{% block title %}Internet · Planes{% endblock %}
+
+{% block internet_content %}
+<div class="page-header net-header">
+    <div>
+        <div class="net-header__eyebrow">Catálogo comercial</div>
+        <h1>Planes de <span>servicio</span></h1>
+        <p class="page-subtitle">Velocidades, precios y tecnología. Los cambios de plan de cada abonado quedan en su historial.</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'internet:index' %}" class="btn-net btn-net--fantasma btn-net--oculta-mobile">← Panel</a>
+        {% if puede_planes %}<button type="button" class="btn-net btn-net--primario" data-abrir-modal="#modalPlanForm" data-titulo="Nuevo plan" data-json='{"activo": true}'>+ Nuevo plan</button>{% endif %}
+    </div>
+</div>
+
+<nav class="filtro-rapido" aria-label="Filtrar por tecnología">
+    <a href="{% url 'internet:planes' %}" class="{% if not filtro_tecnologia %}activo{% endif %}">Todas</a>
+    {% for v, n in tecnologias %}<a href="?tecnologia={{ v }}" class="{% if filtro_tecnologia == v %}activo{% endif %}">{{ n }}</a>{% endfor %}
+</nav>
+
+{% if planes %}
+<div class="planes-grid">
+    {% for p in planes %}
+    <article class="plan-card plan-card--{{ p.tecnologia }} {% if not p.activo %}plan-card--inactivo{% endif %}">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+                <div class="plan-card__tec">{{ p.get_tecnologia_display }}</div>
+                <h2 class="plan-card__nombre">{{ p.nombre }}</h2>
+            </div>
+            {% if not p.activo %}<span class="chip chip--inactivo">Inactivo</span>{% endif %}
+        </div>
+        <div>
+            <div class="plan-card__vel"><strong>{{ p.bajada_mbps }}</strong><span>Mbps ↓</span></div>
+            <div class="plan-card__sub">Subida {{ p.subida_mbps }} Mbps{% if p.perfil_router %} · perfil <span class="text-white">{{ p.perfil_router }}</span>{% endif %}</div>
+        </div>
+        <div class="plan-card__gauge" aria-hidden="true"><i style="--pct: {{ p.pct_velocidad }}%"></i></div>
+        {% if p.descripcion %}<p class="plan-card__sub m-0">{{ p.descripcion|truncatechars:120 }}</p>{% endif %}
+        <div class="plan-card__precio">
+            <div><small>Por mes</small><strong>{{ p.precio_mensual|pesos }}</strong></div>
+            <div class="text-end"><small>Instalación {{ p.costo_instalacion|pesos0 }}</small><small>{{ p.activos }} abonado{{ p.activos|pluralize }}</small></div>
+        </div>
+        {% if puede_planes %}
+        <div class="plan-card__acciones">
+            <button type="button" class="btn-net btn-net--fantasma btn-net--sm" data-abrir-modal="#modalPlanForm" data-titulo="Editar plan"
+                    data-json="{{ p|json_campos:'pk,nombre,tecnologia,bajada_mbps,subida_mbps,precio_mensual,costo_instalacion,perfil_router,descripcion,activo' }}">Editar</button>
+            <button type="button" class="btn-net btn-net--fantasma btn-net--sm" data-confirmar="¿Eliminar el plan «{{ p.nombre }}»? Si tiene abonados no se puede: desactivalo." data-confirmar-boton="Eliminar" data-url="{% url 'internet:plan_eliminar' %}" data-pk="{{ p.pk }}">Eliminar</button>
+        </div>
+        {% endif %}
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="net-card"><div class="net-card__body net-vacio">Todavía no hay planes{% if filtro_tecnologia %} de esa tecnología{% endif %}.{% if puede_planes %} Creá el primero con «Nuevo plan».{% endif %}</div></div>
+{% endif %}
+{% endblock %}
+
+{% block internet_modales %}
+<div class="modal fade net-modal" id="modalPlanForm" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+        <form data-ajax-form action="{% url 'internet:plan_acciones' %}" data-exito="Plan guardado.">
+            <div class="modal-header"><h5 class="modal-title" data-modal-titulo>Plan</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="form-errores"></div>
+                <input type="hidden" name="pk" data-limpiar>
+                {% include 'internet/_campos_form.html' with form=form %}
+            </div>
+            <div class="modal-footer"><button type="button" class="btn-net btn-net--claro" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn-net btn-net--primario">Guardar</button></div>
+        </form>
+    </div></div>
+</div>
+{% endblock %}
