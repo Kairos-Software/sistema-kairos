@@ -391,14 +391,12 @@ a.kpi:hover { transform: translateY(-2px); border-color: #d6dae6; box-shadow: 0 
 .btn-accion--cian { color: #0a7c98; border-color: rgba(25,200,240,.35); }
 .btn-accion--cian:hover { background: var(--net-cyan); border-color: var(--net-cyan); color: #04212b; }
 
-/* Tarjetas en mobile: acento según estado */
-@media (max-width: 720px) {
-    .responsive-card-table tbody tr[data-estado="activo"] { border-left-color: var(--net-green) !important; }
-    .responsive-card-table tbody tr[data-estado="pendiente"] { border-left-color: var(--net-cyan) !important; }
-    .responsive-card-table tbody tr[data-estado="suspendido"] { border-left-color: var(--net-amber) !important; }
-    .responsive-card-table tbody tr[data-estado="baja"] { border-left-color: #9aa0b1 !important; }
-    .responsive-card-table tbody tr[data-estado="critica"] { border-left-color: var(--net-red) !important; }
-}
+/* Tablas en modo tarjeta: acento según estado */
+.modo-tarjetas tbody tr[data-estado="activo"] { border-left-color: var(--net-green) !important; }
+.modo-tarjetas tbody tr[data-estado="pendiente"] { border-left-color: var(--net-cyan) !important; }
+.modo-tarjetas tbody tr[data-estado="suspendido"] { border-left-color: var(--net-amber) !important; }
+.modo-tarjetas tbody tr[data-estado="baja"] { border-left-color: #9aa0b1 !important; }
+.modo-tarjetas tbody tr[data-estado="critica"] { border-left-color: var(--net-red) !important; }
 
 /* ── Paginación ──────────────────────────────────────────────────── */
 .paginacion { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-top: 1.2rem; flex-wrap: wrap; }
@@ -643,7 +641,7 @@ textarea.form-control { min-height: 84px; }
 @media (max-width: 991.98px) {
     .internet-layout { flex-direction: column; }
     .internet-main { padding: 1rem .9rem 5.5rem; }
-    .tabs-net { top: var(--navbar-height); border-radius: 12px; }
+    .tabs-net { top: calc(var(--navbar-height) + var(--area-bar-height, 0px)); border-radius: 12px; }
 }
 @media (max-width: 767.98px) {
     .fab-net { display: inline-flex; }

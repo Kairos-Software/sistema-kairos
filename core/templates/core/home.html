@@ -4,7 +4,7 @@
 {% block title %}Inicio{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'core/css/home.css' %}">
+<link rel="stylesheet" href="{% static 'core/css/home.css' %}?v=20261228-1">
 {% endblock %}
 
 {% block content %}
@@ -37,6 +37,7 @@
     <a href="{% url 'core:gestion_usuarios' %}" class="home-module-card">
         <div class="card-canvas-area">
             <div id="canvas-users" style="width:100%;height:100%;"></div>
+            <i class="bi bi-person-badge card-icono-movil" aria-hidden="true"></i>
             <span class="card-module-badge">Módulo</span>
         </div>
         <div class="card-body-area">
@@ -49,6 +50,7 @@
     <a href="{% url 'core:gestion_clientes' %}" class="home-module-card">
         <div class="card-canvas-area">
             <div id="canvas-clients" style="width:100%;height:100%;"></div>
+            <i class="bi bi-people card-icono-movil" aria-hidden="true"></i>
             <span class="card-module-badge">Módulo</span>
         </div>
         <div class="card-body-area">
@@ -61,6 +63,7 @@
     <a href="{% url 'cobranzas:index' %}" class="home-module-card">
         <div class="card-canvas-area">
             <div id="canvas-cobranzas" style="width:100%;height:100%;"></div>
+            <i class="bi bi-cash-coin card-icono-movil" aria-hidden="true"></i>
             <span class="card-module-badge">Módulo</span>
         </div>
         <div class="card-body-area">
@@ -73,6 +76,7 @@
     <a href="{% url 'software:index' %}" class="home-module-card">
         <div class="card-canvas-area">
             <div id="canvas-software" style="width:100%;height:100%;"></div>
+            <i class="bi bi-code-slash card-icono-movil" aria-hidden="true"></i>
             <span class="card-module-badge">Módulo</span>
         </div>
         <div class="card-body-area">
@@ -85,6 +89,7 @@
     <a href="{% url 'internet:index' %}" class="home-module-card">
         <div class="card-canvas-area">
             <div id="canvas-internet" style="width:100%;height:100%;"></div>
+            <i class="bi bi-wifi card-icono-movil" aria-hidden="true"></i>
             <span class="card-module-badge">Módulo</span>
         </div>
         <div class="card-body-area">

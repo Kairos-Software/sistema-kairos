@@ -226,3 +226,45 @@
     .home-cards { grid-template-columns: 1fr; }
     .card-canvas-area { height: 145px; }
 }
+
+/* ── Ícono de cada módulo: solo en celular (reemplaza a la ilustración) ── */
+.card-icono-movil { display: none; }
+
+/* Celular: tarjetas compactas en fila (ícono + nombre + descripción) para ver
+   todos los módulos sin scrollear varias pantallas. */
+@media (max-width: 576px) {
+    .home-cards { grid-template-columns: 1fr; gap: .6rem; }
+    .home-module-card {
+        display: grid;
+        grid-template-columns: 76px minmax(0, 1fr);
+        align-items: stretch;
+        border-radius: 14px;
+    }
+    .home-module-card:hover { transform: none; }
+    .card-canvas-area {
+        display: grid;
+        place-items: center;
+        height: auto;
+        min-height: 84px;
+        border-radius: 13px 0 0 13px;
+    }
+    .card-canvas-area > div[id^="canvas-"],
+    .card-module-badge { display: none; }
+    .card-icono-movil {
+        display: block;
+        color: #ff8a3d;
+        font-size: 1.75rem;
+        line-height: 1;
+        filter: drop-shadow(0 0 10px rgba(232, 92, 13, .45));
+    }
+    .card-body-area {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: .75rem .95rem;
+        border-top: 0;
+    }
+    .home-module-card h5 { justify-content: space-between; font-size: 1.08rem; margin-bottom: .15rem; }
+    .home-module-card h5 .card-arrow { opacity: 1; transform: none; }
+    .home-module-card p { font-size: .78rem; line-height: 1.35; }
+}

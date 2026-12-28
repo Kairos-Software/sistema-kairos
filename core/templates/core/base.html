@@ -9,44 +9,61 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'core/css/base.css' %}?v=20260824-2">
     {% block extra_css %}{% endblock %}
-    <link rel="stylesheet" href="{% static 'core/css/responsive.css' %}?v=20261227-1">
+    <link rel="stylesheet" href="{% static 'core/css/responsive.css' %}?v=20261228-1">
 </head>
 <body>
 
-    <nav class="navbar navbar-expand-lg navbar-dark">
+    {% with ns=request.resolver_match.namespace un=request.resolver_match.url_name %}
+    <nav class="navbar navbar-expand-lg navbar-dark gk-navbar" aria-label="Navegación principal">
         <div class="container-fluid">
             <a class="navbar-brand" href="{% url 'core:home' %}">
-                <img src="{% static 'core/img/gk.png' %}" alt="Grupo Kairos" class="navbar-logo">
+                <img src="{% static 'core/img/gk.png' %}" alt="Grupo Kairos — Inicio" class="navbar-logo">
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
-                    aria-controls="navbarNav" aria-expanded="false" aria-label="Abrir navegación">
-                <span class="navbar-toggler-icon"></span>
+            {% if user.is_authenticated %}
+            {# Celular / tablet: un solo botón abre el menú general (panel lateral). #}
+            <button class="gk-menu-toggler d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#gkMenu"
+                    aria-controls="gkMenu" aria-label="Abrir menú principal">
+                {% if ns == 'cobranzas' %}<span class="gk-menu-toggler__area">Cobranzas</span>
+                {% elif ns == 'software' %}<span class="gk-menu-toggler__area">Software</span>
+                {% elif ns == 'internet' %}<span class="gk-menu-toggler__area">Internet</span>{% endif %}
+                <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>
+                <span>Menú</span>
             </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    {% if user.is_authenticated %}
+
+            <div class="offcanvas-lg offcanvas-end gk-menu" tabindex="-1" id="gkMenu" aria-labelledby="gkMenuTitulo">
+                <div class="offcanvas-header gk-menu__header d-lg-none">
+                    <div class="gk-menu__usuario">
+                        <span class="gk-avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
+                        <div>
+                            <strong id="gkMenuTitulo">{{ user.get_full_name|default:user.username }}</strong>
+                            <small>{% if user.rol %}{{ user.rol }}{% elif user.is_superuser %}Superusuario{% elif user.is_staff %}Administrador{% else %}Usuario{% endif %} · @{{ user.username }}</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#gkMenu" aria-label="Cerrar menú"></button>
+                </div>
+
+                <div class="offcanvas-body">
+                    {# ── Escritorio: barra horizontal ── #}
+                    <ul class="navbar-nav me-auto d-none d-lg-flex">
                         <li class="nav-item">
-                            <a class="nav-link" href="{% url 'core:gestion_usuarios' %}">Usuarios</a>
+                            <a class="nav-link {% if ns == 'core' and un == 'gestion_usuarios' or ns == 'core' and un == 'detalle_usuario' or ns == 'core' and un == 'gestion_permisos' %}active{% endif %}" href="{% url 'core:gestion_usuarios' %}">Usuarios</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" href="{% url 'core:gestion_clientes' %}">Clientes</a>
+                            <a class="nav-link {% if ns == 'core' and un == 'gestion_clientes' or ns == 'core' and un == 'cliente_detalle' %}active{% endif %}" href="{% url 'core:gestion_clientes' %}">Clientes</a>
                         </li>
-                        <!-- DROPDOWN ÁREAS -->
                         <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" id="areasDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <a class="nav-link dropdown-toggle {% if ns == 'cobranzas' or ns == 'software' or ns == 'internet' %}active{% endif %}" href="#" id="areasDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 Áreas
                             </a>
                             <ul class="dropdown-menu" aria-labelledby="areasDropdown">
-                                <li><a class="dropdown-item" href="{% url 'cobranzas:index' %}">Cobranzas</a></li>
-                                <li><a class="dropdown-item" href="{% url 'software:index' %}">Software</a></li>
-                                <li><a class="dropdown-item" href="{% url 'internet:index' %}">Internet</a></li>
+                                <li><a class="dropdown-item {% if ns == 'cobranzas' %}active{% endif %}" href="{% url 'cobranzas:index' %}"><i class="bi bi-cash-coin" aria-hidden="true"></i> Cobranzas</a></li>
+                                <li><a class="dropdown-item {% if ns == 'software' %}active{% endif %}" href="{% url 'software:index' %}"><i class="bi bi-code-slash" aria-hidden="true"></i> Software</a></li>
+                                <li><a class="dropdown-item {% if ns == 'internet' %}active{% endif %}" href="{% url 'internet:index' %}"><i class="bi bi-wifi" aria-hidden="true"></i> Internet</a></li>
                                 <!-- Aquí se agregarán más áreas en el futuro -->
                             </ul>
                         </li>
-                    {% endif %}
-                </ul>
-                <ul class="navbar-nav align-items-center gap-2">
-                    {% if user.is_authenticated %}
+                    </ul>
+                    <ul class="navbar-nav align-items-center gap-2 d-none d-lg-flex">
                         {% if user.is_superuser %}
                             <li class="nav-item">
                                 <a class="btn btn-outline-light btn-sm" href="{% url 'core:copia_seguridad' %}">Copia de seguridad</a>
@@ -64,22 +81,69 @@
                                 <button type="submit" class="btn btn-outline-light btn-sm">Cerrar sesión</button>
                             </form>
                         </li>
-                    {% else %}
-                        <li class="nav-item">
-                            <a class="btn btn-outline-light btn-sm" href="{% url 'core:login' %}">Iniciar sesión</a>
-                        </li>
-                    {% endif %}
-                </ul>
+                    </ul>
+
+                    {# ── Celular / tablet: menú por secciones, con la ubicación actual marcada ── #}
+                    <div class="gk-menu__movil d-lg-none">
+                        <p class="gk-menu__titulo">General</p>
+                        <a class="gk-menu__item {% if ns == 'core' and un == 'home' %}active{% endif %}" href="{% url 'core:home' %}">
+                            <span class="gk-menu__icono"><i class="bi bi-house-door" aria-hidden="true"></i></span>
+                            <span class="gk-menu__texto">Inicio<small>Panel principal y módulos</small></span>
+                        </a>
+                        <a class="gk-menu__item {% if ns == 'core' and un == 'gestion_usuarios' or ns == 'core' and un == 'detalle_usuario' or ns == 'core' and un == 'gestion_permisos' %}active{% endif %}" href="{% url 'core:gestion_usuarios' %}">
+                            <span class="gk-menu__icono"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+                            <span class="gk-menu__texto">Usuarios<small>Personal, roles y permisos</small></span>
+                        </a>
+                        <a class="gk-menu__item {% if ns == 'core' and un == 'gestion_clientes' or ns == 'core' and un == 'cliente_detalle' %}active{% endif %}" href="{% url 'core:gestion_clientes' %}">
+                            <span class="gk-menu__icono"><i class="bi bi-people" aria-hidden="true"></i></span>
+                            <span class="gk-menu__texto">Clientes<small>Fichas de todas las áreas</small></span>
+                        </a>
+
+                        <p class="gk-menu__titulo">Áreas</p>
+                        <div class="gk-menu__areas">
+                            <a class="gk-area-tile gk-area-tile--cobranzas {% if ns == 'cobranzas' %}active{% endif %}" href="{% url 'cobranzas:index' %}" {% if ns == 'cobranzas' %}aria-current="page"{% endif %}>
+                                <i class="bi bi-cash-coin" aria-hidden="true"></i><strong>Cobranzas</strong><small>Cobros, caja y depósitos</small>
+                            </a>
+                            <a class="gk-area-tile gk-area-tile--software {% if ns == 'software' %}active{% endif %}" href="{% url 'software:index' %}" {% if ns == 'software' %}aria-current="page"{% endif %}>
+                                <i class="bi bi-code-slash" aria-hidden="true"></i><strong>Software</strong><small>VPS, servicios y scripts</small>
+                            </a>
+                            <a class="gk-area-tile gk-area-tile--internet {% if ns == 'internet' %}active{% endif %}" href="{% url 'internet:index' %}" {% if ns == 'internet' %}aria-current="page"{% endif %}>
+                                <i class="bi bi-wifi" aria-hidden="true"></i><strong>Internet</strong><small>Abonados, red y soporte</small>
+                            </a>
+                        </div>
+
+                        {% if user.is_superuser %}
+                        <p class="gk-menu__titulo">Administración</p>
+                        <a class="gk-menu__item {% if un == 'copia_seguridad' %}active{% endif %}" href="{% url 'core:copia_seguridad' %}">
+                            <span class="gk-menu__icono"><i class="bi bi-database-down" aria-hidden="true"></i></span>
+                            <span class="gk-menu__texto">Copia de seguridad<small>Descargar o restaurar la base</small></span>
+                        </a>
+                        <a class="gk-menu__item gk-menu__item--peligro {% if un == 'reinicio' %}active{% endif %}" href="{% url 'core:reinicio' %}">
+                            <span class="gk-menu__icono"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i></span>
+                            <span class="gk-menu__texto">Reiniciar sistema<small>Acción sensible: pide confirmación</small></span>
+                        </a>
+                        {% endif %}
+
+                        <form action="{% url 'core:logout' %}" method="post" class="gk-menu__salir">
+                            {% csrf_token %}
+                            <button type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Cerrar sesión</button>
+                        </form>
+                    </div>
+                </div>
             </div>
+            {% else %}
+            <a class="btn btn-outline-light btn-sm ms-auto" href="{% url 'core:login' %}">Iniciar sesión</a>
+            {% endif %}
         </div>
     </nav>
+    {% endwith %}
 
     <main class="{% block main_class %}container-fluid px-4 app-main{% endblock %}">
         {% block content %}{% endblock %}
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{% static 'core/js/base.js' %}?v=20260824-2"></script>
+    <script src="{% static 'core/js/base.js' %}?v=20261228-1"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

@@ -26,7 +26,33 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // Modo tarjeta: en pantallas de 720 px o menos, o cuando la tabla no entra
+    // en su contenedor (tablet, columnas largas). Así nunca queda una columna
+    // —en especial la de acciones— cortada fuera de la pantalla.
+    const ANCHO_TARJETAS = 720;
+    function ajustarModoTarjetas() {
+        document.querySelectorAll('table.responsive-card-table').forEach(table => {
+            if (window.innerWidth <= ANCHO_TARJETAS) { table.classList.add('modo-tarjetas'); return; }
+            const caja = table.parentElement;
+            if (!caja || !table.offsetParent) return;        // oculta (pestaña o modal cerrados)
+            table.classList.remove('modo-tarjetas');
+            if (table.scrollWidth > caja.clientWidth + 4) table.classList.add('modo-tarjetas');
+        });
+    }
+
     prepararTablasResponsive();
+    ajustarModoTarjetas();
+
+    let tarjetasPendiente = null;
+    function programarAjuste() {
+        cancelAnimationFrame(tarjetasPendiente);
+        tarjetasPendiente = requestAnimationFrame(ajustarModoTarjetas);
+    }
+    window.addEventListener('resize', programarAjuste);
+    window.addEventListener('load', programarAjuste);
+    // Tablas que recién se ven: pestañas, modales, paneles colapsables.
+    ['shown.bs.tab', 'shown.bs.modal', 'shown.bs.collapse'].forEach(ev => document.addEventListener(ev, programarAjuste));
+    window.kairosAjustarTablas = programarAjuste;
 
     // Algunas pantallas agregan filas luego de guardar por AJAX.
     let actualizarTablasPendiente = false;
@@ -35,6 +61,7 @@ document.addEventListener('DOMContentLoaded', function () {
         actualizarTablasPendiente = true;
         requestAnimationFrame(() => {
             prepararTablasResponsive();
+            ajustarModoTarjetas();
             actualizarTablasPendiente = false;
         });
     });
@@ -46,6 +73,29 @@ document.addEventListener('DOMContentLoaded', function () {
     const toggle   = document.querySelector('[data-sidebar-toggle]');
     const sidebar  = document.querySelector('[data-sidebar]');
     const backdrop = document.querySelector('[data-sidebar-backdrop]');
+
+    // Barra del área en mobile: muestra el área y la sección actual, y abre las secciones.
+    if (toggle && sidebar) {
+        const titulo = sidebar.querySelector('.sidebar-header h5');
+        const area = toggle.dataset.area || (titulo ? titulo.textContent.trim() : '');
+        let seccion = '';
+        const activo = sidebar.querySelector('.sidebar-nav a.active');
+        if (activo) {
+            const etiqueta = Array.from(activo.querySelectorAll(':scope > span'))
+                .find(sp => !sp.classList.contains('nav-icon') && sp.textContent.trim() && !/^\d+$/.test(sp.textContent.trim()));
+            seccion = (etiqueta || activo).textContent.replace(/\s+/g, ' ').trim();
+        }
+        toggle.textContent = '';
+        toggle.insertAdjacentHTML('beforeend',
+            '<span class="area-bar__icono" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" width="17" height="17">' +
+            '<path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>' +
+            '<span class="area-bar__texto"><small></small><strong></strong></span>' +
+            '<span class="area-bar__accion">Secciones <svg viewBox="0 0 12 12" width="10" height="10" fill="none" aria-hidden="true">' +
+            '<path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>');
+        toggle.querySelector('small').textContent = area;
+        toggle.querySelector('strong').textContent = seccion || 'Ver secciones';
+        toggle.setAttribute('aria-label', 'Secciones de ' + area + (seccion ? ' (estás en ' + seccion + ')' : ''));
+    }
 
     if (toggle && sidebar && backdrop) {
         function abrirSidebar() {

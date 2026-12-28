@@ -68,3 +68,36 @@ class CopiaSeguridadTests(TestCase):
             self.assertIn('core_usuario', lista)
         finally:
             os.unlink(ruta)
+
+
+class NavegacionTests(TestCase):
+    """Menú general: en celular/tablet es un panel lateral con la ubicación marcada."""
+
+    def setUp(self):
+        self.admin = Usuario.objects.create_superuser('admin_nav', 'n@test.local', 'x')
+        self.comun = Usuario.objects.create_user('comun_nav', 'c2@test.local', 'x', is_staff=True)
+
+    def test_menu_marca_el_area_actual(self):
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse('internet:index'))
+        self.assertContains(r, 'id="gkMenu"')
+        self.assertContains(r, 'data-bs-target="#gkMenu"')
+        self.assertContains(r, 'gk-area-tile gk-area-tile--internet active')
+        self.assertNotContains(r, 'gk-area-tile gk-area-tile--cobranzas active')
+        self.assertContains(r, '<span class="gk-menu-toggler__area">Internet</span>', html=True)
+        r = self.client.get(reverse('core:gestion_clientes'))
+        self.assertNotContains(r, 'gk-menu-toggler__area')
+        self.assertContains(r, 'class="nav-link active" href="%s"' % reverse('core:gestion_clientes'))
+
+    def test_administracion_solo_para_superusuarios(self):
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse('core:home')), 'Reiniciar sistema')
+        self.client.force_login(self.comun)
+        r = self.client.get(reverse('core:home'))
+        self.assertNotContains(r, 'Reiniciar sistema')
+        self.assertNotContains(r, reverse('core:copia_seguridad'))
+        self.assertContains(r, 'Cerrar sesión', count=2)   # barra de escritorio + panel móvil
+
+    def test_sin_sesion_solo_iniciar_sesion(self):
+        r = self.client.get(reverse('core:login'))
+        self.assertNotContains(r, 'id="gkMenu"')
