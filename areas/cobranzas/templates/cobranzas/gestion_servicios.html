@@ -3,6 +3,11 @@
 
 {% block title %}Servicios - Cobranzas{% endblock %}
 
+{% block extra_css %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'cobranzas/css/servicios_masivo.css' %}?v=20261228-6">
+{% endblock %}
+
 {% block cobranzas_content %}
 
 {# ── PAGE HEADER ── #}
@@ -23,6 +28,14 @@
             Importar CSV
         </button>
         <input type="file" id="inputImportarCsv" accept=".csv" style="display:none;">
+        {% endif %}
+        {% if puede_editar or puede_eliminar %}
+        <button class="btn-nuevo btn-masivo" id="btnMasivo" type="button">
+            <i class="bi bi-ui-checks-grid" aria-hidden="true"></i>
+            Edición masiva
+        </button>
+        {% endif %}
+        {% if puede_crear %}
         <button class="btn-nuevo" id="btnNuevoServicio">
             <svg viewBox="0 0 16 16" fill="none" width="13" height="13">
                 <path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -128,6 +141,12 @@
     <table class="table" id="tablaServicios">
         <thead>
             <tr>
+                {% if puede_editar or puede_eliminar %}
+                <th class="th-sel">
+                    <input type="checkbox" class="form-check-input" id="selTodosPagina"
+                           aria-label="Seleccionar todos los servicios de esta página">
+                </th>
+                {% endif %}
                 <th class="th-sortable" data-col="codigo">
                     Código <span class="th-sort-arrow" data-col="codigo"></span>
                 </th>
@@ -158,6 +177,12 @@
                 data-rango-desde="{{ servicio.rango_desde|default_if_none:'' }}"
                 data-rango-hasta="{{ servicio.rango_hasta|default_if_none:'' }}"
                 data-search="{{ servicio.codigo|lower }} {{ servicio.descripcion|lower }} {{ servicio.proveedor|lower }}">
+                {% if puede_editar or puede_eliminar %}
+                <td class="td-sel">
+                    <input type="checkbox" class="form-check-input sel-servicio" value="{{ servicio.pk }}"
+                           data-codigo="{{ servicio.codigo }}" aria-label="Seleccionar {{ servicio.codigo }}">
+                </td>
+                {% endif %}
                 <td><span class="codigo-badge">{{ servicio.codigo }}</span></td>
                 <td>{{ servicio.descripcion }}</td>
                 <td><strong>${{ servicio.monto|floatformat:2 }}</strong></td>
@@ -197,17 +222,38 @@
             </tr>
             {% empty %}
             <tr id="rowEmpty">
-                <td colspan="7" class="empty-state">No hay servicios registrados.</td>
+                <td colspan="8" class="empty-state">No hay servicios registrados.</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
 
+{# ── BARRA DE SELECCIÓN: gestión individual o grupal de los servicios marcados ── #}
+{% if puede_editar or puede_eliminar %}
+<div class="sel-barra" id="selBarra" hidden role="region" aria-label="Servicios seleccionados">
+    <div class="sel-barra-info">
+        <strong id="selCantidad">0</strong> <span id="selTexto">seleccionados</span>
+        <span class="sel-barra-codigos" id="selCodigos"></span>
+    </div>
+    <div class="sel-barra-acciones">
+        {% if puede_editar %}
+        <button type="button" class="sel-btn" data-sel-accion="precio"><i class="bi bi-currency-dollar"></i><span>Actualizar precio</span></button>
+        <button type="button" class="sel-btn" data-sel-accion="activar"><i class="bi bi-toggle-on"></i><span>Activar</span></button>
+        <button type="button" class="sel-btn" data-sel-accion="desactivar"><i class="bi bi-toggle-off"></i><span>Desactivar</span></button>
+        {% endif %}
+        {% if puede_eliminar %}
+        <button type="button" class="sel-btn sel-btn-peligro" data-sel-accion="eliminar"><i class="bi bi-trash3"></i><span>Eliminar</span></button>
+        {% endif %}
+        <button type="button" class="sel-btn sel-btn-quitar" id="selQuitar" title="Quitar la selección"><i class="bi bi-x-lg"></i><span>Quitar</span></button>
+    </div>
+</div>
+{% endif %}
+
 {# Fila "sin resultados" para el filtro en vivo (oculta por defecto) #}
 <template id="tmplSinResultados">
     <tr id="rowLiveEmpty">
-        <td colspan="7" class="empty-state">Sin resultados para "<span id="terminoBusqueda"></span>".</td>
+        <td colspan="8" class="empty-state">Sin resultados para "<span id="terminoBusqueda"></span>".</td>
     </tr>
 </template>
 
@@ -216,7 +262,7 @@
 <div class="paginacion" id="paginacion">
 
     {% if servicios.has_previous %}
-    <a href="?page={{ servicios.previous_page_number }}&q={{ q }}&activo={{ filtro_activo }}&monto={{ request.GET.monto }}"
+    <a href="?page={{ servicios.previous_page_number }}&q={{ q|urlencode }}&activo={{ filtro_activo|default_if_none:'' }}&monto={{ request.GET.monto|urlencode }}"
        class="pag-btn pag-nav">← Anterior</a>
     {% else %}
     <span class="pag-btn pag-nav pag-disabled">← Anterior</span>
@@ -227,7 +273,7 @@
             {% if num == servicios.number %}
                 <span class="pag-num pag-num-activo">{{ num }}</span>
             {% elif num == 1 or num == servicios.paginator.num_pages or num >= servicios.number|add:"-2" and num <= servicios.number|add:"2" %}
-                <a href="?page={{ num }}&q={{ q }}&activo={{ filtro_activo }}&monto={{ request.GET.monto }}"
+                <a href="?page={{ num }}&q={{ q|urlencode }}&activo={{ filtro_activo|default_if_none:'' }}&monto={{ request.GET.monto|urlencode }}"
                    class="pag-num">{{ num }}</a>
             {% elif num == servicios.number|add:"-3" or num == servicios.number|add:"3" %}
                 <span class="pag-ellipsis">…</span>
@@ -236,7 +282,7 @@
     </div>
 
     {% if servicios.has_next %}
-    <a href="?page={{ servicios.next_page_number }}&q={{ q }}&activo={{ filtro_activo }}&monto={{ request.GET.monto }}"
+    <a href="?page={{ servicios.next_page_number }}&q={{ q|urlencode }}&activo={{ filtro_activo|default_if_none:'' }}&monto={{ request.GET.monto|urlencode }}"
        class="pag-btn pag-nav">Siguiente →</a>
     {% else %}
     <span class="pag-btn pag-nav pag-disabled">Siguiente →</span>
@@ -424,6 +470,136 @@
 </div>
 {% endif %}
 
+{# ════ MODAL EDICIÓN MASIVA ════ #}
+{% if puede_editar or puede_eliminar %}
+<div class="modal fade" id="masivoModal" tabindex="-1" aria-hidden="true" aria-labelledby="masivoTitulo">
+    <div class="modal-dialog modal-xl modal-fullscreen-md-down modal-dialog-scrollable">
+        <div class="modal-content masivo">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="masivoTitulo">Edición masiva de servicios</h5>
+                    <p class="modal-subtitle">Elegí un prefijo, marcá uno, varios o todos y aplicá el cambio de una sola vez.</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="masivo-grid">
+
+                    {# ── 1. Selección ── #}
+                    <section class="masivo-panel">
+                        <h6 class="masivo-paso"><span>1</span> Servicios</h6>
+                        <div class="masivo-filtros">
+                            <label class="masivo-campo">
+                                <span>Prefijo</span>
+                                <select id="masivoPrefijo" class="form-control">
+                                    <option value="">Todos los prefijos</option>
+                                    {% for p in prefijos %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+                                </select>
+                            </label>
+                            <label class="masivo-campo masivo-campo-crece">
+                                <span>Buscar en la lista</span>
+                                <input type="search" id="masivoBuscar" class="form-control"
+                                       placeholder="Código o descripción…" autocomplete="off">
+                            </label>
+                        </div>
+                        <div class="masivo-barra-sel">
+                            <label class="masivo-check-todos">
+                                <input type="checkbox" class="form-check-input" id="masivoTodos">
+                                <span>Marcar todos los visibles</span>
+                            </label>
+                            <label class="masivo-check-todos masivo-solo-marcados">
+                                <input type="checkbox" class="form-check-input" id="masivoSoloMarcados">
+                                <span>Ver solo los marcados</span>
+                            </label>
+                            <span class="masivo-contador" id="masivoContador">0 seleccionados</span>
+                        </div>
+                        <div class="masivo-lista" id="masivoLista" role="list">
+                            <p class="masivo-vacio">Cargando…</p>
+                        </div>
+                    </section>
+
+                    {# ── 2. Acción ── #}
+                    <section class="masivo-panel">
+                        <h6 class="masivo-paso"><span>2</span> ¿Qué querés hacer?</h6>
+                        <div class="masivo-acciones" role="radiogroup" aria-label="Acción">
+                            {% if puede_editar %}
+                            <label class="masivo-accion"><input type="radio" name="masivoAccion" value="precio" checked>
+                                <i class="bi bi-currency-dollar"></i><span>Actualizar precio</span></label>
+                            <label class="masivo-accion"><input type="radio" name="masivoAccion" value="activar">
+                                <i class="bi bi-toggle-on"></i><span>Activar</span></label>
+                            <label class="masivo-accion"><input type="radio" name="masivoAccion" value="desactivar">
+                                <i class="bi bi-toggle-off"></i><span>Desactivar</span></label>
+                            {% endif %}
+                            {% if puede_eliminar %}
+                            <label class="masivo-accion masivo-accion-peligro"><input type="radio" name="masivoAccion" value="eliminar" {% if not puede_editar %}checked{% endif %}>
+                                <i class="bi bi-trash3"></i><span>Eliminar</span></label>
+                            {% endif %}
+                        </div>
+
+                        {% if puede_editar %}
+                        <div id="masivoPrecio" class="masivo-precio">
+                            <label class="masivo-campo">
+                                <span>Campo</span>
+                                <select id="masivoCampo" class="form-control">
+                                    <option value="adicional">Adicional / ganancia</option>
+                                    <option value="monto">Monto</option>
+                                </select>
+                                <small id="masivoCampoAyuda" class="masivo-ayuda"></small>
+                            </label>
+                            <label class="masivo-campo">
+                                <span>Operación</span>
+                                <select id="masivoOperacion" class="form-control">
+                                    <option value="sumar">Sumar $</option>
+                                    <option value="restar">Restar $</option>
+                                    <option value="porcentaje">Porcentaje %</option>
+                                    <option value="fijar">Fijar en $</option>
+                                </select>
+                            </label>
+                            <label class="masivo-campo">
+                                <span id="masivoValorLabel">Importe a sumar ($)</span>
+                                <input type="number" id="masivoValor" class="form-control" step="0.01"
+                                       inputmode="decimal" placeholder="Ej: 500">
+                                <small id="masivoValorAyuda" class="masivo-ayuda"></small>
+                            </label>
+                        </div>
+                        {% endif %}
+
+                        <div id="masivoAvisoEliminar" class="masivo-aviso" hidden>
+                            <i class="bi bi-exclamation-triangle"></i>
+                            Los servicios que ya tienen cobros no se pueden eliminar: se van a informar
+                            y podés desactivarlos en su lugar.
+                        </div>
+
+                        <div id="masivoError" class="alerta-inline alerta-error" hidden></div>
+                        <div id="masivoOk" class="alerta-inline alerta-ok" hidden></div>
+                    </section>
+                </div>
+
+                {# ── 3. Vista previa ── #}
+                <section class="masivo-panel masivo-previa" id="masivoPrevia" hidden>
+                    <h6 class="masivo-paso"><span>3</span> Vista previa <small id="masivoPreviaResumen"></small></h6>
+                    <div class="masivo-tabla-wrap">
+                        <table class="masivo-tabla">
+                            <thead><tr><th>Código</th><th>Descripción</th><th>Campo</th><th>Antes</th><th>Después</th></tr></thead>
+                            <tbody id="masivoPreviaBody"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+            <div class="modal-footer masivo-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-outline-primary btn-sm" id="masivoBtnPrevia">
+                    <i class="bi bi-eye"></i> Vista previa
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" id="masivoBtnAplicar" disabled>
+                    <i class="bi bi-check2-circle"></i> Aplicar cambios
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 {# ════ MODAL AYUDA DESCRIPCIÓN ════ #}
 <div class="modal fade" id="ayudaDescModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-md">
@@ -481,7 +657,8 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'cobranzas/js/gestion_servicios.js' %}?v=20261228-1"></script>
+<script src="{% static 'cobranzas/js/gestion_servicios.js' %}?v=20261228-3"></script>
+<script src="{% static 'cobranzas/js/servicios_masivo.js' %}?v=20261228-4"></script>
 <script>
     window.servicioAccionesUrl   = "{% url 'cobranzas:servicio_acciones' %}";
     window.servicioEliminarUrl   = "{% url 'cobranzas:servicio_eliminar' %}";
@@ -495,6 +672,7 @@
         editar:   {{ puede_editar|yesno:'true,false' }},
         eliminar: {{ puede_eliminar|yesno:'true,false' }}
     };
+    window.servicioMasivoUrl     = "{% url 'cobranzas:servicio_masivo' %}";
 
     // Botón ayuda descripción
     document.getElementById('btnAyudaDesc')?.addEventListener('click', () => {

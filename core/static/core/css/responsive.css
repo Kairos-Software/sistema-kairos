@@ -346,13 +346,14 @@ textarea {
         max-width: 100%;
     }
 
-    .modal-dialog {
+    /* Los modales "fullscreen" de Bootstrap ocupan toda la pantalla: no se achican. */
+    .modal-dialog:not([class*="modal-fullscreen"]) {
         margin: .75rem auto;
         width: calc(100% - 1.5rem);
         max-width: min(var(--bs-modal-width, 500px), calc(100% - 1.5rem));
     }
 
-    .modal-content {
+    .modal-dialog:not([class*="modal-fullscreen"]) .modal-content {
         max-height: calc(100dvh - 1.5rem);
     }
 

@@ -610,7 +610,13 @@ document.addEventListener('DOMContentLoaded', function () {
         tr.dataset.rangoHasta    = servicio.rango_hasta != null ? servicio.rango_hasta : '';
         tr.dataset.search        = `${servicio.codigo.toLowerCase()} ${servicio.descripcion.toLowerCase()} ${(servicio.proveedor || '').toLowerCase()}`;
 
-        tr.innerHTML = `
+        // Casilla para la edición masiva (servicios_masivo.js), igual que las filas del servidor.
+        const selHtml = tieneAcciones ? `
+            <td class="td-sel"><input type="checkbox" class="form-check-input sel-servicio"
+                value="${esc(servicio.id)}" data-codigo="${esc(servicio.codigo)}"
+                aria-label="Seleccionar ${esc(servicio.codigo)}"></td>` : '';
+
+        tr.innerHTML = `${selHtml}
             <td><span class="codigo-badge">${esc(servicio.codigo)}</span></td>
             <td>${esc(servicio.descripcion)}</td>
             <td><strong>$${montoFmt}</strong></td>

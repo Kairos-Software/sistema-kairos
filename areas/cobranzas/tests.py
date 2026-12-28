@@ -1134,8 +1134,123 @@ class AbmServiciosTests(TestCase):
         r = self.client.get(reverse('cobranzas:gestion_servicios'))
         self.assertContains(r, 'editar:   true')
         self.assertContains(r, 'eliminar: true')
-        self.assertContains(r, 'gestion_servicios.js?v=20261228-1')
+        self.assertContains(r, 'gestion_servicios.js?v=20261228-3')
         comun = Usuario.objects.create_user('abm_lector', 'l@test.local', 'x')
         self.client.force_login(comun)
         r = self.client.post(reverse('cobranzas:servicio_acciones'), self.datos())
         self.assertEqual(r.status_code, 403)
+
+
+class EdicionMasivaServiciosTests(TestCase):
+    """ABM Servicios: cambiar varios servicios de una sola vez (todo un prefijo o algunos)."""
+
+    def setUp(self):
+        self.user = Usuario.objects.create_superuser('mas_test', 'mas@test.local', 'x')
+        self.client.force_login(self.user)
+        # Tramos de SUBE (prefijo S): el 'monto' es el adicional del tramo.
+        self.s = [Servicio.objects.create(codigo=f'S{i}', descripcion=f'SUBE {i}', monto=D('500'),
+                                          familia='S', tipo_precio=Servicio.TIPO_RANGO,
+                                          rango_desde=D(i * 1000 - 999), rango_hasta=D(i * 1000))
+                  for i in range(1, 8)]
+        self.fijo = Servicio.objects.create(codigo='FT1', descripcion='Fotocopia', monto=D('100'),
+                                            adicional_fijo=D('50'), familia='FT')
+
+    def _masivo(self, **body):
+        return _post(self.client, 'cobranzas:servicio_masivo', body)
+
+    def _montos(self):
+        return {s.codigo: s.monto for s in Servicio.objects.filter(familia='S')}
+
+    def test_lista_por_prefijo_ordenada(self):
+        r = self.client.get(reverse('cobranzas:servicio_masivo'), {'prefijo': 's'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([x['codigo'] for x in r.json()['servicios']], [f'S{i}' for i in range(1, 8)])
+
+    def test_sumar_500_a_todo_el_prefijo(self):
+        ids = [s.pk for s in self.s]
+        r = self._masivo(ids=ids, accion='precio', campo='adicional', operacion='sumar', valor='500')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['modificados'], 7)
+        self.assertTrue(all(m == D('1000') for m in self._montos().values()))
+
+    def test_solo_algunos_codigos(self):
+        elegidos = [self.s[0].pk, self.s[1].pk, self.s[4].pk, self.s[6].pk]   # S1, S2, S5, S7
+        self._masivo(ids=elegidos, accion='precio', campo='adicional', operacion='sumar', valor='500')
+        m = self._montos()
+        self.assertEqual([c for c, v in sorted(m.items()) if v == D('1000')], ['S1', 'S2', 'S5', 'S7'])
+        self.assertEqual(m['S3'], D('500'))
+
+    def test_vista_previa_no_guarda(self):
+        r = self._masivo(ids=[self.s[0].pk], accion='precio', campo='adicional', operacion='sumar',
+                         valor='500', previsualizar=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['cambios'][0]['despues'], '1000.00')
+        self.assertEqual(Servicio.objects.get(pk=self.s[0].pk).monto, D('500'))
+
+    def test_adicional_de_un_fijo_es_adicional_fijo(self):
+        self._masivo(ids=[self.fijo.pk], accion='precio', campo='adicional', operacion='porcentaje', valor='10')
+        self.fijo.refresh_from_db()
+        self.assertEqual((self.fijo.monto, self.fijo.adicional_fijo), (D('100'), D('55.00')))
+        self._masivo(ids=[self.fijo.pk], accion='precio', campo='monto', operacion='fijar', valor='120')
+        self.fijo.refresh_from_db()
+        self.assertEqual(self.fijo.monto, D('120'))
+
+    def test_si_alguno_queda_negativo_no_cambia_ninguno(self):
+        Servicio.objects.filter(pk=self.s[0].pk).update(monto=D('100'))
+        r = self._masivo(ids=[s.pk for s in self.s], accion='precio', campo='adicional',
+                         operacion='restar', valor='200')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('S1', r.json()['error'])
+        self.assertEqual(self._montos()['S2'], D('500'))
+
+    def test_valores_invalidos(self):
+        ids = [self.s[0].pk]
+        for body in ({'operacion': 'sumar', 'valor': 'abc'}, {'operacion': 'sumar', 'valor': '0'},
+                     {'operacion': 'sumar', 'valor': '1e20'}, {'operacion': 'porcentaje', 'valor': '-150'},
+                     {'operacion': 'otra', 'valor': '5'}):
+            r = self._masivo(ids=ids, accion='precio', campo='adicional', **body)
+            self.assertEqual(r.status_code, 400, body)
+        self.assertEqual(self._masivo(ids='1,2', accion='activar').status_code, 400)
+        self.assertEqual(self._masivo(ids=[], accion='activar').status_code, 400)
+        self.assertEqual(self._masivo(ids=[999999], accion='activar').status_code, 404)
+
+    def test_desactivar_y_activar_varios(self):
+        ids = [self.s[1].pk, self.s[2].pk]
+        self._masivo(ids=ids, accion='desactivar')
+        self.assertEqual(Servicio.objects.filter(pk__in=ids, activo=False).count(), 2)
+        r = self._masivo(ids=ids, accion='activar')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(Servicio.objects.filter(pk__in=ids, activo=True).count(), 2)
+
+    def test_no_activa_tramos_que_se_pisan(self):
+        a = Servicio.objects.create(codigo='S20', descripcion='x', monto=D('1'), familia='S', activo=False,
+                                    tipo_precio=Servicio.TIPO_RANGO, rango_desde=D('500'), rango_hasta=D('1500'))
+        r = self._masivo(ids=[a.pk], accion='activar')
+        self.assertEqual(r.status_code, 400)
+        a.refresh_from_db()
+        self.assertFalse(a.activo)
+
+    def test_eliminar_varios_salta_los_que_tienen_cobros(self):
+        turno = Turno.objects.create(monto_inicial=D('0'), cajero=self.user)
+        _cobro(turno, [(self.s[0], '1000', '500', 'otro')], [('transferencia', '1500')])
+        r = self._masivo(ids=[self.s[0].pk, self.s[1].pk, self.s[2].pk], accion='eliminar')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['protegidos'], ['S1'])
+        self.assertEqual(r.json()['modificados'], 2)
+        self.assertEqual(sorted(self._montos()), ['S1', 'S4', 'S5', 'S6', 'S7'])
+
+    def test_la_tabla_trae_casillas_y_barra_de_seleccion(self):
+        r = self.client.get(reverse('cobranzas:gestion_servicios'))
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self.assertIn('id="selTodosPagina"', html)
+        self.assertIn('id="selBarra"', html)
+        self.assertEqual(html.count('class="form-check-input sel-servicio"'), 8)   # 8 por página
+        self.assertIn('data-sel-accion="eliminar"', html)
+
+    def test_sin_permiso(self):
+        comun = Usuario.objects.create_user('mas_comun', 'c@test.local', 'x')
+        self.client.force_login(comun)
+        self.assertEqual(self._masivo(ids=[self.s[0].pk], accion='eliminar').status_code, 403)
+        self.assertEqual(self._masivo(ids=[self.s[0].pk], accion='activar').status_code, 403)
+        self.assertEqual(Servicio.objects.filter(familia='S').count(), 7)

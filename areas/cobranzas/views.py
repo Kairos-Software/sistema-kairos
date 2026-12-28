@@ -3,13 +3,16 @@ from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views import View
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q, ProtectedError
+from decimal import Decimal, ROUND_HALF_UP
 import re
 
 from core.permisos import chequear_permiso
 from .models import Servicio, PrefijoServicio, familia_desde_codigo  # noqa: F401
 from .forms import ServicioForm
-from .validacion import entero, numero_filtro
+from .validacion import (MONTO_MAXIMO, DatoInvalido, cargar_json, entero, error_400,
+                         lista_ids, numero_filtro, parse_monto, texto)
 
 # ─────────────────────────────────────────────
 # Prefijos ("familia") de servicios.
@@ -233,3 +236,218 @@ class PrefijosAjax(LoginRequiredMixin, View):
         if nuevo not in PREFIJOS_DEFAULT:
             PrefijoServicio.objects.get_or_create(codigo=nuevo)
         return JsonResponse({'prefijos': get_todos_prefijos()})
+
+
+# ─────────────────────────────────────────────
+# Edición masiva: varios servicios de una sola vez (todo un prefijo o solo
+# algunos códigos). Precio (sumar / restar / porcentaje / fijar), activar,
+# desactivar o eliminar. Siempre se puede pedir una vista previa
+# ("previsualizar": true) que calcula el antes → después sin guardar.
+# ─────────────────────────────────────────────
+
+MASIVO_ACCIONES = ('precio', 'activar', 'desactivar', 'eliminar')
+MASIVO_CAMPOS = ('adicional', 'monto')
+MASIVO_OPERACIONES = ('sumar', 'restar', 'porcentaje', 'fijar')
+MASIVO_MAX_IDS = 1000
+
+
+def _campo_masivo(servicio, campo):
+    """
+    Columna real que se toca. "adicional" es la ganancia: en los tramos por
+    rango es el propio 'monto'; en los fijos es 'adicional_fijo'.
+    """
+    if campo == 'adicional' and servicio.tipo_precio == Servicio.TIPO_FIJO:
+        return 'adicional_fijo'
+    return 'monto'
+
+
+def _dato_masivo(s):
+    return {
+        'id': s.pk,
+        'codigo': s.codigo,
+        'descripcion': s.descripcion,
+        'familia': s.familia,
+        'monto': str(s.monto),
+        'adicional_fijo': str(s.adicional_fijo),
+        'tipo_precio': s.tipo_precio,
+        'rango_desde': str(s.rango_desde) if s.rango_desde is not None else None,
+        'rango_hasta': str(s.rango_hasta) if s.rango_hasta is not None else None,
+        'activo': s.activo,
+    }
+
+
+class ServiciosMasivoAjax(LoginRequiredMixin, View):
+    """
+    GET  ?prefijo=S  → servicios de esa familia (sin prefijo: todos).
+    POST JSON {ids, accion, campo, operacion, valor, previsualizar}.
+    """
+
+    def get(self, request):
+        if not chequear_permiso(request.user, 'ver_servicios'):
+            return JsonResponse({'error': 'Sin permiso'}, status=403)
+        qs = Servicio.objects.all()
+        prefijo = request.GET.get('prefijo', '').strip()
+        if prefijo:
+            qs = qs.filter(familia__iexact=prefijo)
+        servicios = sorted(qs, key=lambda s: _orden_codigo(s.codigo))
+        return JsonResponse({'servicios': [_dato_masivo(s) for s in servicios]})
+
+    def post(self, request):
+        data, error = cargar_json(request)
+        if error:
+            return error
+
+        accion = texto(data.get('accion'))
+        if accion not in MASIVO_ACCIONES:
+            return JsonResponse({'error': 'Acción inválida.'}, status=400)
+        permiso = 'eliminar_servicios' if accion == 'eliminar' else 'editar_servicios'
+        if not chequear_permiso(request.user, permiso):
+            return JsonResponse({'error': 'Sin permiso'}, status=403)
+
+        ids = lista_ids(data.get('ids'))
+        if not ids:
+            return JsonResponse({'error': 'Seleccioná al menos un servicio.'}, status=400)
+        if len(ids) > MASIVO_MAX_IDS:
+            return JsonResponse({'error': f'Máximo {MASIVO_MAX_IDS} servicios por vez.'}, status=400)
+        previsualizar = data.get('previsualizar') is True
+
+        try:
+            with transaction.atomic():
+                servicios = list(Servicio.objects.select_for_update().filter(pk__in=set(ids)))
+                if len(servicios) != len(set(ids)):
+                    return JsonResponse({'error': 'Algunos servicios ya no existen. Recargá la lista.'},
+                                        status=404)
+                servicios.sort(key=lambda s: _orden_codigo(s.codigo))
+
+                if accion == 'precio':
+                    resultado = self._precio(request, servicios, data, previsualizar)
+                elif accion == 'eliminar':
+                    resultado = self._eliminar(servicios, previsualizar)
+                else:
+                    resultado = self._activar(request, servicios, accion == 'activar', previsualizar)
+
+                if previsualizar:
+                    # Nada de lo calculado se guarda.
+                    transaction.set_rollback(True)
+        except DatoInvalido as e:
+            return error_400(e)
+
+        resultado['previsualizar'] = previsualizar
+        return JsonResponse(resultado)
+
+    # ── Precio ──
+    def _precio(self, request, servicios, data, previsualizar):
+        campo = texto(data.get('campo'))
+        operacion = texto(data.get('operacion'))
+        if campo not in MASIVO_CAMPOS:
+            raise DatoInvalido('Elegí qué campo modificar.')
+        if operacion not in MASIVO_OPERACIONES:
+            raise DatoInvalido('Elegí la operación.')
+
+        if operacion == 'porcentaje':
+            # Puede ser negativo para bajar (-10 = 10 % menos).
+            valor = parse_monto(data.get('valor'), 'Porcentaje', minimo=Decimal('-100'))
+            if valor == 0:
+                raise DatoInvalido('Porcentaje: tiene que ser distinto de cero.')
+        else:
+            valor = parse_monto(data.get('valor'), 'Valor', estricto_positivo=(operacion != 'fijar'))
+
+        cambios, negativos, grandes = [], [], []
+        for s in servicios:
+            columna = _campo_masivo(s, campo)
+            antes = getattr(s, columna)
+            if operacion == 'sumar':
+                despues = antes + valor
+            elif operacion == 'restar':
+                despues = antes - valor
+            elif operacion == 'porcentaje':
+                despues = antes * (Decimal('100') + valor) / Decimal('100')
+            else:
+                despues = valor
+            despues = despues.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+            if despues < 0:
+                negativos.append(s.codigo)
+            elif despues > MONTO_MAXIMO:
+                grandes.append(s.codigo)
+            # En los tramos el 'monto' ES el adicional; en los fijos depende de la columna.
+            es_adicional = columna == 'adicional_fijo' or s.tipo_precio == Servicio.TIPO_RANGO
+            cambios.append({
+                'id': s.pk, 'codigo': s.codigo, 'descripcion': s.descripcion,
+                'campo': 'Adicional' if es_adicional else 'Monto',
+                'antes': str(antes), 'despues': str(despues),
+            })
+            if not previsualizar and despues != antes and despues >= 0:
+                setattr(s, columna, despues)
+                s.modificado_por = request.user
+                s.save(update_fields=[columna, 'modificado_por', 'fecha_modificacion'])
+
+        if negativos:
+            raise DatoInvalido(f'Quedarían en negativo: {", ".join(negativos)}. '
+                               f'Sacalos de la selección o usá un valor menor.')
+        if grandes:
+            raise DatoInvalido(f'El monto quedaría demasiado grande en: {", ".join(grandes)}.')
+
+        sin_cambio = sum(1 for c in cambios if c['antes'] == c['despues'])
+        return {'success': True, 'accion': 'precio', 'cambios': cambios,
+                'modificados': len(cambios) - sin_cambio, 'sin_cambio': sin_cambio}
+
+    # ── Activar / desactivar ──
+    def _activar(self, request, servicios, activo, previsualizar):
+        cambios, choques = [], []
+        for s in servicios:
+            if s.activo == activo:
+                continue
+            if activo and s.tipo_precio == Servicio.TIPO_RANGO:
+                # Los que ya se activaron en esta misma tanda cuentan: se
+                # guardan dentro de la transacción antes de chequear el siguiente.
+                pisa = Servicio.tramos_superpuestos(s.familia, s.rango_desde, s.rango_hasta,
+                                                    excluir_pk=s.pk)
+                if pisa.exists():
+                    choques.append(f'{s.codigo} (con {", ".join(c.codigo for c in pisa)})')
+                    continue
+            s.activo = activo
+            s.modificado_por = request.user
+            s.save(update_fields=['activo', 'modificado_por', 'fecha_modificacion'])
+            cambios.append({'id': s.pk, 'codigo': s.codigo, 'descripcion': s.descripcion,
+                            'antes': 'Inactivo' if activo else 'Activo',
+                            'despues': 'Activo' if activo else 'Inactivo'})
+        if choques:
+            raise DatoInvalido('No se pueden activar porque su tramo se superpone con otro activo: '
+                               + '; '.join(choques) + '.')
+        return {'success': True, 'accion': 'activar' if activo else 'desactivar',
+                'cambios': cambios, 'modificados': len(cambios),
+                'sin_cambio': len(servicios) - len(cambios)}
+
+    # ── Eliminar ──
+    def _eliminar(self, servicios, previsualizar):
+        # Los que tienen cobros no se pueden borrar (PROTECT): se informan y
+        # se sugiere desactivarlos. El resto se elimina.
+        con_cobros = set(
+            Servicio.objects.filter(pk__in=[s.pk for s in servicios], cobros__isnull=False)
+            .values_list('pk', flat=True)
+        )
+        eliminados, protegidos = [], []
+        for s in servicios:
+            if s.pk in con_cobros:
+                protegidos.append(s.codigo)
+                continue
+            dato = {'id': s.pk, 'codigo': s.codigo, 'descripcion': s.descripcion,
+                    'antes': 'Existe', 'despues': 'Eliminado'}
+            if previsualizar:
+                eliminados.append(dato)
+                continue
+            try:
+                with transaction.atomic():
+                    s.delete()
+                eliminados.append(dato)
+            except ProtectedError:
+                protegidos.append(s.codigo)
+        return {'success': True, 'accion': 'eliminar', 'cambios': eliminados,
+                'modificados': len(eliminados), 'protegidos': protegidos,
+                'sin_cambio': len(protegidos)}
+
+
+def _orden_codigo(codigo):
+    """S2 antes que S10: letras y después el número."""
+    m = re.match(r'^([A-Za-z]*)(\d*)(.*)$', codigo or '')
+    return (m.group(1).upper(), int(m.group(2) or 0), m.group(3))
