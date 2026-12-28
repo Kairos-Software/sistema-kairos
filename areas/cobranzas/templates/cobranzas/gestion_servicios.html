@@ -481,7 +481,7 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'cobranzas/js/gestion_servicios.js' %}?v=20260828-2"></script>
+<script src="{% static 'cobranzas/js/gestion_servicios.js' %}?v=20261228-1"></script>
 <script>
     window.servicioAccionesUrl   = "{% url 'cobranzas:servicio_acciones' %}";
     window.servicioEliminarUrl   = "{% url 'cobranzas:servicio_eliminar' %}";
@@ -489,6 +489,12 @@
     window.servicioSiguienteUrl  = "{% url 'cobranzas:servicio_siguiente_codigo' %}";
     window.servicioPrefijosUrl   = "{% url 'cobranzas:servicio_prefijos' %}";
     window.servicioImportarUrl   = "{% url 'cobranzas:servicio_importar' %}";
+    // Qué puede hacer el usuario: las filas nuevas (agregadas sin recargar) dibujan
+    // sus botones según esto, no según si otra fila ya los tenía.
+    window.servicioPermisos = {
+        editar:   {{ puede_editar|yesno:'true,false' }},
+        eliminar: {{ puede_eliminar|yesno:'true,false' }}
+    };
 
     // Botón ayuda descripción
     document.getElementById('btnAyudaDesc')?.addEventListener('click', () => {
