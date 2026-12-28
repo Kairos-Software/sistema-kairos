@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'internet/css/internet.css' %}?v=20261228-3">
+<link rel="stylesheet" href="{% static 'internet/css/internet.css' %}?v=20261228-1-t">
 {% endblock %}
 
 {% block content %}
@@ -93,6 +93,8 @@
                 </li>
             </ul>
         </nav>
+
+        {% include 'core/_otras_areas.html' with actual='internet' %}
 
         <div class="sidebar-footer">
             <div class="sidebar-user-pill">

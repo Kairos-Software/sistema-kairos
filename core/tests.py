@@ -101,3 +101,29 @@ class NavegacionTests(TestCase):
     def test_sin_sesion_solo_iniciar_sesion(self):
         r = self.client.get(reverse('core:login'))
         self.assertNotContains(r, 'id="gkMenu"')
+
+
+class TemasPorAreaTests(TestCase):
+    """Cada área tiene su tema visual y accesos a las demás desde su menú lateral."""
+
+    def setUp(self):
+        self.client.force_login(Usuario.objects.create_superuser('admin_tema', 't@test.local', 'x'))
+
+    def test_clase_de_tema_segun_el_area(self):
+        casos = {'core:home': 'tema-core', 'core:gestion_clientes': 'tema-core', 'cobranzas:index': 'tema-cobranzas',
+                 'software:index': 'tema-software', 'internet:index': 'tema-internet'}
+        for nombre, clase in casos.items():
+            r = self.client.get(reverse(nombre))
+            self.assertContains(r, f'<body class="{clase}">', msg_prefix=nombre)
+            self.assertContains(r, 'core/css/temas.css', msg_prefix=nombre)
+
+    def test_ir_a_otra_area_no_repite_la_actual(self):
+        for area in ('cobranzas', 'software', 'internet'):
+            r = self.client.get(reverse(f'{area}:index'))
+            html = r.content.decode()
+            bloque = html[html.index('class="otras-areas"'):html.index('</nav>', html.index('class="otras-areas"'))]
+            self.assertIn(reverse('core:gestion_clientes'), bloque)
+            self.assertNotIn(f'otras-areas__link--{area}', bloque)
+            otras = {'cobranzas', 'software', 'internet'} - {area}
+            for o in otras:
+                self.assertIn(f'otras-areas__link--{o}', bloque)

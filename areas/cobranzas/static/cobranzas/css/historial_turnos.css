@@ -46,8 +46,8 @@
 }
 
 .filtro-input:focus {
-    border-color: rgba(232,92,13,0.5);
-    box-shadow: 0 0 0 3px rgba(232,92,13,0.1);
+    border-color: rgba(var(--acento-rgb),0.5);
+    box-shadow: 0 0 0 3px rgba(var(--acento-rgb),0.1);
     background: #fff;
 }
 
@@ -76,7 +76,7 @@
 }
 
 .filtro-check-group input[type="checkbox"] {
-    accent-color: #E85C0D;
+    accent-color: var(--acento);
     width: 15px;
     height: 15px;
     margin: 0;
@@ -91,7 +91,7 @@
 }
 
 .btn-filtrar-avanzado {
-    background: #E85C0D;
+    background: var(--acento);
     border: none;
     color: white;
     padding: 0.5rem 1.3rem;
@@ -103,7 +103,7 @@
 }
 
 .btn-filtrar-avanzado:hover {
-    background: #c44a0a;
+    background: var(--acento-osc);
     transform: translateY(-1px);
 }
 
@@ -183,7 +183,7 @@
 }
 
 .tabla-base tr:hover td {
-    background: #fef9f2;
+    background: var(--acento-suave);
 }
 
 /* ─── Resaltado de diferencias ───────────────────────────── */
@@ -466,9 +466,9 @@
     transition: all 0.15s;
 }
 .btn-volver:hover {
-    border-color: #E85C0D;
-    color: #E85C0D;
-    background: rgba(232,92,13,0.04);
+    border-color: var(--acento);
+    color: var(--acento);
+    background: rgba(var(--acento-rgb),0.04);
 }
 
 /* ─── Ajustes responsive ─────────────────────────────────── */

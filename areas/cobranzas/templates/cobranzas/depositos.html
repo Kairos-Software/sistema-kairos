@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261228-1-t">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -518,13 +518,13 @@
     cursor: pointer;
     transition: border-color .15s, background .15s;
 }
-.dep-entidad-btn:hover        { border-color: var(--accent, #E85C0D); background: var(--surface, #fff); }
-.dep-entidad-activa           { border-color: var(--accent, #E85C0D) !important; background: var(--surface, #fff) !important; }
+.dep-entidad-btn:hover        { border-color: var(--accent, var(--acento)); background: var(--surface, #fff); }
+.dep-entidad-activa           { border-color: var(--accent, var(--acento)) !important; background: var(--surface, #fff) !important; }
 .dep-entidad-icono            { font-size: 1.6rem; }
 .dep-entidad-nombre           { font-weight: 700; font-size: .95rem; color: var(--text-primary, #111); }
-.dep-entidad-total            { font-size: 1.05rem; font-weight: 600; color: var(--accent, #E85C0D); }
+.dep-entidad-total            { font-size: 1.05rem; font-weight: 600; color: var(--accent, var(--acento)); }
 .dep-entidad-cant             { font-size: .78rem; color: var(--text-muted, #888); }
-.dep-entidad-label-activa     { color: var(--accent, #E85C0D); }
+.dep-entidad-label-activa     { color: var(--accent, var(--acento)); }
 
 /* ── Pill de pendiente/a favor en el selector de entidad ── */
 .dep-pendiente-pill {
@@ -557,12 +557,12 @@
     font-family: inherit;
 }
 .dep-input:focus {
-    border-color: var(--accent, #E85C0D);
-    box-shadow: 0 0 0 3px rgba(232,92,13,.12);
+    border-color: var(--accent, var(--acento));
+    box-shadow: 0 0 0 3px rgba(var(--acento-rgb),.12);
 }
 .dep-textarea  { resize: vertical; min-height: 72px; }
 .dep-input-money { display: flex; align-items: center; border: 1.5px solid var(--border, #d1d5db); border-radius: 7px; background: var(--surface, #fff); overflow: hidden; transition: border-color .15s, box-shadow .15s; }
-.dep-input-money:focus-within { border-color: var(--accent, #E85C0D); box-shadow: 0 0 0 3px rgba(232,92,13,.12); }
+.dep-input-money:focus-within { border-color: var(--accent, var(--acento)); box-shadow: 0 0 0 3px rgba(var(--acento-rgb),.12); }
 .dep-signo { padding: 0 .5rem 0 .75rem; color: var(--text-muted, #6b7280); font-weight: 600; }
 .dep-input-num { border: none !important; box-shadow: none !important; padding-left: 0; }
 .dep-input-num:focus { border: none !important; box-shadow: none !important; }
@@ -588,7 +588,7 @@
 .dep-mensaje-item  { display: flex; flex-direction: column; gap: .15rem; }
 .dep-mensaje-label { font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: var(--text-muted, #888); }
 .dep-mensaje-valor { font-size: 1.05rem; font-weight: 700; color: var(--text-primary, #111); }
-.dep-mensaje-neto    { color: var(--accent, #E85C0D); }
+.dep-mensaje-neto    { color: var(--accent, var(--acento)); }
 .dep-mensaje-periodo { font-size: .88rem; font-weight: 600; }
 
 /* ── Resultado en vivo (mientras se escribe el monto) ── */
@@ -619,12 +619,12 @@
     border-bottom: 1px solid var(--border, #eee);
 }
 .dep-pendiente-fila:last-child { border-bottom: none; }
-.dep-pendiente-fila input[type="checkbox"] { accent-color: var(--accent, #E85C0D); cursor: pointer; width: 15px; height: 15px; }
+.dep-pendiente-fila input[type="checkbox"] { accent-color: var(--accent, var(--acento)); cursor: pointer; width: 15px; height: 15px; }
 .dep-pendiente-fecha { flex: 1; }
 .dep-pendiente-monto { font-weight: 600; }
 .dep-pendientes-vacio { text-align: center; color: var(--text-muted, #888); font-size: .85rem; padding: .5rem 0; margin: 0; }
 .dep-pendientes-acciones { display: flex; gap: .8rem; margin-top: .35rem; }
-.dep-pendientes-link { font-size: .78rem; color: var(--accent, #E85C0D); cursor: pointer; background: none; border: none; padding: 0; text-decoration: underline; }
+.dep-pendientes-link { font-size: .78rem; color: var(--accent, var(--acento)); cursor: pointer; background: none; border: none; padding: 0; text-decoration: underline; }
 
 @media (max-width: 900px) {
     .dep-mensajes-clave { grid-template-columns: 1fr 1fr; }
@@ -647,17 +647,17 @@
     display: flex; align-items: center; gap: .35rem;
     margin-top: .4rem;
     padding: .3rem .65rem;
-    background: rgba(232,92,13,.08);
-    border: 1.5px solid rgba(232,92,13,.35);
+    background: rgba(var(--acento-rgb),.08);
+    border: 1.5px solid rgba(var(--acento-rgb),.35);
     border-radius: 7px;
-    color: #E85C0D;
+    color: var(--acento);
     font-size: .78rem;
     font-weight: 600;
     cursor: pointer;
     transition: all .15s;
     width: fit-content;
 }
-.btn-usar-saldo:hover { background: rgba(232,92,13,.18); border-color: #E85C0D; }
+.btn-usar-saldo:hover { background: rgba(var(--acento-rgb),.18); border-color: var(--acento); }
 
 /* ── Fila de "usos del saldo a favor" ── */
 .btn-eliminar-uso {

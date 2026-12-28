@@ -5,8 +5,8 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}">
-<link rel="stylesheet" href="{% static 'cobranzas/css/historial_turnos.css' %}">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261228-1-t">
+<link rel="stylesheet" href="{% static 'cobranzas/css/historial_turnos.css' %}?v=20261228-1-t">
 <style>
 .hist-nota-canales {
     margin: .6rem 0 0; padding: .55rem .8rem;
@@ -14,7 +14,7 @@
     font-size: .8rem; color: #666; line-height: 1.45;
 }
 .hist-nota-canales strong { color: #333; }
-.hist-nota-canales a { color: #E85C0D; font-weight: 600; }
+.hist-nota-canales a { color: var(--acento); font-weight: 600; }
 </style>
 {% endblock %}
 
@@ -117,7 +117,7 @@
                 {% if user.is_staff or user.is_superuser %}
                 <th style="width:36px;">
                     <input type="checkbox" id="checkTodos" title="Seleccionar todos"
-                           style="accent-color:#E85C0D;cursor:pointer;width:15px;height:15px;">
+                           style="accent-color:var(--acento);cursor:pointer;width:15px;height:15px;">
                 </th>
                 {% endif %}
                 <th>#</th>
@@ -151,7 +151,7 @@
                 {% if user.is_staff or user.is_superuser %}
                 <td>
                     <input type="checkbox" class="check-item" data-id="{{ t.pk }}"
-                           style="accent-color:#E85C0D;cursor:pointer;width:15px;height:15px;">
+                           style="accent-color:var(--acento);cursor:pointer;width:15px;height:15px;">
                 </td>
                 {% endif %}
                 <td><strong>#{{ t.numero }}</strong></td>

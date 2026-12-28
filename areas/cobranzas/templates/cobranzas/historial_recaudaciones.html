@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261228-1-t">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -90,7 +90,7 @@
                 {% if user.is_staff or user.is_superuser %}
                 <th style="width:36px;">
                     <input type="checkbox" id="checkTodos" title="Seleccionar todos"
-                           style="accent-color:#E85C0D;cursor:pointer;width:15px;height:15px;">
+                           style="accent-color:var(--acento);cursor:pointer;width:15px;height:15px;">
                 </th>
                 {% endif %}
                 <th>#</th>
@@ -109,7 +109,7 @@
                 {% if user.is_staff or user.is_superuser %}
                 <td>
                     <input type="checkbox" class="check-item" data-id="{{ r.pk }}"
-                           style="accent-color:#E85C0D;cursor:pointer;width:15px;height:15px;">
+                           style="accent-color:var(--acento);cursor:pointer;width:15px;height:15px;">
                 </td>
                 {% endif %}
                 <td><strong>#{{ r.pk }}</strong></td>

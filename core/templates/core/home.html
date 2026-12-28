@@ -31,6 +31,12 @@
 </div>
 
 <p class="section-label">Módulos disponibles</p>
+<p class="home-areas-ayuda" aria-label="Color de cada área">
+    <span><i style="background:#E85C0D"></i>General</span>
+    <span><i style="background:#0d9488"></i>Cobranzas</span>
+    <span><i style="background:#7c3aed"></i>Software</span>
+    <span><i style="background:#2563eb"></i>Internet</span>
+</p>
 <div class="home-cards">
 
     <!-- USUARIOS -->
@@ -60,7 +66,7 @@
     </a>
 
     <!-- COBRANZAS -->
-    <a href="{% url 'cobranzas:index' %}" class="home-module-card">
+    <a href="{% url 'cobranzas:index' %}" class="home-module-card home-module-card--cobranzas">
         <div class="card-canvas-area">
             <div id="canvas-cobranzas" style="width:100%;height:100%;"></div>
             <i class="bi bi-cash-coin card-icono-movil" aria-hidden="true"></i>
@@ -73,7 +79,7 @@
     </a>
 
     <!-- SOFTWARE -->
-    <a href="{% url 'software:index' %}" class="home-module-card">
+    <a href="{% url 'software:index' %}" class="home-module-card home-module-card--software">
         <div class="card-canvas-area">
             <div id="canvas-software" style="width:100%;height:100%;"></div>
             <i class="bi bi-code-slash card-icono-movil" aria-hidden="true"></i>
@@ -86,7 +92,7 @@
     </a>
 
     <!-- INTERNET -->
-    <a href="{% url 'internet:index' %}" class="home-module-card">
+    <a href="{% url 'internet:index' %}" class="home-module-card home-module-card--internet">
         <div class="card-canvas-area">
             <div id="canvas-internet" style="width:100%;height:100%;"></div>
             <i class="bi bi-wifi card-icono-movil" aria-hidden="true"></i>

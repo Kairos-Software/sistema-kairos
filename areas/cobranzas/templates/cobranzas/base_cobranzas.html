@@ -5,10 +5,10 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/cobranzas.css' %}?v=20260828-4">
-<link rel="stylesheet" href="{% static 'cobranzas/css/contador_billetes.css' %}">
-<link rel="stylesheet" href="{% static 'cobranzas/css/cobranzas_estados.css' %}">
-<link rel="stylesheet" href="{% static 'cobranzas/css/vuelto.css' %}">
+<link rel="stylesheet" href="{% static 'cobranzas/css/cobranzas.css' %}?v=20261228-1-t">
+<link rel="stylesheet" href="{% static 'cobranzas/css/contador_billetes.css' %}?v=20261228-1-t">
+<link rel="stylesheet" href="{% static 'cobranzas/css/cobranzas_estados.css' %}?v=20261228-1-t">
+<link rel="stylesheet" href="{% static 'cobranzas/css/vuelto.css' %}?v=20261228-1-t">
 {% endblock %}
 
 {% block content %}
@@ -87,7 +87,7 @@
                                 <rect x="3" y="5" width="14" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
                                 <path d="M7 5V4a1 1 0 011-1h4a1 1 0 011 1v1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
                                 <path d="M7 10h6M7 13h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                                <circle cx="15.5" cy="15.5" r="3.5" fill="#E85C0D"/>
+                                <circle cx="15.5" cy="15.5" r="3.5" style="fill:var(--acento)"/>
                                 <path d="M14.5 15.5h2M15.5 14.5v2" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>
                             </svg>
                         </span>
@@ -205,6 +205,8 @@
                 </li>
             </ul>
         </nav>
+
+        {% include 'core/_otras_areas.html' with actual='cobranzas' %}
 
         <div class="sidebar-footer">
             <div class="sidebar-user-pill">

@@ -1,0 +1,324 @@
+/* ═══════════════════════════════════════════════════════════════════
+   TEMAS POR ÁREA — Grupo Kairos
+   Una sola empresa (logo, barra superior oscura, tipografías, tamaños y
+   componentes iguales en todo el sistema) y una identidad por área:
+
+     General   (Inicio, Usuarios, Clientes)  naranja Kairos — la marca
+     Cobranzas                                 verde azulado — finanzas
+     Software                                  violeta — desarrollo
+     Internet                                  azul eléctrico — red
+
+   El <body> lleva la clase tema-<área> (base.html, según la URL). Los CSS
+   de cada área usan var(--acento…) en lugar de colores fijos; los colores
+   con significado (verde = pagado/al día, rojo = error, ámbar = aviso) no
+   cambian entre áreas para que se lean igual en todo el sistema.
+   ═══════════════════════════════════════════════════════════════════ */
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap');
+
+:root,
+.tema-core {
+    --acento: #E85C0D;
+    --acento-rgb: 232, 92, 13;
+    --acento-osc: #c94e0a;
+    --acento-2: #ff7a29;
+    --acento-claro: #ff8c42;
+    --acento-suave: #fff5ef;
+    --acento-borde: #ffd0c0;
+    --tinta: #111111;          /* fondo del menú lateral */
+    --tinta-2: #181818;
+    --tinta-linea: #232323;
+    --patron: none;            /* textura del fondo del área */
+    --accent: var(--acento);   /* alias usado por Depósitos / Recaudaciones */
+}
+
+.tema-cobranzas {
+    --acento: #0d9488;
+    --acento-rgb: 13, 148, 136;
+    --acento-osc: #0f766e;
+    --acento-2: #14b8a6;
+    --acento-claro: #2dd4bf;
+    --acento-suave: #effcf9;
+    --acento-borde: #b4ebe2;
+    --dorado: #e3b341;
+    --tinta: #06110f;
+    --tinta-2: #0b1d19;
+    --tinta-linea: #14302a;
+    /* renglones de libro contable */
+    --patron: repeating-linear-gradient(0deg, rgba(13, 148, 136, .045) 0 1px, transparent 1px 28px);
+}
+
+.tema-software {
+    --acento: #7c3aed;
+    --acento-rgb: 124, 58, 237;
+    --acento-osc: #6d28d9;
+    --acento-2: #8b5cf6;
+    --acento-claro: #a78bfa;
+    --acento-suave: #f5f1ff;
+    --acento-borde: #dccffd;
+    --tinta: #0b0918;
+    --tinta-2: #141030;
+    --tinta-linea: #231c46;
+    /* grilla de editor de código */
+    --patron: linear-gradient(rgba(124, 58, 237, .05) 1px, transparent 1px) 0 0 / 26px 26px,
+              linear-gradient(90deg, rgba(124, 58, 237, .05) 1px, transparent 1px) 0 0 / 26px 26px;
+}
+
+.tema-internet {
+    --acento: #2563eb;
+    --acento-rgb: 37, 99, 235;
+    --acento-osc: #1d4ed8;
+    --acento-2: #0ea5e9;
+    --acento-claro: #60a5fa;
+    --acento-suave: #eff5ff;
+    --acento-borde: #c6d7fb;
+    --tinta: #050c18;
+    --tinta-2: #0a1830;
+    --tinta-linea: #14274a;
+    --patron: none;            /* Internet ya trae su grilla de red */
+    /* la paleta propia de Internet toma el acento del tema */
+    --net-orange: var(--acento);
+    --net-orange-2: var(--acento-2);
+}
+
+/* ── Marca común con el color del área ───────────────────────────── */
+.gk-navbar { border-bottom-color: var(--acento) !important; box-shadow: 0 2px 20px rgba(var(--acento-rgb), .22) !important; }
+.gk-navbar .nav-link.active { background: rgba(var(--acento-rgb), .18); box-shadow: inset 0 -2px 0 var(--acento); }
+.gk-navbar .dropdown-item.active,
+.gk-navbar .dropdown-item:active { background: rgba(var(--acento-rgb), .32); }
+::selection { background: rgba(var(--acento-rgb), .22); }
+* { scrollbar-color: var(--acento) transparent; }
+::-webkit-scrollbar-thumb { background: var(--acento); }
+:focus-visible { outline-color: var(--acento); }
+.form-control:focus,
+.form-select:focus {
+    border-color: rgba(var(--acento-rgb), .55);
+    box-shadow: 0 0 0 .22rem rgba(var(--acento-rgb), .16);
+}
+.form-check-input:checked { background-color: var(--acento); border-color: var(--acento); }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--acento); }
+
+/* Fondo del área con su textura (detrás de todo el contenido) */
+.tema-cobranzas .cobranzas-layout { background: var(--patron), #eef4f2; }
+.tema-software .software-layout { background: var(--patron), #f2f1f8; }
+
+/* ── Menú lateral del área: tinta propia + emblema ─────────────────── */
+.app-main--area [data-sidebar] {
+    background:
+        radial-gradient(140% 70% at 0% 0%, rgba(var(--acento-rgb), .16), transparent 55%),
+        linear-gradient(180deg, var(--tinta) 0%, var(--tinta-2) 100%) !important;
+    border-right: 1px solid var(--tinta-linea) !important;
+}
+.app-main--area [data-sidebar] .sidebar-header,
+.app-main--area [data-sidebar] .sidebar-footer { border-color: var(--tinta-linea) !important; }
+.app-main--area [data-sidebar] .sidebar-header h5 { letter-spacing: 2.5px; }
+.app-main--area [data-sidebar] .sidebar-header h5::after {
+    content: '';
+    display: block;
+    width: 34px;
+    height: 3px;
+    margin-top: .45rem;
+    background: linear-gradient(90deg, var(--acento), var(--acento-claro));
+    border-radius: 3px;
+}
+.app-main--area [data-sidebar] .sidebar-version { color: rgba(255, 255, 255, .38) !important; }
+.app-main--area [data-sidebar] .sidebar-nav a { color: rgba(255, 255, 255, .62); }
+.app-main--area [data-sidebar] .sidebar-nav a:hover:not(.disabled-link) { color: #fff; background: rgba(255, 255, 255, .06); }
+.app-main--area [data-sidebar] .sidebar-nav a.active {
+    color: #fff !important;
+    background: linear-gradient(90deg, rgba(var(--acento-rgb), .38), rgba(var(--acento-rgb), .1)) !important;
+    box-shadow: inset 0 0 0 1px rgba(var(--acento-rgb), .45);
+}
+.app-main--area [data-sidebar] .sidebar-nav a.active::before { background: var(--acento-claro) !important; }
+.app-main--area [data-sidebar] .sidebar-nav a.active .nav-icon { color: var(--acento-claro); }
+.app-main--area [data-sidebar] .sidebar-user-pill { border-color: var(--tinta-linea) !important; background: rgba(255, 255, 255, .04) !important; }
+.app-main--area [data-sidebar] .user-avatar-mini { background: linear-gradient(135deg, var(--acento), var(--acento-osc)) !important; }
+
+/* ── Ir a otra área (pie del menú lateral) ──────────────────────────── */
+.otras-areas {
+    margin: .25rem .75rem .25rem;
+    padding: .8rem .7rem .7rem;
+    background: rgba(255, 255, 255, .03);
+    border: 1px solid var(--tinta-linea);
+    border-radius: 12px;
+}
+.otras-areas__titulo {
+    display: block;
+    margin: 0 0 .55rem .15rem;
+    color: rgba(255, 255, 255, .42);
+    font-size: .6rem;
+    font-weight: 800;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+.otras-areas__lista { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.otras-areas__link {
+    --c: var(--gk-orange);
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    min-height: 38px;
+    padding: .35rem .55rem;
+    color: rgba(255, 255, 255, .78);
+    font-size: .74rem;
+    font-weight: 700;
+    text-decoration: none;
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid transparent;
+    border-radius: 9px;
+    transition: border-color .15s, background .15s, color .15s;
+}
+.otras-areas__link i { color: var(--c); font-size: .95rem; }
+.otras-areas__link:hover { color: #fff; border-color: var(--c); background: rgba(255, 255, 255, .07); }
+.otras-areas__link--cobranzas { --c: #2dd4bf; }
+.otras-areas__link--software { --c: #a78bfa; }
+.otras-areas__link--internet { --c: #60a5fa; }
+.otras-areas__link--clientes { --c: #ff8c42; }
+
+/* ── Encabezados de página: el título lleva el color del área ──────── */
+.tema-cobranzas .page-header h1 span,
+.tema-software .page-header h1 span { color: var(--acento) !important; }
+
+/* ── Software: cifras y códigos en tipografía monoespaciada ────────── */
+.tema-software .software-home-card strong,
+.tema-software code,
+.tema-software .mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    letter-spacing: -.02em;
+}
+
+/* ── Cobranzas: importes con detalle dorado en los indicadores ─────── */
+.tema-cobranzas .sidebar-module-tag { color: var(--acento-claro) !important; }
+
+/* ── Barra del área (celular/tablet) y tablas en tarjeta ───────────── */
+.area-sidebar-toggle {
+    background:
+        linear-gradient(90deg, rgba(var(--acento-rgb), .22), transparent 70%),
+        rgba(14, 14, 16, .97) !important;
+}
+.area-bar__icono { color: var(--acento-claro); background: rgba(var(--acento-rgb), .18); border-color: rgba(var(--acento-rgb), .45); }
+.area-bar__texto small { color: var(--acento-claro); }
+.area-sidebar-toggle[aria-expanded="true"] .area-bar__accion { background: var(--acento); border-color: var(--acento); }
+.responsive-card-table.modo-tarjetas tbody tr { border-left-color: var(--acento) !important; }
+
+/* Etiqueta del área en el botón "Menú" de la barra superior */
+.gk-menu-toggler { border-color: rgba(var(--acento-rgb), .7); background: rgba(var(--acento-rgb), .14); }
+.gk-menu-toggler i { color: var(--acento-claro); }
+.tema-cobranzas .gk-menu-toggler__area,
+.tema-software .gk-menu-toggler__area,
+.tema-internet .gk-menu-toggler__area { color: #fff; background: rgba(var(--acento-rgb), .45); }
+
+/* ── Inicio: cada módulo con el color de su área ───────────────────── */
+.home-module-card { --mod: var(--gk-orange); --mod-rgb: 232, 92, 13; }
+.home-module-card--cobranzas { --mod: #0d9488; --mod-rgb: 13, 148, 136; }
+.home-module-card--software { --mod: #7c3aed; --mod-rgb: 124, 58, 237; }
+.home-module-card--internet { --mod: #2563eb; --mod-rgb: 37, 99, 235; }
+.home-module-card::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--mod);
+    opacity: .85;
+}
+.home-module-card:hover {
+    border-color: rgba(var(--mod-rgb), .45) !important;
+    box-shadow: 0 16px 40px rgba(var(--mod-rgb), .16), 0 3px 12px rgba(0, 0, 0, .08) !important;
+}
+.home-module-card h5 .card-arrow { color: var(--mod) !important; }
+.home-module-card .card-module-badge { border-color: rgba(var(--mod-rgb), .55) !important; color: #fff !important; background: rgba(var(--mod-rgb), .35) !important; }
+.home-module-card .card-icono-movil { color: var(--mod) !important; filter: drop-shadow(0 0 10px rgba(var(--mod-rgb), .55)) !important; }
+.home-module-card--cobranzas .card-icono-movil { color: #2dd4bf !important; }
+.home-module-card--software .card-icono-movil { color: #a78bfa !important; }
+.home-module-card--internet .card-icono-movil { color: #60a5fa !important; }
+.home-areas-ayuda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    margin: .1rem 0 1rem;
+    color: #6b6f7b;
+    font-size: .8rem;
+}
+.home-areas-ayuda span { display: inline-flex; align-items: center; gap: .4rem; }
+.home-areas-ayuda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+
+/* Colores de las áreas en el menú general */
+.gk-area-tile--cobranzas { --tile: #2dd4bf !important; }
+.gk-area-tile--software { --tile: #a78bfa !important; }
+.gk-area-tile--internet { --tile: #60a5fa !important; }
+
+/* ── Encabezado "hero" de cada pantalla de Cobranzas y Software ───────
+   Misma estructura que el de Internet: banda oscura con la tinta del área,
+   brillo del acento y botones translúcidos. */
+.tema-cobranzas .cobranzas-main > .page-header,
+.tema-software .software-main > .page-header {
+    position: relative;
+    overflow: hidden;
+    align-items: center;
+    padding: 1.3rem 1.5rem;
+    color: #fff;
+    background:
+        radial-gradient(120% 180% at 100% 0%, rgba(var(--acento-rgb), .42), transparent 55%),
+        linear-gradient(135deg, var(--tinta) 0%, var(--tinta-2) 100%);
+    border: 1px solid var(--tinta-linea);
+    border-radius: 18px;
+    box-shadow: 0 18px 40px -26px rgba(var(--acento-rgb), .9);
+}
+.tema-cobranzas .cobranzas-main > .page-header::after,
+.tema-software .software-main > .page-header::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--patron);
+    opacity: .9;
+}
+.tema-software .software-main > .page-header::after {
+    background: linear-gradient(rgba(167, 139, 250, .08) 1px, transparent 1px) 0 0 / 22px 22px,
+                linear-gradient(90deg, rgba(167, 139, 250, .08) 1px, transparent 1px) 0 0 / 22px 22px;
+}
+.tema-cobranzas .cobranzas-main > .page-header::after {
+    background: repeating-linear-gradient(0deg, rgba(45, 212, 191, .07) 0 1px, transparent 1px 22px);
+}
+.tema-cobranzas .cobranzas-main > .page-header > *,
+.tema-software .software-main > .page-header > * { position: relative; z-index: 1; }
+.tema-cobranzas .cobranzas-main > .page-header h1,
+.tema-software .software-main > .page-header h1 { color: #fff; }
+.tema-cobranzas .cobranzas-main > .page-header h1 span,
+.tema-software .software-main > .page-header h1 span { color: var(--acento-claro) !important; }
+.tema-cobranzas .cobranzas-main > .page-header .page-subtitle,
+.tema-software .software-main > .page-header .page-subtitle { color: rgba(255, 255, 255, .62); }
+.tema-cobranzas .cobranzas-main > .page-header :is(.btn-volver, .btn-historial),
+.tema-software .software-main > .page-header :is(.btn-volver, .btn-historial) {
+    color: #eef0f5 !important;
+    background: rgba(255, 255, 255, .08) !important;
+    border: 1px solid rgba(255, 255, 255, .2) !important;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+.tema-cobranzas .cobranzas-main > .page-header :is(.btn-volver, .btn-historial):hover,
+.tema-software .software-main > .page-header :is(.btn-volver, .btn-historial):hover {
+    color: #fff !important;
+    background: rgba(var(--acento-rgb), .35) !important;
+    border-color: var(--acento-claro) !important;
+}
+.tema-cobranzas .cobranzas-main > .page-header a:not([class]),
+.tema-software .software-main > .page-header a:not([class]) { color: var(--acento-claro); }
+
+/* Indicadores de Software: línea de acento y brillo al pasar el mouse */
+.tema-software .software-home-card { position: relative; overflow: hidden; border-top: 3px solid var(--acento) !important; }
+.tema-software .software-home-card strong { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 1.9rem; }
+.tema-software .software-home-card:hover { border-color: var(--acento-borde) !important; box-shadow: 0 14px 30px -18px rgba(var(--acento-rgb), .7) !important; }
+
+/* Botón principal de cada área con degradé de su acento */
+.tema-cobranzas .btn-nuevo,
+.tema-software .btn-nuevo {
+    background: linear-gradient(135deg, var(--acento), var(--acento-2)) !important;
+    box-shadow: 0 8px 18px -10px rgba(var(--acento-rgb), .9);
+}
+
+/* El menú lateral es una columna de alto fijo: sus bloques no se achican
+   (si no entran, el menú scrollea) — si no, el encabezado se aplastaba. */
+.app-main--area [data-sidebar] > * { flex-shrink: 0; }
+.app-main--area [data-sidebar] > .sidebar-nav { flex: 1 0 auto; }

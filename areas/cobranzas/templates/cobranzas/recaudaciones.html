@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261228-1-t">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -445,13 +445,13 @@
     text-decoration: none; /* para cuando es <a> */
     color: inherit;        /* para cuando es <a> */
 }
-.dep-entidad-btn:hover   { border-color: var(--accent, #E85C0D); background: var(--surface, #fff); }
-.dep-entidad-activa      { border-color: var(--accent, #E85C0D) !important; background: var(--surface, #fff) !important; }
+.dep-entidad-btn:hover   { border-color: var(--accent, var(--acento)); background: var(--surface, #fff); }
+.dep-entidad-activa      { border-color: var(--accent, var(--acento)) !important; background: var(--surface, #fff) !important; }
 .dep-entidad-icono       { font-size: 1.6rem; }
 .dep-entidad-nombre      { font-weight: 700; font-size: .95rem; color: var(--text-primary, #111); }
-.dep-entidad-recaudado   { font-size: 1.05rem; font-weight: 600; color: var(--accent, #E85C0D); }
+.dep-entidad-recaudado   { font-size: 1.05rem; font-weight: 600; color: var(--accent, var(--acento)); }
 .dep-entidad-sub         { font-size: .78rem; color: var(--text-muted, #888); }
-.dep-entidad-label-activa { color: var(--accent, #E85C0D); }
+.dep-entidad-label-activa { color: var(--accent, var(--acento)); }
 
 /* ── Pill de pendiente ── */
 .dep-pendiente-pill {
@@ -481,14 +481,14 @@
 .rec-balance-label { font-size: .78rem; color: var(--text-muted, #888); font-weight: 500; }
 .rec-balance-valor { font-size: 1.3rem; font-weight: 700; color: var(--text-primary, #111); }
 .rec-depositado    { color: #16a34a; }
-.rec-balance-pendiente .rec-balance-valor { color: var(--accent, #E85C0D); }
+.rec-balance-pendiente .rec-balance-valor { color: var(--accent, var(--acento)); }
 .rec-balance-favor .rec-balance-valor { color: #1e40af; }
 .rec-balance-favor-vacio .rec-balance-valor { color: var(--text-muted, #888); }
 .rec-balance-hint {
     margin-top: .8rem; font-size: .8rem;
     color: var(--text-muted, #888);
 }
-.rec-balance-hint a { color: var(--accent, #E85C0D); }
+.rec-balance-hint a { color: var(--accent, var(--acento)); }
 
 /* ── Form grid ── */
 .dep-form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .8rem 1.2rem; }
@@ -499,14 +499,14 @@
     font-size: .9rem; outline: none; transition: border-color .15s, box-shadow .15s;
     box-sizing: border-box; font-family: inherit;
 }
-.dep-input:focus { border-color: var(--accent, #E85C0D); box-shadow: 0 0 0 3px rgba(232,92,13,.12); }
+.dep-input:focus { border-color: var(--accent, var(--acento)); box-shadow: 0 0 0 3px rgba(var(--acento-rgb),.12); }
 .dep-input-money {
     display: flex; align-items: center;
     border: 1.5px solid var(--border, #d1d5db); border-radius: 7px;
     background: var(--surface, #fff); overflow: hidden;
     transition: border-color .15s, box-shadow .15s;
 }
-.dep-input-money:focus-within { border-color: var(--accent, #E85C0D); box-shadow: 0 0 0 3px rgba(232,92,13,.12); }
+.dep-input-money:focus-within { border-color: var(--accent, var(--acento)); box-shadow: 0 0 0 3px rgba(var(--acento-rgb),.12); }
 .dep-signo  { padding: 0 .5rem 0 .75rem; color: var(--text-muted, #6b7280); font-weight: 600; }
 .dep-input-num { border: none !important; box-shadow: none !important; padding-left: 0; }
 
@@ -518,8 +518,8 @@
 .rec-acciones-cell { display: flex; gap: .4rem; }
 #btnCancelarEdicion { cursor: pointer; }
 #cardFormulario.rec-form-editando {
-    border: 1.5px solid var(--accent, #E85C0D);
-    box-shadow: 0 0 0 3px rgba(232,92,13,.1);
+    border: 1.5px solid var(--accent, var(--acento));
+    box-shadow: 0 0 0 3px rgba(var(--acento-rgb),.1);
 }
 
 /* ── Alerta warn ── */
@@ -542,7 +542,7 @@
     color: #6b7280;
     margin-bottom: .5rem;
 }
-.rec-sistema-head strong { color: var(--accent, #E85C0D); }
+.rec-sistema-head strong { color: var(--accent, var(--acento)); }
 .rec-sistema-nums {
     display: flex;
     flex-wrap: wrap;
@@ -559,7 +559,7 @@
     line-height: 1.4;
 }
 .rec-sistema-nums small { font-size: .7rem; color: #9ca3af; }
-.rec-sistema-principal strong { font-size: 1.1rem; color: var(--accent, #E85C0D); }
+.rec-sistema-principal strong { font-size: 1.1rem; color: var(--accent, var(--acento)); }
 .rec-sistema-excluido strong { color: #9ca3af; text-decoration: line-through; text-decoration-thickness: 1px; }
 .rec-sistema-mixto {
     margin: .55rem 0 0;
@@ -572,12 +572,12 @@
     margin-top: .5rem;
     font-size: .8rem;
     font-weight: 600;
-    color: var(--accent, #E85C0D);
+    color: var(--accent, var(--acento));
 }
-.rec-sistema-link:focus-visible { outline: 3px solid var(--accent, #E85C0D); outline-offset: 2px; border-radius: 3px; }
+.rec-sistema-link:focus-visible { outline: 3px solid var(--accent, var(--acento)); outline-offset: 2px; border-radius: 3px; }
 
 .rec-sistema-comision strong { color: #b91c1c; }
-.rec-sistema-redondeo { color: var(--accent, #E85C0D) !important; }
+.rec-sistema-redondeo { color: var(--accent, var(--acento)) !important; }
 
 /* ── Boletas del día (revisión contra el listado de la plataforma) ── */
 .rec-sistema-acciones {
@@ -587,12 +587,12 @@
 .rec-sistema-acciones .rec-sistema-link { margin-top: 0; }
 .rec-bol-toggle {
     min-height: 38px; padding: .35rem .9rem;
-    border: 1.5px solid var(--accent, #E85C0D); border-radius: 8px;
-    background: #fff; color: var(--accent, #E85C0D);
+    border: 1.5px solid var(--accent, var(--acento)); border-radius: 8px;
+    background: #fff; color: var(--accent, var(--acento));
     font-size: .84rem; font-weight: 700; cursor: pointer;
 }
-.rec-bol-toggle:hover, .rec-bol-toggle[aria-expanded="true"] { background: var(--accent, #E85C0D); color: #fff; }
-.rec-bol-toggle:focus-visible { outline: 3px solid var(--accent, #E85C0D); outline-offset: 2px; }
+.rec-bol-toggle:hover, .rec-bol-toggle[aria-expanded="true"] { background: var(--accent, var(--acento)); color: #fff; }
+.rec-bol-toggle:focus-visible { outline: 3px solid var(--accent, var(--acento)); outline-offset: 2px; }
 .rec-bol-panel { margin-top: .75rem; border-top: 1px dashed #d1d5db; padding-top: .7rem; }
 .rec-bol-ayuda { margin: 0 0 .6rem; font-size: .8rem; line-height: 1.45; color: #4b5563; }
 .rec-bol-lista { display: flex; flex-direction: column; gap: .45rem; }
@@ -601,7 +601,7 @@
     display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; align-items: center;
     padding: .55rem .7rem; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff;
 }
-.rec-bol-fila.rec-bol-cambiada { border-color: var(--accent, #E85C0D); box-shadow: 0 0 0 1px var(--accent, #E85C0D) inset; }
+.rec-bol-fila.rec-bol-cambiada { border-color: var(--accent, var(--acento)); box-shadow: 0 0 0 1px var(--accent, var(--acento)) inset; }
 .rec-bol-nodecl { background: #f9fafb; }
 .rec-bol-top { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; }
 .rec-bol-hora { font-size: .76rem; color: #6b7280; font-variant-numeric: tabular-nums; }
@@ -623,11 +623,11 @@
 .rec-bol-real { display: flex; flex-direction: column; gap: 2px; margin: 0; width: 150px; }
 .rec-bol-real .dep-input { min-height: 38px; }
 .rec-bol-real .dep-input-num:focus { outline: none; }
-.rec-bol-real .dep-input-money:focus-within { box-shadow: 0 0 0 3px rgba(232,92,13,.45); }
+.rec-bol-real .dep-input-money:focus-within { box-shadow: 0 0 0 3px rgba(var(--acento-rgb),.45); }
 .rec-bol-real .dep-input::placeholder { color: #c4c7cc; font-style: italic; }
 .rec-bol-dif { grid-column: 1 / -1; font-size: .76rem; font-weight: 600; text-align: right; }
 .rec-bol-dif:empty { display: none; }
-.rec-bol-dif.ok  { color: var(--accent, #E85C0D); }
+.rec-bol-dif.ok  { color: var(--accent, var(--acento)); }
 .rec-bol-dif.err { color: #b91c1c; }
 .rec-bol-pie {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem;
@@ -662,8 +662,8 @@
     border: 1.5px solid #d1d5db; border-radius: 7px; background: #fff;
     font-size: .8rem; font-weight: 600; color: #374151; cursor: pointer;
 }
-.rec-comision-btn:hover, .rec-comision-btn[aria-expanded="true"] { border-color: var(--accent, #E85C0D); color: var(--accent, #E85C0D); }
-.rec-comision-btn:focus-visible { outline: 3px solid var(--accent, #E85C0D); outline-offset: 2px; }
+.rec-comision-btn:hover, .rec-comision-btn[aria-expanded="true"] { border-color: var(--accent, var(--acento)); color: var(--accent, var(--acento)); }
+.rec-comision-btn:focus-visible { outline: 3px solid var(--accent, var(--acento)); outline-offset: 2px; }
 .rec-comision-form {
     margin-top: .6rem; padding: .75rem .85rem;
     border: 1px solid #e5e7eb; border-radius: 9px; background: #fafafa;

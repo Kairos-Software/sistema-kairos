@@ -44,7 +44,7 @@
     font-size: .76rem; color: #888;
 }
 .gan-stat-desglose strong { color: #333; font-weight: 700; }
-.gan-stat-desglose .gan-redondeo { color: #E85C0D; }
+.gan-stat-desglose .gan-redondeo { color: var(--acento); }
 
 .gan-hint { margin-top: 1rem; font-size: .8rem; color: #999; line-height: 1.5; }
 
@@ -68,11 +68,11 @@
     transition: background .15s, border-color .15s;
 }
 .gan-rank-row:hover        { background: #fff; border-color: #e8e8ee; }
-.gan-rank-row.gan-persona-activa { background: #fff5ee; border-color: #E85C0D; }
+.gan-rank-row.gan-persona-activa { background: var(--acento-suave); border-color: var(--acento); }
 
 .gan-rank-avatar {
     width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
-    background: linear-gradient(135deg, #E85C0D, #c94e0a);
+    background: linear-gradient(135deg, var(--acento), var(--acento-osc));
     color: #fff; font-weight: 700; font-size: .84rem;
     display: flex; align-items: center; justify-content: center;
 }
@@ -83,7 +83,7 @@
 .gan-rank-bar-track { height: 8px; border-radius: 6px; background: #ececf2; overflow: hidden; }
 .gan-rank-bar-fill {
     height: 100%; border-radius: 6px;
-    background: linear-gradient(90deg, #E85C0D, #f2874a);
+    background: linear-gradient(90deg, var(--acento), #f2874a);
     transition: width .3s ease;
 }
 .gan-rank-datos { display: flex; align-items: baseline; gap: .5rem; justify-self: end; }
@@ -107,7 +107,7 @@
     outline: none; transition: border-color .15s, box-shadow .15s, background .15s;
 }
 .gan-input:focus {
-    border-color: rgba(232,92,13,.5); box-shadow: 0 0 0 3px rgba(232,92,13,.1); background: #fff;
+    border-color: rgba(var(--acento-rgb),.5); box-shadow: 0 0 0 3px rgba(var(--acento-rgb),.1); background: #fff;
 }
 .gan-input-money {
     display: flex; align-items: center;
@@ -116,7 +116,7 @@
     transition: border-color .15s, box-shadow .15s, background .15s;
 }
 .gan-input-money:focus-within {
-    border-color: rgba(232,92,13,.5); box-shadow: 0 0 0 3px rgba(232,92,13,.1); background: #fff;
+    border-color: rgba(var(--acento-rgb),.5); box-shadow: 0 0 0 3px rgba(var(--acento-rgb),.1); background: #fff;
 }
 .gan-signo { padding: 0 .5rem 0 .75rem; color: #999; font-weight: 700; }
 .gan-input-money .gan-input { border: none; box-shadow: none !important; background: transparent; padding-left: 0; }
