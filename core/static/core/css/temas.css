@@ -32,22 +32,27 @@
 }
 
 .tema-cobranzas {
-    /* Esmeralda + oro, estilo "banca clara": superficies claras, sin rayas
-       ni bloques oscuros grandes, texto de alto contraste. Pensado para
-       pantallas que se usan toda la jornada (caja, cobros). */
-    --acento: #047857;
-    --acento-rgb: 4, 120, 87;
-    --acento-osc: #065f46;
-    --acento-2: #059669;
-    --acento-claro: #10b981;
-    --acento-suave: #ecfdf5;
-    --acento-borde: #a7f3d0;
-    --dorado: #b7862c;
-    --dorado-suave: #fbf5e6;
-    --tinta: #ffffff;          /* menú lateral claro */
-    --tinta-2: #f4f8f6;
-    --tinta-linea: #dde8e2;
-    --patron: none;
+    /* Azul "cobro" + amarillo, la combinación que el cliente ya asocia a las
+       bocas de pago (RapiPago / Pago Fácil), con el estilo de Internet:
+       menú y encabezados en azul noche, grilla tenue y brillos.
+       --acento (azul) se usa donde hay texto blanco encima o texto sobre
+       blanco; el amarillo (--amarillo) solo para resaltar, siempre con texto
+       oscuro, así todo se lee bien. */
+    --acento: #0b4aa2;
+    --acento-rgb: 11, 74, 162;
+    --acento-osc: #08357a;
+    --acento-2: #1d63d6;
+    --acento-claro: #5b9bff;
+    --acento-suave: #eef4ff;
+    --acento-borde: #c9dafb;
+    --amarillo: #ffc400;
+    --amarillo-2: #ffd84d;
+    --amarillo-rgb: 255, 196, 0;
+    --amarillo-tinta: #1a1400;
+    --tinta: #061226;          /* azul noche del menú lateral */
+    --tinta-2: #0b1d3d;
+    --tinta-linea: #17305e;
+    --patron: radial-gradient(circle at 1px 1px, rgba(11, 74, 162, .09) 1px, transparent 0) 0 0 / 22px 22px;
 }
 
 .tema-software {
@@ -83,6 +88,10 @@
     --net-orange-2: var(--acento-2);
 }
 
+/* --accent (Depósitos / Recaudaciones) se resuelve en cada tema: si quedara
+   solo en :root heredaría el naranja ya calculado y no seguiría al área. */
+.tema-core, .tema-cobranzas, .tema-software, .tema-internet { --accent: var(--acento); }
+
 /* ── Marca común con el color del área ───────────────────────────── */
 .gk-navbar { border-bottom-color: var(--acento) !important; box-shadow: 0 2px 20px rgba(var(--acento-rgb), .22) !important; }
 .gk-navbar .nav-link.active { background: rgba(var(--acento-rgb), .18); box-shadow: inset 0 -2px 0 var(--acento); }
@@ -101,7 +110,7 @@
 input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--acento); }
 
 /* Fondo del área con su textura (detrás de todo el contenido) */
-.tema-cobranzas .cobranzas-layout { background: #f4f6f5; }
+.tema-cobranzas .cobranzas-layout { background: var(--patron), #eef2f8; }
 .tema-software .software-layout { background: var(--patron), #f2f1f8; }
 
 /* ── Menú lateral del área: tinta propia + emblema ─────────────────── */
@@ -172,7 +181,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 }
 .otras-areas__link i { color: var(--c); font-size: .95rem; }
 .otras-areas__link:hover { color: #fff; border-color: var(--c); background: rgba(255, 255, 255, .07); }
-.otras-areas__link--cobranzas { --c: #34d399; }
+.otras-areas__link--cobranzas { --c: #ffc400; }
 .otras-areas__link--software { --c: #a78bfa; }
 .otras-areas__link--internet { --c: #60a5fa; }
 .otras-areas__link--clientes { --c: #ff8c42; }
@@ -211,7 +220,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .tema-internet .gk-menu-toggler__area { color: #fff; background: rgba(var(--acento-rgb), .45); }
 
 /* Colores de las áreas en el menú general */
-.gk-area-tile--cobranzas { --tile: #34d399 !important; }
+.gk-area-tile--cobranzas { --tile: #ffc400 !important; }
 .gk-area-tile--software { --tile: #a78bfa !important; }
 .gk-area-tile--internet { --tile: #60a5fa !important; }
 
@@ -288,115 +297,112 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .app-main--area [data-sidebar] > * { flex-shrink: 0; }
 .app-main--area [data-sidebar] > .sidebar-nav { flex: 1 0 auto; }
 
-/* ══════════════════════════════════════════════════════════════════
-   COBRANZAS — tema claro (va al final: pisa las reglas oscuras comunes)
-   ══════════════════════════════════════════════════════════════════ */
-/* Menú lateral claro */
-.tema-cobranzas .app-main--area [data-sidebar] {
-    background: linear-gradient(180deg, #ffffff 0%, #f4f8f6 100%) !important;
-    border-right: 1px solid var(--tinta-linea) !important;
-    box-shadow: 1px 0 0 rgba(4, 120, 87, .04), 6px 0 24px -20px rgba(16, 40, 30, .35);
-}
-.tema-cobranzas [data-sidebar] .sidebar-header::before { border-color: rgba(4, 120, 87, .06) !important; }
-.tema-cobranzas [data-sidebar] .sidebar-header h5 { color: #10241c !important; }
-.tema-cobranzas [data-sidebar] .sidebar-header h5::after { background: linear-gradient(90deg, var(--acento), var(--dorado)); }
-.tema-cobranzas [data-sidebar] .sidebar-version { color: #7d8f87 !important; }
-.tema-cobranzas [data-sidebar] .sidebar-nav a,
-.tema-cobranzas [data-sidebar] .btn-contador-sidebar,
-.tema-cobranzas [data-sidebar] .btn-vuelto-sidebar { color: #3d4d46 !important; }
-.tema-cobranzas [data-sidebar] .sidebar-nav a:hover:not(.disabled-link),
-.tema-cobranzas [data-sidebar] .btn-contador-sidebar:hover,
-.tema-cobranzas [data-sidebar] .btn-vuelto-sidebar:hover { color: #0f2a20 !important; background: #eef5f1 !important; }
-.tema-cobranzas [data-sidebar] .sidebar-nav a.active {
-    color: var(--acento-osc) !important;
-    background: var(--acento-suave) !important;
-    box-shadow: inset 0 0 0 1px var(--acento-borde);
-}
-.tema-cobranzas [data-sidebar] .sidebar-nav a.active::before { background: var(--acento) !important; }
-.tema-cobranzas [data-sidebar] .sidebar-nav a.active .nav-icon { color: var(--acento); }
-.tema-cobranzas [data-sidebar] .nav-icon { opacity: .8; }
-.tema-cobranzas [data-sidebar] .kbd-hint { color: var(--acento-osc) !important; background: var(--acento-suave) !important; border-color: var(--acento-borde) !important; }
-.tema-cobranzas [data-sidebar] .badge-proximo { color: #8a978f !important; background: #eef2f0 !important; }
-.tema-cobranzas [data-sidebar] .sidebar-user-pill { background: #f2f6f4 !important; border-color: var(--tinta-linea) !important; }
-.tema-cobranzas [data-sidebar] .sidebar-user-name { color: #3d4d46 !important; }
-.tema-cobranzas .otras-areas { background: #f2f6f4; }
-.tema-cobranzas .otras-areas__titulo { color: #7d8f87; }
-.tema-cobranzas .otras-areas__link { color: #34443d; background: #fff; border-color: var(--tinta-linea); }
-.tema-cobranzas .otras-areas__link:hover { color: #0f2a20; background: #fff; }
-.tema-cobranzas .otras-areas__link--cobranzas { --c: var(--acento); }
-.tema-cobranzas .otras-areas__link--software { --c: #7c3aed; }
-.tema-cobranzas .otras-areas__link--internet { --c: #2563eb; }
-.tema-cobranzas .otras-areas__link--clientes { --c: #E85C0D; }
-
-/* Encabezado de pantalla: tarjeta clara con filo esmeralda y brillo dorado suave */
-.tema-cobranzas .cobranzas-main > .page-header {
-    color: #10241c;
-    background:
-        radial-gradient(90% 160% at 100% 0%, rgba(183, 134, 44, .10), transparent 60%),
-        linear-gradient(135deg, #ffffff 0%, #f6faf8 100%);
-    border: 1px solid var(--tinta-linea);
-    border-left: 5px solid var(--acento);
-    box-shadow: 0 10px 28px -22px rgba(16, 40, 30, .55);
-}
-.tema-cobranzas .cobranzas-main > .page-header::after { display: none; }
-.tema-cobranzas .cobranzas-main > .page-header h1 { color: #10241c; }
-.tema-cobranzas .cobranzas-main > .page-header h1 span { color: var(--acento) !important; }
-.tema-cobranzas .cobranzas-main > .page-header .page-subtitle { color: #6b7b74; }
-.tema-cobranzas .cobranzas-main > .page-header :is(.btn-volver, .btn-historial) {
-    color: #34443d !important;
-    background: #fff !important;
-    border: 1px solid var(--tinta-linea) !important;
-}
-.tema-cobranzas .cobranzas-main > .page-header :is(.btn-volver, .btn-historial):hover {
-    color: var(--acento-osc) !important;
-    background: var(--acento-suave) !important;
-    border-color: var(--acento-borde) !important;
-}
-
-/* Inicio de Cobranzas: el bloque oscuro pasa a claro */
-.tema-cobranzas .cobr-hero {
-    color: #10241c !important;
-    background:
-        radial-gradient(70% 140% at 100% 0%, rgba(183, 134, 44, .14), transparent 60%),
-        radial-gradient(60% 120% at 0% 100%, rgba(4, 120, 87, .10), transparent 60%),
-        #ffffff !important;
-    border: 1px solid var(--tinta-linea) !important;
-    border-left: 5px solid var(--acento) !important;
-}
-.tema-cobranzas .cobr-hero::after { color: rgba(4, 120, 87, .06) !important; }
-.tema-cobranzas .cobr-hero h1 { color: #10241c !important; }
-.tema-cobranzas .cobr-hero p { color: #6b7b74 !important; }
-.tema-cobranzas .cobr-pronto-icon { color: var(--acento) !important; background: var(--acento-suave) !important; }
-.tema-cobranzas .cobr-acceso-card:hover { border-color: var(--acento-borde) !important; }
-
-/* Aviso "Hoy es día de depósito": dorado, claro y legible */
-.tema-cobranzas .deposito-reminder {
-    color: #3b2f12 !important;
-    background: linear-gradient(90deg, var(--dorado-suave), #ffffff) !important;
-    border: 1px solid #ecdcb0 !important;
-    border-left: 4px solid var(--dorado) !important;
-}
-.tema-cobranzas .deposito-reminder__titulo { color: #3b2f12 !important; }
-.tema-cobranzas .deposito-reminder__sub { color: #6f6040 !important; }
-.tema-cobranzas .deposito-reminder__icon { color: var(--dorado) !important; background: #fff !important; border-color: #ecdcb0 !important; }
-.tema-cobranzas .deposito-reminder__btn-ok,
-.tema-cobranzas .deposito-reminder__close { color: #5d5034 !important; border-color: #e2d3a8 !important; background: #fff !important; }
-
-/* Barra del área en celular: también clara en Cobranzas */
-.tema-cobranzas .area-sidebar-toggle {
-    color: #10241c !important;
-    background: rgba(255, 255, 255, .97) !important;
-    border-bottom: 1px solid var(--tinta-linea) !important;
-    box-shadow: 0 8px 18px -16px rgba(16, 40, 30, .6);
-}
-.tema-cobranzas .area-bar__texto strong { color: #10241c; }
-.tema-cobranzas .area-bar__texto small { color: var(--acento); }
-.tema-cobranzas .area-bar__icono { color: var(--acento); background: var(--acento-suave); border-color: var(--acento-borde); }
-.tema-cobranzas .area-bar__accion { color: #34443d; background: #f2f6f4; border-color: var(--tinta-linea); }
-.tema-cobranzas .area-sidebar-toggle[aria-expanded="true"] .area-bar__accion { color: #fff; }
-
 /* Barra de scroll del menú lateral: discreta (antes era una franja de color a todo lo alto) */
 .app-main--area [data-sidebar] { scrollbar-width: thin; scrollbar-color: rgba(var(--acento-rgb), .28) transparent; }
 .app-main--area [data-sidebar]::-webkit-scrollbar { width: 4px; }
 .app-main--area [data-sidebar]::-webkit-scrollbar-thumb { background: rgba(var(--acento-rgb), .28); border-radius: 4px; }
 .app-main--area [data-sidebar]:hover::-webkit-scrollbar-thumb { background: rgba(var(--acento-rgb), .5); }
+
+/* ══════════════════════════════════════════════════════════════════
+   COBRANZAS — azul noche + amarillo (estilo Internet)
+   ══════════════════════════════════════════════════════════════════ */
+.tema-cobranzas .gk-navbar { border-bottom-color: var(--amarillo) !important; box-shadow: 0 2px 20px rgba(var(--amarillo-rgb), .18) !important; }
+
+/* Menú lateral: azul noche con línea "de señal" azul→amarillo */
+.tema-cobranzas .app-main--area [data-sidebar] {
+    /* sin position: el menú ya es fixed (escritorio y celular) y sirve de base a ::after */
+    background:
+        radial-gradient(140% 60% at 0% 0%, rgba(var(--acento-rgb), .45), transparent 60%),
+        linear-gradient(180deg, var(--tinta) 0%, #050d1c 100%) !important;
+}
+.tema-cobranzas .app-main--area [data-sidebar]::after {
+    content: '';
+    position: absolute;
+    top: 0; right: -1px; bottom: 0;
+    width: 1px;
+    pointer-events: none;
+    background: linear-gradient(180deg, transparent, var(--acento-claro) 30%, var(--amarillo) 70%, transparent);
+    opacity: .55;
+}
+.tema-cobranzas [data-sidebar] .sidebar-header h5::after { background: linear-gradient(90deg, var(--amarillo), var(--acento-claro)); }
+.tema-cobranzas [data-sidebar] .sidebar-header::before { border-color: rgba(var(--amarillo-rgb), .08) !important; }
+.tema-cobranzas [data-sidebar] .sidebar-nav a.active {
+    color: #fff !important;
+    background: linear-gradient(90deg, rgba(var(--amarillo-rgb), .22), rgba(var(--amarillo-rgb), .04)) !important;
+    box-shadow: inset 0 0 0 1px rgba(var(--amarillo-rgb), .4);
+}
+.tema-cobranzas [data-sidebar] .sidebar-nav a.active::before { background: var(--amarillo) !important; }
+.tema-cobranzas [data-sidebar] .sidebar-nav a.active .nav-icon { color: var(--amarillo); }
+.tema-cobranzas [data-sidebar] :is(.btn-contador-sidebar, .btn-vuelto-sidebar) { color: rgba(255, 255, 255, .62) !important; }
+.tema-cobranzas [data-sidebar] :is(.btn-contador-sidebar, .btn-vuelto-sidebar):hover { color: #fff !important; background: rgba(255, 255, 255, .06) !important; }
+.tema-cobranzas [data-sidebar] .kbd-hint {
+    color: var(--amarillo-2) !important;
+    background: rgba(var(--amarillo-rgb), .1) !important;
+    border-color: rgba(var(--amarillo-rgb), .35) !important;
+}
+.tema-cobranzas [data-sidebar] .user-avatar-mini { color: var(--amarillo-tinta) !important; background: linear-gradient(135deg, var(--amarillo), var(--amarillo-2)) !important; }
+.tema-cobranzas .sidebar-module-tag { color: var(--amarillo-2) !important; }
+
+/* Encabezado de cada pantalla: igual al de Internet, con brillo azul y amarillo */
+.tema-cobranzas .cobranzas-main > .page-header,
+.tema-cobranzas .cobr-hero {
+    color: #fff !important;
+    background:
+        linear-gradient(rgba(147, 197, 253, .06) 1px, transparent 1px) 0 0 / 100% 18px,
+        linear-gradient(90deg, rgba(147, 197, 253, .06) 1px, transparent 1px) 0 0 / 18px 100%,
+        radial-gradient(120% 140% at 100% 0%, rgba(var(--amarillo-rgb), .26), transparent 55%),
+        radial-gradient(90% 120% at 0% 100%, rgba(var(--acento-rgb), .55), transparent 60%),
+        var(--tinta) !important;
+    border: 1px solid var(--tinta-linea) !important;
+    box-shadow: 0 18px 40px -26px rgba(var(--acento-rgb), .95);
+}
+.tema-cobranzas .cobranzas-main > .page-header::after { display: none; }
+.tema-cobranzas .cobranzas-main > .page-header h1,
+.tema-cobranzas .cobr-hero h1 { color: #fff !important; }
+.tema-cobranzas .cobranzas-main > .page-header h1 span,
+.tema-cobranzas .cobr-hero h1 span {
+    color: var(--amarillo) !important;
+    background: linear-gradient(90deg, var(--amarillo), var(--amarillo-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.tema-cobranzas .cobranzas-main > .page-header .page-subtitle,
+.tema-cobranzas .cobr-hero p { color: #a9b7d3 !important; }
+.tema-cobranzas .cobr-hero::after { color: rgba(var(--amarillo-rgb), .07) !important; }
+
+/* Botón principal: amarillo con texto oscuro (como el cartel de una boca de pago) */
+.tema-cobranzas .btn-nuevo,
+.tema-cobranzas .deposito-reminder__btn-ir {
+    color: var(--amarillo-tinta) !important;
+    background: linear-gradient(135deg, var(--amarillo), var(--amarillo-2)) !important;
+    border-color: transparent !important;
+    box-shadow: 0 8px 18px -10px rgba(var(--amarillo-rgb), .9);
+}
+.tema-cobranzas .btn-nuevo:hover,
+.tema-cobranzas .deposito-reminder__btn-ir:hover { color: var(--amarillo-tinta) !important; filter: brightness(1.05); }
+
+/* Accesos rápidos del inicio de Cobranzas */
+.tema-cobranzas .cobr-pronto-icon { color: var(--acento) !important; background: var(--acento-suave) !important; }
+.tema-cobranzas .cobr-acceso-card { border-top: 3px solid var(--amarillo) !important; }
+.tema-cobranzas .cobr-acceso-card:hover { border-color: var(--acento-borde) !important; border-top-color: var(--amarillo) !important; box-shadow: 0 14px 30px -20px rgba(var(--acento-rgb), .8) !important; }
+
+/* Aviso "Hoy es día de depósito": tarjeta azul noche con filo amarillo */
+.tema-cobranzas .deposito-reminder {
+    border-color: var(--tinta-linea) !important;
+    border-left-color: var(--amarillo) !important;
+    background: linear-gradient(90deg, rgba(var(--amarillo-rgb), .12), transparent 45%), var(--tinta) !important;
+}
+.tema-cobranzas .deposito-reminder__icon { color: var(--amarillo) !important; background: rgba(var(--amarillo-rgb), .12) !important; border-color: rgba(var(--amarillo-rgb), .35) !important; }
+
+/* Barra del área en celular */
+.tema-cobranzas .area-sidebar-toggle { background: linear-gradient(90deg, rgba(var(--amarillo-rgb), .16), transparent 70%), rgba(6, 18, 38, .97) !important; }
+.tema-cobranzas .area-bar__texto small { color: var(--amarillo); }
+.tema-cobranzas .area-bar__icono { color: var(--amarillo); background: rgba(var(--amarillo-rgb), .12); border-color: rgba(var(--amarillo-rgb), .4); }
+.tema-cobranzas .area-sidebar-toggle[aria-expanded="true"] .area-bar__accion { color: var(--amarillo-tinta); background: var(--amarillo); border-color: var(--amarillo); }
+.tema-cobranzas .gk-menu-toggler { border-color: rgba(var(--amarillo-rgb), .6); background: rgba(var(--amarillo-rgb), .1); }
+.tema-cobranzas .gk-menu-toggler i { color: var(--amarillo); }
+.tema-cobranzas .gk-menu-toggler__area { color: var(--amarillo-tinta); background: var(--amarillo); }
+.tema-cobranzas .responsive-card-table.modo-tarjetas tbody tr { border-left-color: var(--amarillo) !important; }
+.tema-cobranzas .deposito-reminder__titulo { color: #fff !important; }
+.tema-cobranzas .deposito-reminder__sub { color: #a9b7d3 !important; }

@@ -173,7 +173,13 @@
     transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
 }
 .gk-area:hover { transform: translateY(-3px); border-color: rgba(var(--c-rgb), .45); box-shadow: 0 22px 44px -26px rgba(var(--c-rgb), .75); }
-.gk-area--cobranzas { --c: #047857; --c-rgb: 4, 120, 87; --c-claro: #10b981; --fondo-1: #053d2e; --fondo-2: #022219; }
+.gk-area--cobranzas { --c: #0b4aa2; --c-rgb: 11, 74, 162; --c-claro: #1d63d6; --fondo-1: #0b2a5c; --fondo-2: #050f22; }
+/* Cobranzas se reconoce por el amarillo (botón, etiqueta, filo): no se confunde con el azul de Internet */
+.gk-area--cobranzas .gk-area__visual { border-color: #ffc400; background: radial-gradient(80% 120% at 85% 0%, rgba(255, 196, 0, .32), transparent 60%), linear-gradient(145deg, var(--fondo-1), var(--fondo-2)); }
+.gk-area--cobranzas .gk-area__tag { color: #9a6d00; }
+.gk-area--cobranzas .gk-area__entrar { color: #1a1400; background: linear-gradient(135deg, #ffc400, #ffd84d); box-shadow: 0 10px 20px -12px rgba(255, 196, 0, .9); }
+.gk-area--cobranzas .gk-area__icono { color: #1a1400; background: #ffc400; }
+.gk-area--cobranzas:hover { border-color: rgba(255, 196, 0, .6); box-shadow: 0 22px 44px -26px rgba(11, 74, 162, .8); }
 .gk-area--software  { --c: #7c3aed; --c-rgb: 124, 58, 237; --c-claro: #a78bfa; --fondo-1: #1f1547; --fondo-2: #0e0a24; }
 .gk-area--internet  { --c: #2563eb; --c-rgb: 37, 99, 235; --c-claro: #60a5fa; --fondo-1: #0f2452; --fondo-2: #060f24; }
 
@@ -373,7 +379,7 @@
     border-radius: 10px;
 }
 .gk-nodo--clientes { background: #E85C0D; padding: .6rem .85rem; }
-.gk-nodo--cobranzas { background: #047857; }
+.gk-nodo--cobranzas { background: #ffc400; color: #1a1400; }
 .gk-nodo--software { background: #7c3aed; }
 .gk-nodo--internet { background: #2563eb; }
 @media (min-width: 760px) {
