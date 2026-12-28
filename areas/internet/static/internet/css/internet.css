@@ -737,3 +737,16 @@ textarea.form-control { min-height: 84px; }
     .modal-footer__nota { display: none; }
     .modal.net-modal .modal-footer .btn-net { flex: 1; }
 }
+
+/* Celular: nada escondido detrás de un scroll lateral.
+   Los filtros rápidos bajan de renglón y las pestañas se acomodan en grilla. */
+@media (max-width: 767.98px) {
+    .filtro-rapido { flex-wrap: wrap; overflow-x: visible; padding-bottom: .1rem; }
+    .filtro-rapido a { flex: 1 1 auto; justify-content: center; }
+    .tabs-net {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
+        overflow-x: visible;
+    }
+    .tabs-net .nav-link { justify-content: center; white-space: normal; text-align: center; line-height: 1.15; }
+}

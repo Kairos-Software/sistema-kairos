@@ -155,7 +155,7 @@
                 </td>
                 {% endif %}
                 <td><strong>#{{ t.numero }}</strong></td>
-                <td>{{ t.cajero }}</td>
+                <td>{{ t.cajero|default:"—" }}</td>
                 <td>{{ t.fecha_apertura|date:"d/m/Y H:i" }}</td>
                 <td>{{ t.fecha_cierre|date:"d/m/Y H:i"|default:"—" }}</td>
                 <td>
@@ -200,7 +200,7 @@
                         <button class="btn-reabrir-turno{% if t.cierre_diario %} btn-reabrir-bloqueado{% endif %}"
                                 data-turno-id="{{ t.pk }}"
                                 data-turno-numero="{{ t.numero }}"
-                                data-turno-cajero="{{ t.cajero }}"
+                                data-turno-cajero="{{ t.cajero|default:"—" }}"
                                 data-turno-cierre="{{ t.fecha_cierre|date:'d/m/Y H:i' }}"
                                 data-tiene-cierre-diario="{% if t.cierre_diario %}1{% else %}0{% endif %}"
                                 data-cierre-diario-num="{{ t.cierre_diario.pk|default:'' }}"

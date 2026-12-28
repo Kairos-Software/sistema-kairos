@@ -49,7 +49,28 @@ document.addEventListener('DOMContentLoaded', function () {
         tarjetasPendiente = requestAnimationFrame(ajustarModoTarjetas);
     }
     window.addEventListener('resize', programarAjuste);
-    window.addEventListener('load', programarAjuste);
+    window.addEventListener('load', ajustarModoTarjetas);
+    // Las fuentes web llegan después: el texto se ensancha y una tabla que
+    // "entraba" puede dejar de entrar. Se vuelve a medir al terminar de cargar.
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustarModoTarjetas);
+    // Si cambia el ancho de la caja de una tabla (menú lateral, panel que se
+    // abre, rotación) también. Se ignoran cambios chicos (la barra de scroll
+    // vertical aparece/desaparece) para no entrar en un ida y vuelta.
+    if ('ResizeObserver' in window) {
+        const anchos = new WeakMap();
+        const observadorCajas = new ResizeObserver(entradas => {
+            if (entradas.some(e => Math.abs((anchos.get(e.target) || 0) - e.contentRect.width) > 24)) {
+                entradas.forEach(e => anchos.set(e.target, e.contentRect.width));
+                programarAjuste();
+            }
+        });
+        document.querySelectorAll('table.responsive-card-table').forEach(t => {
+            if (t.parentElement) {
+                anchos.set(t.parentElement, t.parentElement.clientWidth);
+                observadorCajas.observe(t.parentElement);
+            }
+        });
+    }
     // Tablas que recién se ven: pestañas, modales, paneles colapsables.
     ['shown.bs.tab', 'shown.bs.modal', 'shown.bs.collapse'].forEach(ev => document.addEventListener(ev, programarAjuste));
     window.kairosAjustarTablas = programarAjuste;
