@@ -21,6 +21,7 @@ urlpatterns = [
     path('abonados/<int:pk>/pagos/', views_facturacion.PagoRegistrarAjax.as_view(), name='abonado_pago'),
     path('abonados/<int:pk>/cargos/', views_facturacion.CargoCrearAjax.as_view(), name='abonado_cargo'),
     path('clientes/buscar/', views.ClienteBuscarAjax.as_view(), name='cliente_buscar'),
+    path('clientes/nuevo/', views.ClienteRapidoAjax.as_view(), name='cliente_nuevo'),
 
     # ── Planes y nodos ──────────────────────────────────────
     path('planes/', views_catalogos.PlanesView.as_view(), name='planes'),

@@ -96,3 +96,11 @@ def hace(fecha):
         return f'hace {seg // 3600} h'
     dias = seg // 86400
     return f'hace {dias} día{"s" if dias != 1 else ""}'
+
+
+@register.inclusion_tag('internet/_modal_cliente_rapido.html', takes_context=True)
+def modal_cliente_rapido(context):
+    """Ventana flotante de alta de cliente (solo si el usuario puede crear clientes)."""
+    from ..forms import CONDICIONES_IVA, ClienteRapidoForm   # import local: evita ciclos al cargar la app
+    return {'form': ClienteRapidoForm(auto_id='cr_%s', initial={'tipo': 'persona'}),
+            'condiciones_iva': CONDICIONES_IVA, 'request': context.get('request')}

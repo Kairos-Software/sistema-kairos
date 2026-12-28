@@ -1,6 +1,10 @@
-from django import forms
+import re
 
-from core.models import Usuario
+from django import forms
+from django.db.models import Q
+
+from core.forms_clientes import FormularioClienteBase
+from core.models import Cliente, Usuario
 from .models import Abonado, Cargo, Equipo, Nodo, OrdenTrabajo, Plan, Ticket
 
 FORMATO_FECHA_HORA = '%Y-%m-%dT%H:%M'
@@ -269,3 +273,64 @@ class CargoForm(EstiloMixin, forms.ModelForm):
         # El abono mensual lo genera el proceso de facturación del período.
         self.fields['tipo'].choices = [c for c in Cargo.TIPOS if c[0] != 'abono']
         self.aplicar_estilo()
+
+
+# ── Alta rápida de cliente (ventana flotante dentro del área) ────
+
+CONDICIONES_IVA = ['Consumidor final', 'Responsable inscripto', 'Monotributista', 'Exento', 'No alcanzado']
+
+
+def solo_digitos(valor):
+    return re.sub(r'\D', '', valor or '')
+
+
+class ClienteRapidoForm(EstiloMixin, FormularioClienteBase):
+    """
+    Los datos mínimos para dar de alta un cliente sin salir del área. Se guarda
+    en el mismo modelo Cliente de core (sirve para todas las áreas) y usa sus
+    mismas reglas; la ficha completa se sigue editando en Clientes.
+    """
+    telefono = forms.CharField(label='Teléfono móvil', max_length=30, required=False,
+                               widget=forms.TextInput(attrs={'inputmode': 'tel', 'autocomplete': 'tel',
+                                                             'placeholder': 'Ej: 11 5555-1234'}))
+    whatsapp = forms.BooleanField(label='Tiene WhatsApp', required=False, initial=True)
+
+    class Meta(FormularioClienteBase.Meta):
+        fields = ['tipo', 'nombre', 'apellido', 'dni', 'cuil',
+                  'razon_social', 'nombre_comercial', 'cuit', 'cond_iva',
+                  'email_principal',
+                  'calle', 'numero', 'piso_depto', 'barrio', 'localidad', 'partido', 'provincia', 'codigo_postal']
+        widgets = {
+            'tipo': forms.RadioSelect,
+            'dni': forms.TextInput(attrs={'inputmode': 'numeric', 'autocomplete': 'off'}),
+            'cuil': forms.TextInput(attrs={'inputmode': 'numeric', 'autocomplete': 'off', 'placeholder': '20-12345678-9'}),
+            'cuit': forms.TextInput(attrs={'inputmode': 'numeric', 'autocomplete': 'off', 'placeholder': '30-12345678-9'}),
+            'cond_iva': forms.TextInput(attrs={'list': 'netCondIva'}),
+            'email_principal': forms.EmailInput(attrs={'autocomplete': 'email'}),
+            'numero': forms.TextInput(attrs={'inputmode': 'numeric'}),
+        }
+        labels = {'email_principal': 'Email', 'numero': 'Altura', 'piso_depto': 'Piso / Depto'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['tipo'].choices = Cliente.TIPO_CHOICES   # sin la opción vacía del radio
+        self.aplicar_estilo()
+        self.fields['tipo'].widget.attrs['class'] = 'tipo-cliente'
+        self.duplicado = None
+
+    def clean(self):
+        cleaned = super().clean()
+        # Mismo documento ya cargado (en cualquier área) → no se duplica el cliente.
+        filtros = Q()
+        for campo in ('dni', 'cuil', 'cuit'):
+            valor = (cleaned.get(campo) or '').strip()
+            if len(solo_digitos(valor)) >= 6:
+                filtros |= Q(**{campo: valor})
+        if filtros:
+            self.duplicado = Cliente.objects.filter(filtros).first()
+            if self.duplicado:
+                campo = next(c for c in ('dni', 'cuil', 'cuit')
+                             if cleaned.get(c) and cleaned.get(c).strip() == getattr(self.duplicado, c))
+                self.add_error(campo, f'Ya existe un cliente con este {campo.upper()}: '
+                                      f'{self.duplicado.get_nombre_display()} ({self.duplicado.codigo}).')
+        return cleaned

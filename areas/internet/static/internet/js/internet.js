@@ -8,6 +8,8 @@
  *   <input data-autocomplete="url" data-destino="#hidden">             buscador con lista
  *   <button data-toggle-secreto="#id"> / <button data-copiar="texto">  claves PPPoE
  *   <select data-autosubmit>                                           envía el form de filtros al cambiar
+ *   <form data-ajax-form data-evento="…">      no recarga: emite net:guardado / net:rechazado
+ *   <button data-nuevo-cliente="#buscador">    alta rápida de cliente en ventana flotante
  */
 (function () {
     'use strict';
@@ -108,10 +110,17 @@
         if (boton) { boton.disabled = true; boton.innerHTML = 'Guardando…'; }
         try {
             const r = await postear(form.action, new FormData(form));
+            if (r.ok && form.dataset.evento) {
+                // El que escucha decide qué hacer (ej.: elegir el cliente recién creado).
+                if (boton) { boton.disabled = false; boton.innerHTML = textoOriginal; }
+                form.dispatchEvent(new CustomEvent('net:guardado', { detail: r.data, bubbles: true }));
+                return;
+            }
             if (r.ok) {
                 recargarConAviso(r.data.mensaje || form.dataset.exito || 'Guardado.', r.data.redirect);
                 return;
             }
+            form.dispatchEvent(new CustomEvent('net:rechazado', { detail: r.data, bubbles: true }));
             mostrarErrores(form, r.data);
         } catch (e) {
             mostrarErrores(form, { error: 'No se pudo conectar con el servidor.' });
@@ -194,23 +203,34 @@
     });
 
     // ── Autocompletar (clientes / abonados) ────────────────────────
+    // El chip de la selección vive junto al buscador; [data-autocomplete-scope]
+    // marca el contenedor cuando el buscador va envuelto (p. ej. con botones al lado).
+    function chipDe(wrap) {
+        return (wrap.closest('[data-autocomplete-scope]') || wrap.parentElement).querySelector('.seleccion-chip');
+    }
+
     function resetAutocomplete(input) {
         const wrap = input.closest('.autocomplete-wrap');
         if (!wrap) return;
         const destino = document.querySelector(input.dataset.destino);
-        const chip = wrap.parentElement.querySelector('.seleccion-chip');
+        const chip = chipDe(wrap);
         if (input.dataset.fijo === 'true') return;
         input.value = '';
         input.hidden = false;
         if (destino) destino.value = '';
         if (chip) chip.classList.remove('show');
+        botonesNuevoCliente(input).forEach(b => { b.hidden = false; });
+    }
+
+    function botonesNuevoCliente(input) {
+        return input.id ? document.querySelectorAll('[data-nuevo-cliente="#' + input.id + '"]') : [];
     }
 
     function initAutocomplete(input) {
         const wrap = input.closest('.autocomplete-wrap');
         const lista = wrap.querySelector('.autocomplete-list');
         const destino = document.querySelector(input.dataset.destino);
-        const chip = wrap.parentElement.querySelector('.seleccion-chip');
+        const chip = chipDe(wrap);
         let timer = null;
         let ultimo = '';
 
@@ -223,8 +243,10 @@
                 input.hidden = true;
             }
             lista.classList.remove('show');
+            botonesNuevoCliente(input).forEach(b => { b.hidden = true; });
             input.dispatchEvent(new CustomEvent('net:elegido', { detail: item, bubbles: true }));
         }
+        input._netElegir = elegir;   // lo usa el alta rápida de cliente
 
         input.addEventListener('input', function () {
             clearTimeout(timer);
@@ -250,6 +272,16 @@
                     if (!lista.children.length) {
                         lista.innerHTML = '<div class="net-vacio">Sin resultados</div>';
                     }
+                    if (input.hasAttribute('data-crear-cliente') && document.getElementById('modalClienteRapido')) {
+                        // Siempre se ofrece crear: puede haber homónimos que no son la misma persona.
+                        const c = document.createElement('button');
+                        c.type = 'button';
+                        c.className = 'autocomplete-crear';
+                        c.innerHTML = 'Crear cliente <span></span>';
+                        c.querySelector('span').textContent = '«' + q + '»';
+                        c.addEventListener('click', () => { lista.classList.remove('show'); abrirClienteRapido(input, q); });
+                        lista.appendChild(c);
+                    }
                     lista.classList.add('show');
                 } catch (e) { lista.classList.remove('show'); }
             }, 220);
@@ -260,6 +292,116 @@
             if (quitar) quitar.addEventListener('click', () => { resetAutocomplete(input); input.focus(); });
         }
     }
+
+    // ── Alta rápida de cliente ─────────────────────────────────────
+    // Se guarda en el maestro de clientes (core) y, sin salir del área, queda
+    // elegido en el buscador que abrió la ventana. Sin buscador (listados),
+    // sigue al alta del abonado con ese cliente precargado.
+    let clienteObjetivo = null;
+    let clienteExistente = null;
+
+    function capitalizar(t) {
+        return t.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, sep, l) => sep + l.toUpperCase());
+    }
+
+    function aplicarTipoCliente(form) {
+        const marcado = form.querySelector('[name="tipo"]:checked');
+        const tipo = marcado ? marcado.value : 'persona';
+        form.querySelectorAll('[data-solo]').forEach(el => {
+            const activo = el.dataset.solo === tipo;
+            el.hidden = !activo;
+            el.querySelectorAll('input, select, textarea').forEach(i => { i.disabled = !activo; });
+        });
+    }
+
+    function precargarCliente(form, texto) {
+        const q = (texto || '').trim();
+        if (!q || /^GK-/i.test(q)) return;
+        const set = (n, v) => { const el = form.querySelector('[name="' + n + '"]'); if (el) el.value = v; };
+        const digitos = q.replace(/\D/g, '');
+        if (/^[\d.\-\s]+$/.test(q)) {
+            if (digitos.length === 11) set('cuil', q); else set('dni', digitos);
+            return;
+        }
+        // El buscador pide "apellido…": la primera palabra se toma como apellido.
+        const partes = q.split(/\s+/);
+        set('apellido', capitalizar(partes[0]));
+        if (partes.length > 1) set('nombre', capitalizar(partes.slice(1).join(' ')));
+    }
+
+    function mostrarExistente(modalEl, item) {
+        const box = modalEl.querySelector('[data-cliente-existente]');
+        clienteExistente = item || null;
+        if (!box) return;
+        box.hidden = !item;
+        if (item) {
+            box.querySelector('[data-existente-nombre]').textContent = item.label;
+            box.querySelector('[data-existente-detalle]').textContent = item.detalle || '';
+        }
+    }
+
+    function abrirClienteRapido(input, texto) {
+        const modalEl = document.getElementById('modalClienteRapido');
+        if (!modalEl) return;
+        const form = modalEl.querySelector('form');
+        form.reset();
+        limpiarErrores(form);
+        mostrarExistente(modalEl, null);
+        const persona = form.querySelector('[name="tipo"][value="persona"]');
+        if (persona) persona.checked = true;
+        aplicarTipoCliente(form);
+        precargarCliente(form, texto);
+        clienteObjetivo = input || null;
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    function usarCliente(item, mensaje) {
+        const modalEl = document.getElementById('modalClienteRapido');
+        const form = modalEl.querySelector('form');
+        if (clienteObjetivo && clienteObjetivo._netElegir) {
+            clienteObjetivo._netElegir(item);
+            bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            toast(mensaje || ('Cliente elegido: ' + item.label + '.'));
+            clienteObjetivo = null;
+            return;
+        }
+        const sep = form.dataset.continuar.indexOf('?') === -1 ? '?' : '&';
+        recargarConAviso(mensaje || ('Cliente elegido: ' + item.label + '.'),
+            form.dataset.continuar + sep + 'cliente=' + encodeURIComponent(item.id));
+    }
+
+    document.addEventListener('click', function (ev) {
+        const btn = ev.target.closest('[data-nuevo-cliente]');
+        if (btn) {
+            const input = btn.dataset.nuevoCliente ? document.querySelector(btn.dataset.nuevoCliente) : null;
+            abrirClienteRapido(input, input && !input.hidden ? input.value : '');
+            return;
+        }
+        if (ev.target.closest('[data-usar-existente]') && clienteExistente) {
+            usarCliente(clienteExistente);
+        }
+    });
+    document.addEventListener('change', function (ev) {
+        if (ev.target.matches('#formClienteRapido [name="tipo"]')) {
+            const form = ev.target.form;
+            aplicarTipoCliente(form);
+            const primero = form.querySelector('[data-solo]:not([hidden]) input');
+            if (primero) primero.focus();
+        }
+    });
+    document.addEventListener('net:guardado', function (ev) {
+        if (ev.target.id === 'formClienteRapido' && ev.detail.cliente) usarCliente(ev.detail.cliente, ev.detail.mensaje);
+    });
+    document.addEventListener('net:rechazado', function (ev) {
+        if (ev.target.id !== 'formClienteRapido') return;
+        mostrarExistente(ev.target.closest('.modal'), ev.detail.existente);
+    });
+    document.addEventListener('shown.bs.modal', function (ev) {
+        if (ev.target.id !== 'modalClienteRapido') return;
+        const vacio = Array.from(ev.target.querySelectorAll('.modal-body input:not([type=radio]):not([type=checkbox]):not([disabled])'))
+            .find(i => !i.value);
+        if (vacio && window.matchMedia('(min-width: 576px)').matches) vacio.focus();
+    });
 
     // ── Claves: mostrar / copiar ───────────────────────────────────
     document.addEventListener('click', function (ev) {

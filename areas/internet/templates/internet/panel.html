@@ -12,6 +12,12 @@
     </div>
     <div class="page-header-actions">
         <a href="{% url 'core:home' %}" class="btn-net btn-net--fantasma btn-net--oculta-mobile">← Inicio</a>
+        {% if puede_crear_clientes and puede_abonados %}
+        <button type="button" class="btn-net btn-net--cian" data-nuevo-cliente="">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><circle cx="6.5" cy="5" r="2.6" stroke="currentColor" stroke-width="1.6"/><path d="M1.8 13.5c.6-2.4 2.4-3.6 4.7-3.6s4.1 1.2 4.7 3.6M12.5 5.5v4M10.5 7.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            Nuevo cliente
+        </button>
+        {% endif %}
         {% if puede_abonados %}
         <a href="{% url 'internet:abonado_nuevo' %}" class="btn-net btn-net--primario">
             <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -187,4 +193,8 @@
     <svg viewBox="0 0 16 16" width="22" height="22" fill="none" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
 </a>
 {% endif %}
+{% endblock %}
+
+{% block internet_modales %}
+{% if puede_crear_clientes and puede_abonados %}{% modal_cliente_rapido %}{% endif %}
 {% endblock %}

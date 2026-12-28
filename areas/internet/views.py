@@ -13,9 +13,10 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Cliente
+from core.models import Cliente, ClienteTelefono
+from core.permisos import chequear_permiso
 from . import servicios
-from .forms import AbonadoForm, CargoForm, OrdenTrabajoForm, TicketForm
+from .forms import AbonadoForm, CargoForm, ClienteRapidoForm, OrdenTrabajoForm, TicketForm
 from .models import Abonado, Cargo, Equipo, EventoAbonado, Nodo, OrdenTrabajo, Pago, Plan, Ticket
 from .permisos_internet import (PERM_ABONADOS, PERM_CREDENCIALES, PERM_ELIMINAR, PERM_ESTADO,
                                 tiene_permiso)
@@ -244,7 +245,8 @@ class AbonadoFormView(VistaInternet):
                 initial = {'cliente': c.pk, 'calle': c.calle, 'altura': c.numero, 'piso_depto': c.piso_depto,
                            'barrio': c.barrio, 'localidad': c.localidad, 'partido': c.partido,
                            'provincia': c.provincia or 'Buenos Aires', 'codigo_postal': c.codigo_postal,
-                           'latitud': c.latitud, 'longitud': c.longitud, 'email_contacto': c.email_principal}
+                           'latitud': c.latitud, 'longitud': c.longitud, 'email_contacto': c.email_principal,
+                           'telefono_contacto': cliente_item(c)['datos']['telefono_contacto']}
         form = AbonadoForm(instance=abonado, initial=initial,
                            puede_credenciales=tiene_permiso(request.user, PERM_CREDENCIALES))
         return self.pagina(request, self.template, self._ctx(form, abonado))
@@ -395,14 +397,51 @@ class ClienteBuscarAjax(BusquedaInternet):
         qs = Cliente.objects.filter(
             Q(nombre__icontains=q) | Q(apellido__icontains=q) | Q(razon_social__icontains=q)
             | Q(nombre_comercial__icontains=q) | Q(codigo__icontains=q) | Q(dni__icontains=q)
-            | Q(cuit__icontains=q))[:15]
-        return JsonResponse({'resultados': [
-            {'id': c.pk, 'label': c.get_nombre_display(),
-             'detalle': ' · '.join(p for p in [c.codigo, f'DNI {c.dni}' if c.dni else '', c.localidad] if p),
-             'datos': {'calle': c.calle, 'altura': c.numero, 'piso_depto': c.piso_depto, 'barrio': c.barrio,
-                       'localidad': c.localidad, 'partido': c.partido, 'provincia': c.provincia,
-                       'codigo_postal': c.codigo_postal, 'email_contacto': c.email_principal}}
-            for c in qs]})
+            | Q(cuit__icontains=q)).prefetch_related('telefonos')[:15]
+        return JsonResponse({'resultados': [cliente_item(c) for c in qs]})
+
+
+def cliente_item(c, telefono=''):
+    """Un cliente como lo usa el buscador: etiqueta, detalle y datos para precargar el abonado."""
+    if not telefono:
+        tels = sorted(c.telefonos.all(), key=lambda t: (not t.es_titular, t.tipo != 'movil', t.pk))
+        telefono = tels[0].numero if tels else ''
+    documento = f'DNI {c.dni}' if c.dni else (f'CUIT {c.cuit}' if c.cuit else '')
+    return {'id': c.pk, 'label': c.get_nombre_display(),
+            'detalle': ' · '.join(p for p in [c.codigo, documento, c.localidad] if p),
+            'datos': {'calle': c.calle, 'altura': c.numero, 'piso_depto': c.piso_depto, 'barrio': c.barrio,
+                      'localidad': c.localidad, 'partido': c.partido, 'provincia': c.provincia,
+                      'codigo_postal': c.codigo_postal, 'email_contacto': c.email_principal,
+                      'telefono_contacto': telefono}}
+
+
+class ClienteRapidoAjax(AjaxInternet):
+    """
+    Alta de un cliente desde la ventana flotante del área: se crea en el
+    maestro de clientes de core (lo ven todas las áreas) y vuelve listo para
+    elegirlo como titular sin salir de Internet.
+    """
+    permiso = PERM_ABONADOS
+
+    def post(self, request):
+        if not chequear_permiso(request.user, 'crear_clientes'):
+            return error('No tenés permiso para crear clientes.', status=403)
+        form = ClienteRapidoForm(request.POST)
+        if not form.is_valid():
+            resp = {'success': False, 'errors': form.errors}
+            if form.duplicado:
+                resp['existente'] = cliente_item(form.duplicado)
+            return JsonResponse(resp, status=400)
+        with transaction.atomic():
+            cliente = form.save(commit=False)
+            cliente.creado_por = request.user
+            cliente.save()
+            numero = form.cleaned_data.get('telefono', '').strip()
+            if numero:
+                ClienteTelefono.objects.create(cliente=cliente, numero=numero, tipo='movil', es_titular=True,
+                                               tiene_whatsapp=bool(form.cleaned_data.get('whatsapp')))
+        return ok(mensaje=f'Cliente {cliente.get_nombre_display()} creado ({cliente.codigo}).',
+                  cliente=cliente_item(cliente, telefono=numero))
 
 
 class AbonadoBuscarAjax(BusquedaInternet):

@@ -58,4 +58,6 @@ def permisos_contexto(user) -> dict:
         'puede_soporte':      tiene_permiso(user, PERM_SOPORTE),
         'puede_equipos':      tiene_permiso(user, PERM_EQUIPOS),
         'puede_facturacion':  tiene_permiso(user, PERM_FACTURACION),
+        # Alta de clientes desde el área: respeta el permiso central de core.
+        'puede_crear_clientes': bool(user.is_authenticated and chequear_permiso(user, 'crear_clientes')),
     }

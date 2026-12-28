@@ -1,4 +1,5 @@
 {% extends 'internet/base_internet.html' %}
+{% load internet_tags %}
 
 {% block title %}Internet · {% if abonado %}Editar {{ abonado.numero }}{% else %}Nuevo abonado{% endif %}{% endblock %}
 
@@ -38,25 +39,34 @@
                 <div class="net-card__head"><h2 class="net-card__titulo"><span class="num">{{ forloop.counter }}</span>{{ titulo }}</h2></div>
                 <div class="net-card__body">
                     {% if sid == 'titular' %}
-                    <div class="mb-3">
+                    <div class="mb-3" data-autocomplete-scope>
                         {% if abonado %}
                             <span class="form-label">Cliente titular</span>
                             <div class="seleccion-chip show"><div><strong>{{ abonado.cliente.get_nombre_display }}</strong><small>{{ abonado.cliente.codigo }}{% if abonado.cliente.dni %} · DNI {{ abonado.cliente.dni }}{% endif %}</small></div>
                                 <a class="btn-mini" href="{% url 'core:cliente_detalle' abonado.cliente_id %}">Ver ficha</a></div>
                         {% else %}
                             <label class="form-label" for="clienteBuscar">Cliente titular <span class="text-danger">*</span></label>
-                            <div class="autocomplete-wrap">
-                                <input type="search" id="clienteBuscar" class="form-control {% if form.cliente.errors %}is-invalid{% endif %}"
-                                       placeholder="Buscá por apellido, razón social, DNI o código GK…" autocomplete="off"
-                                       data-autocomplete="{% url 'internet:cliente_buscar' %}" data-destino="#{{ form.cliente.id_for_label }}"
-                                       {% if cliente_sel %}hidden{% endif %}>
-                                <div class="autocomplete-list" role="listbox"></div>
+                            <div class="titular-buscar">
+                                <div class="autocomplete-wrap">
+                                    <input type="search" id="clienteBuscar" class="form-control {% if form.cliente.errors %}is-invalid{% endif %}"
+                                           placeholder="Buscá por apellido, razón social, DNI o código GK…" autocomplete="off"
+                                           data-autocomplete="{% url 'internet:cliente_buscar' %}" data-destino="#{{ form.cliente.id_for_label }}"
+                                           {% if puede_crear_clientes %}data-crear-cliente{% endif %}
+                                           {% if cliente_sel %}hidden{% endif %}>
+                                    <div class="autocomplete-list" role="listbox"></div>
+                                </div>
+                                {% if puede_crear_clientes %}
+                                <button type="button" class="btn-net btn-net--claro titular-buscar__nuevo" data-nuevo-cliente="#clienteBuscar" {% if cliente_sel %}hidden{% endif %}>
+                                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                                    Nuevo cliente
+                                </button>
+                                {% endif %}
                             </div>
                             <div class="seleccion-chip {% if cliente_sel %}show{% endif %}">
                                 <div><strong>{{ cliente_sel.get_nombre_display }}</strong><small>{{ cliente_sel.codigo }}</small></div>
                                 <button type="button" class="btn-mini" data-quitar>Cambiar</button>
                             </div>
-                            <p class="field-hint">Los datos personales y fiscales se toman de la ficha del cliente. ¿No está cargado? <a href="{% url 'core:gestion_clientes' %}" target="_blank" rel="noopener">Crealo en Clientes</a>.</p>
+                            <p class="field-hint">Los datos personales y fiscales se toman de la ficha del cliente (es la misma en todas las áreas).{% if puede_crear_clientes %} ¿No está cargado? Crealo con <strong>Nuevo cliente</strong> sin salir de esta pantalla.{% endif %}</p>
                         {% endif %}
                     </div>
                     {% endif %}
@@ -101,6 +111,10 @@
     </div>
 </form>
 {{ planes_json|json_script:"planesJson" }}
+{% endblock %}
+
+{% block internet_modales %}
+{% if puede_crear_clientes and not abonado %}{% modal_cliente_rapido %}{% endif %}
 {% endblock %}
 
 {% block internet_js %}

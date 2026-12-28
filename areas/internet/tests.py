@@ -550,6 +550,115 @@ class EquiposTests(Base):
 
 
 # ══════════════════════════════════════════════════════════════════
+#  ALTA RÁPIDA DE CLIENTE (ventana flotante)
+# ══════════════════════════════════════════════════════════════════
+
+class ClienteRapidoTests(Base):
+    URL = 'internet:cliente_nuevo'
+
+    def setUp(self):
+        super().setUp()
+        # El alta de clientes respeta el permiso central de core (staff no alcanza).
+        UsuarioPermisoOverride.objects.create(usuario=self.staff, permiso='crear_clientes', concedido=True)
+
+    def datos(self, **kw):
+        d = {'tipo': 'persona', 'nombre': 'Luis', 'apellido': 'Pérez', 'dni': '28.555.666',
+             'telefono': '11 5555-1234', 'whatsapp': 'on', 'email_principal': 'luis@test.local',
+             'calle': 'Belgrano', 'numero': '80', 'piso_depto': '2B', 'localidad': 'Luján', 'provincia': 'Buenos Aires'}
+        d.update(kw)
+        return d
+
+    def test_crea_en_el_maestro_de_clientes_y_vuelve_listo_para_elegir(self):
+        r = self.client.post(reverse(self.URL), self.datos())
+        self.assertEqual(r.status_code, 200, r.content)
+        item = r.json()['cliente']
+        c = Cliente.objects.get(pk=item['id'])
+        self.assertTrue(c.codigo.startswith('GK-'))
+        self.assertEqual((c.nombre, c.apellido, c.creado_por), ('Luis', 'Pérez', self.staff))
+        self.assertEqual(c.estado, 'activo')          # defaults del modelo, no vacíos
+        self.assertEqual(c.pais, 'Argentina')
+        tel = c.telefonos.get()
+        self.assertTrue(tel.es_titular and tel.tiene_whatsapp)
+        self.assertEqual(item['label'], 'Luis Pérez')
+        self.assertIn(c.codigo, item['detalle'])
+        self.assertEqual(item['datos']['calle'], 'Belgrano')
+        self.assertEqual(item['datos']['altura'], '80')
+        self.assertEqual(item['datos']['telefono_contacto'], '11 5555-1234')
+        self.assertIn('creado', r.json()['mensaje'])
+
+    def test_el_cliente_nuevo_aparece_en_el_buscador_del_area(self):
+        self.client.post(reverse(self.URL), self.datos())
+        r = self.client.get(reverse('internet:cliente_buscar'), {'q': 'Pérez'})
+        self.assertEqual([x['label'] for x in r.json()['resultados']], ['Luis Pérez'])
+        r = self.client.get(reverse('internet:cliente_buscar'), {'q': '28.555'})
+        self.assertEqual(len(r.json()['resultados']), 1)
+
+    def test_empresa_y_persona_validan_su_identificacion(self):
+        r = self.client.post(reverse(self.URL), {'tipo': 'empresa', 'cuit': '30-71234567-1'})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('razon_social', r.json()['errors'])
+        r = self.client.post(reverse(self.URL), {'tipo': 'persona', 'dni': '40111222'})
+        self.assertIn('nombre', r.json()['errors'])
+        r = self.client.post(reverse(self.URL), {'tipo': 'empresa', 'razon_social': 'Red Sur SRL', 'cuit': '30-71234567-1',
+                                                 'cond_iva': 'Responsable inscripto'})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['cliente']['label'], 'Red Sur SRL')
+        self.assertIn('CUIT 30-71234567-1', r.json()['cliente']['detalle'])
+
+    def test_documento_repetido_no_duplica_y_ofrece_el_existente(self):
+        antes = Cliente.objects.count()
+        r = self.client.post(reverse(self.URL), self.datos(dni='30111222'))
+        self.assertEqual(r.status_code, 400)
+        data = r.json()
+        self.assertIn('Ana Gómez', data['errors']['dni'][0])
+        self.assertEqual(data['existente']['id'], self.cliente.pk)
+        self.assertEqual(Cliente.objects.count(), antes)
+
+    def test_datos_invalidos_y_largos(self):
+        r = self.client.post(reverse(self.URL), self.datos(email_principal='no-es-mail', telefono='9' * 40))
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('email_principal', r.json()['errors'])
+        self.assertIn('telefono', r.json()['errors'])
+        self.assertEqual(self.client.get(reverse(self.URL)).status_code, 405)
+
+    def test_sin_permiso_de_crear_clientes(self):
+        UsuarioPermisoOverride.objects.filter(usuario=self.staff).delete()
+        r = self.client.post(reverse(self.URL), self.datos())
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(Cliente.objects.filter(apellido='Pérez').exists())
+        pagina = self.client.get(reverse('internet:abonado_nuevo'))
+        self.assertNotContains(pagina, 'modalClienteRapido')
+        self.assertNotContains(pagina, 'data-nuevo-cliente')
+
+    def test_sin_permiso_del_area_no_entra(self):
+        u = Usuario.objects.create_user('solo_clientes', 'c@test.local', 'x')
+        UsuarioPermisoOverride.objects.create(usuario=u, permiso='crear_clientes', concedido=True)
+        self.client.force_login(u)
+        self.assertEqual(self.client.post(reverse(self.URL), self.datos()).status_code, 403)
+
+    def test_la_ventana_esta_en_el_alta_y_no_en_la_edicion(self):
+        r = self.client.get(reverse('internet:abonado_nuevo'))
+        self.assertContains(r, 'id="modalClienteRapido"')
+        self.assertContains(r, 'data-nuevo-cliente="#clienteBuscar"')
+        self.assertContains(r, 'data-crear-cliente')
+        self.assertNotContains(r, 'Crealo en Clientes')
+        # Los campos de la ventana no pisan los ids del formulario del abonado.
+        self.assertContains(r, 'id="cr_calle"')
+        self.assertContains(r, 'id="id_calle"', count=1)
+        ab = self.crear_abonado()
+        self.assertNotContains(self.client.get(reverse('internet:abonado_editar', args=[ab.pk])), 'modalClienteRapido')
+        for nombre in ('internet:index', 'internet:abonados'):
+            self.assertContains(self.client.get(reverse(nombre)), 'data-nuevo-cliente=""')
+
+    def test_alta_del_abonado_con_el_cliente_precargado(self):
+        item = self.client.post(reverse(self.URL), self.datos()).json()['cliente']
+        r = self.client.get(reverse('internet:abonado_nuevo'), {'cliente': item['id']})
+        self.assertContains(r, 'value="11 5555-1234"')
+        self.assertContains(r, 'value="Belgrano"')
+        self.assertContains(r, 'seleccion-chip show')
+
+
+# ══════════════════════════════════════════════════════════════════
 #  CUENTA ONLINE DEL CLIENTE (consulta pública)
 # ══════════════════════════════════════════════════════════════════
 
