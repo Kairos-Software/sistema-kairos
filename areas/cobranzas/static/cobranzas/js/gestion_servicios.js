@@ -25,6 +25,13 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // Texto seguro para armar HTML (descripciones con <, &, comillas…)
+    function esc(valor) {
+        return String(valor == null ? '' : valor)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
     function parseMonto(valor) {
         if (!valor && valor !== 0) return '';
         if (typeof valor === 'number') return valor.toFixed(2);
@@ -559,14 +566,17 @@ document.addEventListener('DOMContentLoaded', function () {
         const rowEmpty = tbody.querySelector('#rowEmpty, #rowLiveEmpty');
         if (rowEmpty) rowEmpty.remove();
 
-        const puedeEditar  = document.querySelector('.btn-editar')  !== null;
-        const puedeEliminar= document.querySelector('.btn-eliminar') !== null;
+        // Antes se deducía de si otra fila ya tenía botones: con la lista vacía,
+        // el primer servicio creado quedaba sin Editar / Desactivar / Eliminar.
+        const permisos     = window.servicioPermisos || {};
+        const puedeEditar  = permisos.editar === true;
+        const puedeEliminar= permisos.eliminar === true;
         const tieneAcciones= puedeEditar || puedeEliminar;
 
         const estadoClass = servicio.activo ? 'estado-activo' : 'estado-inactivo';
         const estadoText  = servicio.activo ? 'Activo' : 'Inactivo';
         const montoFmt    = parseFloat(servicio.monto).toFixed(2);
-        const proveedor   = servicio.proveedor || '—';
+        const proveedor   = esc(servicio.proveedor || '—');
         const esRango     = (servicio.tipo_precio || 'fijo') === 'rango';
         const adicFijo    = parseFloat(servicio.adicional_fijo || 0);
         const rangoCell   = esRango
@@ -577,12 +587,12 @@ document.addEventListener('DOMContentLoaded', function () {
             <td>
                 <div class="acciones-cell">
                     ${puedeEditar ? `
-                    <button class="btn-accion btn-editar" data-id="${servicio.id}">Editar</button>
-                    <button class="btn-accion btn-activar" data-id="${servicio.id}" data-activo="${servicio.activo}">
+                    <button class="btn-accion btn-editar" data-id="${esc(servicio.id)}">Editar</button>
+                    <button class="btn-accion btn-activar" data-id="${esc(servicio.id)}" data-activo="${servicio.activo}">
                         ${servicio.activo ? 'Desactivar' : 'Activar'}
                     </button>` : ''}
                     ${puedeEliminar ? `
-                    <button class="btn-accion btn-eliminar" data-id="${servicio.id}" data-codigo="${escHtml(servicio.codigo)}">Eliminar</button>
+                    <button class="btn-accion btn-eliminar" data-id="${esc(servicio.id)}" data-codigo="${esc(servicio.codigo)}">Eliminar</button>
                     ` : ''}
                 </div>
             </td>` : '';
@@ -601,8 +611,8 @@ document.addEventListener('DOMContentLoaded', function () {
         tr.dataset.search        = `${servicio.codigo.toLowerCase()} ${servicio.descripcion.toLowerCase()} ${(servicio.proveedor || '').toLowerCase()}`;
 
         tr.innerHTML = `
-            <td><span class="codigo-badge">${escHtml(servicio.codigo)}</span></td>
-            <td>${escHtml(servicio.descripcion)}</td>
+            <td><span class="codigo-badge">${esc(servicio.codigo)}</span></td>
+            <td>${esc(servicio.descripcion)}</td>
             <td><strong>$${montoFmt}</strong></td>
             <td>${rangoCell}</td>
             <td>${proveedor}</td>

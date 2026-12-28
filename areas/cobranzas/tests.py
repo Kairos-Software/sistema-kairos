@@ -1077,3 +1077,65 @@ class EsperadoCierreDiarioTests(TestCase):
         hoy = str(timezone.localdate())
         _post(self.client, 'cobranzas:cierre_ejecutar', {'desde': hoy, 'hasta': hoy, 'efectivo_fisico': 1730})
         self.assertEqual(CierreDiario.objects.get().diferencia_caja, D('-70'))
+
+
+class AbmServiciosTests(TestCase):
+    """ABM Servicios: alta, edición, activar/desactivar y baja de cada servicio."""
+
+    def setUp(self):
+        self.user = Usuario.objects.create_superuser('abm_admin', 'abm@test.local', 'x')
+        self.client.force_login(self.user)
+
+    def datos(self, **kw):
+        d = {'codigo': 'EX1', 'descripcion': 'Extracción de prueba', 'monto': '1500', 'adicional_fijo': '200',
+             'activo': 'on', 'proveedor': '', 'tipo_precio': Servicio.TIPO_FIJO}
+        d.update(kw)
+        return d
+
+    def test_alta_edicion_desactivar_activar_y_baja(self):
+        r = self.client.post(reverse('cobranzas:servicio_acciones'), self.datos())
+        self.assertEqual(r.status_code, 200, r.content)
+        pk = r.json()['servicio']['id']
+        s = Servicio.objects.get(pk=pk)
+        self.assertEqual((s.codigo, s.familia, s.monto, s.adicional_fijo, s.activo), ('EX1', 'EX', D('1500'), D('200'), True))
+        self.assertEqual(s.creado_por, self.user)
+
+        r = self.client.post(reverse('cobranzas:servicio_acciones'), self.datos(pk=pk, descripcion='Editado', monto='1800'))
+        self.assertEqual(r.status_code, 200, r.content)
+        s.refresh_from_db()
+        self.assertEqual((s.descripcion, s.monto, s.modificado_por), ('Editado', D('1800'), self.user))
+
+        r = self.client.post(reverse('cobranzas:servicio_activar'), {'pk': pk, 'activo': 'false'})
+        self.assertEqual(r.json(), {'success': True, 'activo': False})
+        r = self.client.post(reverse('cobranzas:servicio_activar'), {'pk': pk, 'activo': 'true'})
+        self.assertTrue(r.json()['activo'])
+
+        r = self.client.post(reverse('cobranzas:servicio_eliminar'), {'pk': pk})
+        self.assertEqual(r.json(), {'success': True})
+        self.assertFalse(Servicio.objects.filter(pk=pk).exists())
+
+    def test_validaciones_del_alta(self):
+        r = self.client.post(reverse('cobranzas:servicio_acciones'), self.datos(descripcion='', monto=''))
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('descripcion', r.json()['errors'])
+        self.assertIn('monto', r.json()['errors'])
+        self.assertFalse(Servicio.objects.exists())
+
+    def test_con_cobros_no_se_borra_y_sugiere_desactivar(self):
+        srv = _servicio('CF9')
+        _cobro(Turno.objects.create(monto_inicial=D('0')), [(srv, '100', '0', 'pagofacil')], [('efectivo', '100')])
+        r = self.client.post(reverse('cobranzas:servicio_eliminar'), {'pk': srv.pk})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('desactivarlo', r.json()['error'])
+        self.assertTrue(Servicio.objects.filter(pk=srv.pk).exists())
+
+    def test_la_pantalla_pasa_los_permisos_al_js(self):
+        # Con la lista vacía, el JS dibuja los botones de la fila nueva según estos permisos.
+        r = self.client.get(reverse('cobranzas:gestion_servicios'))
+        self.assertContains(r, 'editar:   true')
+        self.assertContains(r, 'eliminar: true')
+        self.assertContains(r, 'gestion_servicios.js?v=20261228-1')
+        comun = Usuario.objects.create_user('abm_lector', 'l@test.local', 'x')
+        self.client.force_login(comun)
+        r = self.client.post(reverse('cobranzas:servicio_acciones'), self.datos())
+        self.assertEqual(r.status_code, 403)
