@@ -155,7 +155,7 @@ class PaginasTests(Base):
     def test_menu_y_home_enlazan_el_area(self):
         r = self.client.get(reverse('core:home'))
         self.assertContains(r, reverse('internet:index'))
-        self.assertContains(r, 'canvas-internet')
+        self.assertContains(r, 'gk-area gk-area--internet')
 
     def test_busquedas_json(self):
         ab = self.crear_abonado()

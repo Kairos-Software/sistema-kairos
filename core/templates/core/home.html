@@ -4,109 +4,215 @@
 {% block title %}Inicio{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'core/css/home.css' %}?v=20261228-1">
+<link rel="stylesheet" href="{% static 'core/css/home.css' %}?v=20261228-3">
 {% endblock %}
 
 {% block content %}
-<div class="home-hero">
-    <div class="hero-tag">Panel principal</div>
-    <h1>Bienvenido, <span>{{ user.get_full_name|default:user.username }}</span></h1>
-    <p>Sistema de gestión Grupo Kairos — todo bajo control.</p>
-    <div class="hero-stats">
-        <div class="hero-stat">
-            <strong>KAIROS</strong>
-            <span>Sistema</span>
-        </div>
-        <div class="hero-divider"></div>
-        <div class="hero-stat">
-            <strong>v2.0</strong>
-            <span>Versión</span>
-        </div>
-        <div class="hero-divider"></div>
-        <div class="hero-stat">
-            <strong>Online</strong>
-            <span>Estado</span>
-        </div>
-    </div>
-</div>
+<div class="gk-home">
 
-<p class="section-label">Módulos disponibles</p>
-<p class="home-areas-ayuda" aria-label="Color de cada área">
-    <span><i style="background:#E85C0D"></i>General</span>
-    <span><i style="background:#0d9488"></i>Cobranzas</span>
-    <span><i style="background:#7c3aed"></i>Software</span>
-    <span><i style="background:#2563eb"></i>Internet</span>
-</p>
-<div class="home-cards">
+    {# ══ Portada de la empresa ══ #}
+    <header class="gk-hero">
+        <div class="gk-hero__fondo" aria-hidden="true">
+            <span class="gk-hero__orbita gk-hero__orbita--1"></span>
+            <span class="gk-hero__orbita gk-hero__orbita--2"></span>
+        </div>
+        <div class="gk-hero__marca">
+            <img src="{% static 'core/img/gk.png' %}" alt="" class="gk-hero__logo">
+            <div>
+                <span class="gk-hero__eyebrow">Sistema de gestión integral</span>
+                <h1>Grupo <span>Kairos</span></h1>
+                <p class="gk-hero__lema">Servicios que simplifican tu vida.</p>
+            </div>
+        </div>
+        <div class="gk-hero__usuario">
+            <p class="gk-hero__saludo"><span data-saludo>Hola</span>, <strong>{{ user.get_full_name|default:user.username }}</strong></p>
+            <p class="gk-hero__fecha" data-fecha></p>
+            <div class="gk-hero__chips">
+                <span class="gk-chip gk-chip--online"><i aria-hidden="true"></i>Sistema en línea</span>
+                <span class="gk-chip">{% if user.rol %}{{ user.rol }}{% elif user.is_superuser %}Superusuario{% elif user.is_staff %}Administrador{% else %}Usuario{% endif %}</span>
+            </div>
+        </div>
+    </header>
 
-    <!-- USUARIOS -->
-    <a href="{% url 'core:gestion_usuarios' %}" class="home-module-card">
-        <div class="card-canvas-area">
-            <div id="canvas-users" style="width:100%;height:100%;"></div>
-            <i class="bi bi-person-badge card-icono-movil" aria-hidden="true"></i>
-            <span class="card-module-badge">Módulo</span>
+    {# ══ Áreas: el menú principal ══ #}
+    <section class="gk-seccion" aria-labelledby="tituloAreas">
+        <div class="gk-seccion__cabecera">
+            <div>
+                <span class="gk-seccion__num">01</span>
+                <h2 id="tituloAreas">Áreas de la empresa</h2>
+            </div>
+            <p>Elegí un área para empezar. Cada una tiene su color, que la acompaña en todas sus pantallas.</p>
         </div>
-        <div class="card-body-area">
-            <h5>Usuarios <span class="card-arrow">→</span></h5>
-            <p>Administrá los usuarios del sistema y sus permisos de acceso.</p>
-        </div>
-    </a>
 
-    <!-- CLIENTES -->
-    <a href="{% url 'core:gestion_clientes' %}" class="home-module-card">
-        <div class="card-canvas-area">
-            <div id="canvas-clients" style="width:100%;height:100%;"></div>
-            <i class="bi bi-people card-icono-movil" aria-hidden="true"></i>
-            <span class="card-module-badge">Módulo</span>
-        </div>
-        <div class="card-body-area">
-            <h5>Clientes <span class="card-arrow">→</span></h5>
-            <p>Gestioná tu cartera de clientes y toda su información comercial.</p>
-        </div>
-    </a>
+        <div class="gk-areas">
+            <article class="gk-area gk-area--cobranzas">
+                <a class="gk-area__principal" href="{% url 'cobranzas:index' %}">
+                    <div class="gk-area__visual" aria-hidden="true">
+                        <svg viewBox="0 0 160 110" class="gk-emblema">
+                            <path class="em-linea" d="M14 86 L46 70 L74 76 L104 48 L146 30" fill="none" stroke="#6ee7b7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle class="em-pulso" cx="146" cy="30" r="4" fill="#fcd34d"/>
+                            <g class="em-monedas">
+                                <ellipse cx="58" cy="94" rx="24" ry="7" fill="#065f46" stroke="#34d399" stroke-width="1.4"/>
+                                <ellipse cx="58" cy="86" rx="24" ry="7" fill="#047857" stroke="#34d399" stroke-width="1.4"/>
+                                <ellipse cx="58" cy="78" rx="24" ry="7" fill="#059669" stroke="#6ee7b7" stroke-width="1.4"/>
+                                <ellipse cx="58" cy="78" rx="12" ry="3.4" fill="none" stroke="#fcd34d" stroke-width="1.2"/>
+                            </g>
+                            <rect x="96" y="62" width="10" height="32" rx="2" fill="#10b981" opacity=".55"/>
+                            <rect x="112" y="50" width="10" height="44" rx="2" fill="#10b981" opacity=".75"/>
+                            <rect x="128" y="40" width="10" height="54" rx="2" fill="#fcd34d" opacity=".9"/>
+                        </svg>
+                        <span class="gk-area__icono"><i class="bi bi-cash-coin"></i></span>
+                    </div>
+                    <div class="gk-area__cuerpo">
+                        <span class="gk-area__tag">Finanzas</span>
+                        <h3>Cobranzas</h3>
+                        <p>Cobro de servicios y boletas, caja diaria, depósitos, recaudaciones y ganancias.</p>
+                    </div>
+                    <span class="gk-area__entrar">Entrar a Cobranzas <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                </a>
+                <nav class="gk-area__accesos" aria-label="Accesos directos de Cobranzas">
+                    <a href="{% url 'cobranzas:gestion_cobros' %}"><i class="bi bi-receipt" aria-hidden="true"></i>Nuevo cobro</a>
+                    <a href="{% url 'cobranzas:caja' %}"><i class="bi bi-cash-stack" aria-hidden="true"></i>Caja</a>
+                    <a href="{% url 'cobranzas:depositos' %}"><i class="bi bi-bank" aria-hidden="true"></i>Depósitos</a>
+                    <a href="{% url 'cobranzas:gestion_servicios' %}"><i class="bi bi-list-check" aria-hidden="true"></i>Servicios</a>
+                </nav>
+            </article>
 
-    <!-- COBRANZAS -->
-    <a href="{% url 'cobranzas:index' %}" class="home-module-card home-module-card--cobranzas">
-        <div class="card-canvas-area">
-            <div id="canvas-cobranzas" style="width:100%;height:100%;"></div>
-            <i class="bi bi-cash-coin card-icono-movil" aria-hidden="true"></i>
-            <span class="card-module-badge">Módulo</span>
-        </div>
-        <div class="card-body-area">
-            <h5>Cobranzas <span class="card-arrow">→</span></h5>
-            <p>Gestión de servicios, deudas y pagos.</p>
-        </div>
-    </a>
+            <article class="gk-area gk-area--software">
+                <a class="gk-area__principal" href="{% url 'software:index' %}">
+                    <div class="gk-area__visual" aria-hidden="true">
+                        <svg viewBox="0 0 160 110" class="gk-emblema">
+                            <rect x="22" y="18" width="116" height="76" rx="9" fill="#140f2e" stroke="#7c3aed" stroke-width="1.6"/>
+                            <path d="M22 32 H138" stroke="#2e2363" stroke-width="1.4"/>
+                            <circle cx="32" cy="25" r="2.6" fill="#f87171"/><circle cx="41" cy="25" r="2.6" fill="#fbbf24"/><circle cx="50" cy="25" r="2.6" fill="#34d399"/>
+                            <path d="M58 52 L46 63 L58 74" fill="none" stroke="#a78bfa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M102 52 L114 63 L102 74" fill="none" stroke="#a78bfa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M88 48 L72 78" stroke="#c4b5fd" stroke-width="3" stroke-linecap="round"/>
+                            <rect class="em-cursor" x="118" y="78" width="9" height="3" rx="1" fill="#c4b5fd"/>
+                            <path class="em-codigo" d="M34 84 H70 M34 42 H60 M66 42 H96" stroke="#4c3a99" stroke-width="2.4" stroke-linecap="round"/>
+                        </svg>
+                        <span class="gk-area__icono"><i class="bi bi-code-slash"></i></span>
+                    </div>
+                    <div class="gk-area__cuerpo">
+                        <span class="gk-area__tag">Desarrollo</span>
+                        <h3>Software</h3>
+                        <p>Servidores VPS, servicios de software, instalaciones, scripts de automatización y notas.</p>
+                    </div>
+                    <span class="gk-area__entrar">Entrar a Software <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                </a>
+                <nav class="gk-area__accesos" aria-label="Accesos directos de Software">
+                    <a href="{% url 'software:gestion_vps' %}"><i class="bi bi-hdd-stack" aria-hidden="true"></i>VPS</a>
+                    <a href="{% url 'software:gestion_servicios' %}"><i class="bi bi-box-seam" aria-hidden="true"></i>Servicios</a>
+                    <a href="{% url 'software:gestion_instalaciones' %}"><i class="bi bi-tools" aria-hidden="true"></i>Instalaciones</a>
+                    <a href="{% url 'software:gestion_scripts' %}"><i class="bi bi-terminal" aria-hidden="true"></i>Scripts</a>
+                </nav>
+            </article>
 
-    <!-- SOFTWARE -->
-    <a href="{% url 'software:index' %}" class="home-module-card home-module-card--software">
-        <div class="card-canvas-area">
-            <div id="canvas-software" style="width:100%;height:100%;"></div>
-            <i class="bi bi-code-slash card-icono-movil" aria-hidden="true"></i>
-            <span class="card-module-badge">Módulo</span>
+            <article class="gk-area gk-area--internet">
+                <a class="gk-area__principal" href="{% url 'internet:index' %}">
+                    <div class="gk-area__visual" aria-hidden="true">
+                        <svg viewBox="0 0 160 110" class="gk-emblema">
+                            <path class="em-onda em-onda--3" d="M38 58 a60 60 0 0 1 84 0" fill="none" stroke="#3b82f6" stroke-width="3.2" stroke-linecap="round"/>
+                            <path class="em-onda em-onda--2" d="M52 70 a40 40 0 0 1 56 0" fill="none" stroke="#60a5fa" stroke-width="3.2" stroke-linecap="round"/>
+                            <path class="em-onda em-onda--1" d="M66 82 a20 20 0 0 1 28 0" fill="none" stroke="#93c5fd" stroke-width="3.2" stroke-linecap="round"/>
+                            <circle cx="80" cy="92" r="5" fill="#38bdf8"/>
+                            <path d="M14 98 H50 M110 98 H146" stroke="#1e3a8a" stroke-width="2"/>
+                            <circle class="em-nodo" cx="20" cy="98" r="3.5" fill="#38bdf8"/>
+                            <circle class="em-nodo em-nodo--b" cx="140" cy="98" r="3.5" fill="#38bdf8"/>
+                            <circle class="em-nodo em-nodo--c" cx="22" cy="22" r="2.5" fill="#60a5fa"/>
+                            <circle class="em-nodo" cx="138" cy="20" r="2.5" fill="#60a5fa"/>
+                        </svg>
+                        <span class="gk-area__icono"><i class="bi bi-wifi"></i></span>
+                    </div>
+                    <div class="gk-area__cuerpo">
+                        <span class="gk-area__tag">Conectividad</span>
+                        <h3>Internet</h3>
+                        <p>Abonados del servicio, planes, red y nodos, asistencia técnica y facturación mensual.</p>
+                    </div>
+                    <span class="gk-area__entrar">Entrar a Internet <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                </a>
+                <nav class="gk-area__accesos" aria-label="Accesos directos de Internet">
+                    <a href="{% url 'internet:abonados' %}"><i class="bi bi-people" aria-hidden="true"></i>Abonados</a>
+                    <a href="{% url 'internet:abonado_nuevo' %}"><i class="bi bi-person-plus" aria-hidden="true"></i>Nuevo abonado</a>
+                    <a href="{% url 'internet:tickets' %}"><i class="bi bi-headset" aria-hidden="true"></i>Soporte</a>
+                    <a href="{% url 'internet:facturacion' %}"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i>Facturación</a>
+                </nav>
+            </article>
         </div>
-        <div class="card-body-area">
-            <h5>Software <span class="card-arrow">→</span></h5>
-            <p>VPS, servicios, instalaciones y scripts de automatización.</p>
-        </div>
-    </a>
+    </section>
 
-    <!-- INTERNET -->
-    <a href="{% url 'internet:index' %}" class="home-module-card home-module-card--internet">
-        <div class="card-canvas-area">
-            <div id="canvas-internet" style="width:100%;height:100%;"></div>
-            <i class="bi bi-wifi card-icono-movil" aria-hidden="true"></i>
-            <span class="card-module-badge">Módulo</span>
+    {# ══ Lo que comparten todas las áreas ══ #}
+    <section class="gk-seccion" aria-labelledby="tituloGeneral">
+        <div class="gk-seccion__cabecera">
+            <div>
+                <span class="gk-seccion__num">02</span>
+                <h2 id="tituloGeneral">Gestión general</h2>
+            </div>
+            <p>Lo que comparten todas las áreas de la empresa.</p>
         </div>
-        <div class="card-body-area">
-            <h5>Internet <span class="card-arrow">→</span></h5>
-            <p>Abonados, planes, red, soporte técnico y facturación del servicio.</p>
-        </div>
-    </a>
 
+        <div class="gk-general">
+            <a class="gk-modulo" href="{% url 'core:gestion_clientes' %}">
+                <span class="gk-modulo__icono"><i class="bi bi-people" aria-hidden="true"></i></span>
+                <span class="gk-modulo__texto">
+                    <strong>Clientes</strong>
+                    <small>Ficha única de cada cliente. La usan Cobranzas, Software e Internet.</small>
+                </span>
+                <i class="bi bi-chevron-right gk-modulo__flecha" aria-hidden="true"></i>
+            </a>
+            <a class="gk-modulo" href="{% url 'core:gestion_usuarios' %}">
+                <span class="gk-modulo__icono"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+                <span class="gk-modulo__texto">
+                    <strong>Usuarios</strong>
+                    <small>Personal, roles y permisos de acceso a cada área.</small>
+                </span>
+                <i class="bi bi-chevron-right gk-modulo__flecha" aria-hidden="true"></i>
+            </a>
+            {% if user.is_superuser %}
+            <a class="gk-modulo" href="{% url 'core:copia_seguridad' %}">
+                <span class="gk-modulo__icono"><i class="bi bi-database-down" aria-hidden="true"></i></span>
+                <span class="gk-modulo__texto">
+                    <strong>Copia de seguridad</strong>
+                    <small>Descargá o restaurá la base completa del sistema.</small>
+                </span>
+                <i class="bi bi-chevron-right gk-modulo__flecha" aria-hidden="true"></i>
+            </a>
+            {% endif %}
+        </div>
+
+        {# Cómo se relacionan las áreas #}
+        <div class="gk-flujo" aria-label="Cómo se conecta todo">
+            <div class="gk-flujo__texto">
+                <strong>Cómo se conecta todo</strong>
+                <span>Cargás al cliente una sola vez y cada área le suma lo suyo: cobros, servicios de software o el abono de internet.</span>
+            </div>
+            <div class="gk-flujo__diagrama" aria-hidden="true">
+                <span class="gk-nodo gk-nodo--clientes"><i class="bi bi-people"></i>Clientes</span>
+                <span class="gk-flujo__ramas"><i></i><i></i><i></i></span>
+                <span class="gk-flujo__destinos">
+                    <span class="gk-nodo gk-nodo--cobranzas"><i class="bi bi-cash-coin"></i>Cobranzas</span>
+                    <span class="gk-nodo gk-nodo--software"><i class="bi bi-code-slash"></i>Software</span>
+                    <span class="gk-nodo gk-nodo--internet"><i class="bi bi-wifi"></i>Internet</span>
+                </span>
+            </div>
+        </div>
+    </section>
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'core/js/home.js' %}?v=20261227-1"></script>
+<script>
+/* Saludo y fecha con el reloj del dispositivo (la zona horaria del servidor es UTC). */
+(function () {
+    var ahora = new Date(), h = ahora.getHours();
+    var saludo = h < 6 ? 'Buenas noches' : h < 13 ? 'Buen día' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
+    var el = document.querySelector('[data-saludo]');
+    if (el) el.textContent = saludo;
+    var f = document.querySelector('[data-fecha]');
+    if (f) {
+        var texto = ahora.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        f.textContent = texto.charAt(0).toUpperCase() + texto.slice(1);
+    }
+}());
+</script>
 {% endblock %}

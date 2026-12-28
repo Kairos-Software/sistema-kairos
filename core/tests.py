@@ -127,3 +127,24 @@ class TemasPorAreaTests(TestCase):
             otras = {'cobranzas', 'software', 'internet'} - {area}
             for o in otras:
                 self.assertIn(f'otras-areas__link--{o}', bloque)
+
+
+class InicioTests(TestCase):
+    """Inicio: portada de la empresa y las áreas como menú principal."""
+
+    def test_muestra_las_tres_areas_con_entrada_y_accesos(self):
+        self.client.force_login(Usuario.objects.create_user('comun_ini', 'i@test.local', 'x'))
+        r = self.client.get(reverse('core:home'))
+        for area in ('cobranzas', 'software', 'internet'):
+            self.assertContains(r, f'gk-area gk-area--{area}')
+            self.assertContains(r, f'href="{reverse(area + ":index")}"')
+        for url in ('cobranzas:gestion_cobros', 'software:gestion_vps', 'internet:abonados',
+                    'core:gestion_clientes', 'core:gestion_usuarios'):
+            self.assertContains(r, f'href="{reverse(url)}"')
+        self.assertContains(r, 'Grupo <span>Kairos</span>', html=True)
+        # Copia de seguridad solo aparece para superusuarios
+        self.assertNotContains(r, 'Copia de seguridad')
+
+    def test_superusuario_ve_copia_de_seguridad(self):
+        self.client.force_login(Usuario.objects.create_superuser('admin_ini', 'a@test.local', 'x'))
+        self.assertContains(self.client.get(reverse('core:home')), 'class="gk-modulo" href="%s"' % reverse('core:copia_seguridad'))
