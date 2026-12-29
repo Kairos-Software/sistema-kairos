@@ -58,7 +58,7 @@
 {% endblock %}
 
 {% block internet_modales %}
-<div class="modal fade net-modal" id="modalPlanForm" tabindex="-1" aria-hidden="true">
+<div class="modal fade net-modal" id="modalPlanForm" data-ventana-movible data-bs-backdrop="false" data-bs-focus="false" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
         <form data-ajax-form action="{% url 'internet:plan_acciones' %}" data-exito="Plan guardado.">
             <div class="modal-header"><h5 class="modal-title" data-modal-titulo>Plan</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>

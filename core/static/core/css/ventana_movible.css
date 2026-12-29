@@ -1,0 +1,48 @@
+/* Ventanas movibles (core/js/ventana_movible.js): se arrastran desde el
+   encabezado y dejan ver y usar la página de atrás. */
+
+/* El contenedor del modal no tapa la página: solo la ventana recibe clics. */
+.modal.ventana-movible { pointer-events: none; }
+/* Debajo de los modales comunes (1055) y de su velo (1050): una confirmación
+   o la ayuda abiertas con la ventana movible a la vista siempre quedan arriba. */
+.modal.ventana-movible { z-index: 1045; }
+.modal.ventana-movible .modal-dialog { pointer-events: none; }
+.modal.ventana-movible .modal-content {
+    pointer-events: auto;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .38), 0 0 0 1px rgba(var(--acento-rgb, 37, 99, 235), .35);
+}
+
+.modal.ventana-movible .ventana-manija {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    position: relative;
+}
+.modal.ventana-movible .ventana-manija::before {
+    /* Puntitos de "agarrar" arriba al centro. */
+    content: "";
+    position: absolute; top: 5px; left: 50%;
+    width: 38px; height: 4px; margin-left: -19px;
+    border-radius: 4px;
+    background: rgba(var(--acento-rgb, 37, 99, 235), .45);
+}
+.modal.ventana-arrastrando .ventana-manija { cursor: grabbing; }
+.modal.ventana-arrastrando .modal-dialog { transition: none; }
+.modal.ventana-arrastrando .modal-content { opacity: .93; }
+
+.ventana-btn-min {
+    display: inline-grid; place-items: center;
+    width: 2rem; height: 2rem; margin-left: auto; margin-right: .25rem;
+    border: 1px solid rgba(var(--acento-rgb, 37, 99, 235), .35);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+.ventana-btn-min:hover { background: rgba(var(--acento-rgb, 37, 99, 235), .14); }
+.ventana-btn-min + .btn-close { margin-left: 0; }
+
+/* Minimizada: solo queda el encabezado. */
+.modal.ventana-min .modal-body,
+.modal.ventana-min .modal-footer { display: none; }
+.modal.ventana-min .modal-dialog { max-width: min(420px, calc(100% - 1.5rem)); }

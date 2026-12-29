@@ -647,8 +647,12 @@ class ClienteRapidoTests(Base):
         self.assertContains(r, 'id="id_calle"', count=1)
         ab = self.crear_abonado()
         self.assertNotContains(self.client.get(reverse('internet:abonado_editar', args=[ab.pk])), 'modalClienteRapido')
+        # Panel y Abonados: un solo botón (Nuevo abonado); el cliente se crea dentro del alta.
         for nombre in ('internet:index', 'internet:abonados'):
-            self.assertContains(self.client.get(reverse(nombre)), 'data-nuevo-cliente=""')
+            pagina = self.client.get(reverse(nombre))
+            self.assertNotContains(pagina, 'data-nuevo-cliente')
+            self.assertContains(pagina, reverse('internet:abonado_nuevo'))
+        self.assertContains(r, 'data-ventana-movible')
 
     def test_alta_del_abonado_con_el_cliente_precargado(self):
         item = self.client.post(reverse(self.URL), self.datos()).json()['cliente']

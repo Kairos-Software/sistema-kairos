@@ -4,12 +4,13 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views import View
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db import IntegrityError
 from django.db.models import Q, ProtectedError
 from decimal import Decimal, ROUND_HALF_UP
 import re
 
 from core.permisos import chequear_permiso
-from .models import Servicio, PrefijoServicio, familia_desde_codigo  # noqa: F401
+from .models import Servicio, PrefijoServicio, familia_desde_codigo, normalizar_descripcion, sincronizar_rango_en_descripcion  # noqa: F401
 from .forms import ServicioForm
 from .validacion import (MONTO_MAXIMO, DatoInvalido, cargar_json, entero, error_400,
                          lista_ids, numero_filtro, parse_monto, texto)
@@ -57,6 +58,45 @@ def get_siguiente_codigo(prefijo: str) -> str:
         if m:
             max_num = max(max_num, int(m.group(1)))
     return f"{prefijo_upper}{max_num + 1}"
+
+
+def _indice_descripciones(excluir_pk=None):
+    """{descripción normalizada: [servicios]} de todo lo cargado."""
+    indice = {}
+    qs = Servicio.objects.only('pk', 'codigo', 'descripcion', 'activo')
+    if excluir_pk:
+        qs = qs.exclude(pk=excluir_pk)
+    for s in qs:
+        indice.setdefault(normalizar_descripcion(s.descripcion), []).append(s)
+    return indice
+
+
+def _ref_servicio(s):
+    return {'codigo': s.codigo, 'descripcion': s.descripcion, 'activo': s.activo}
+
+
+def _dato_servicio(s):
+    return {
+        'id': s.pk,
+        'codigo': s.codigo,
+        'descripcion': s.descripcion,
+        'monto': str(s.monto),
+        'adicional_fijo': str(s.adicional_fijo),
+        'activo': s.activo,
+        'proveedor': s.proveedor,
+        'tipo_precio': s.tipo_precio,
+        'rango_desde': str(s.rango_desde) if s.rango_desde is not None else None,
+        'rango_hasta': str(s.rango_hasta) if s.rango_hasta is not None else None,
+    }
+
+
+def _errores_form(form):
+    """Errores de un ServicioForm en una sola línea legible."""
+    partes = []
+    for campo, errores in form.errors.items():
+        nombre = '' if campo == '__all__' else f'{form.fields[campo].label or campo}: '
+        partes.append(nombre + ' '.join(errores))
+    return ' · '.join(partes)
 
 
 # ─────────────────────────────────────────────
@@ -136,20 +176,127 @@ class ServicioCrearEditarAjax(LoginRequiredMixin, View):
                 servicio.creado_por = request.user
             else:
                 servicio.modificado_por = request.user
+
+            # Misma descripción que otro servicio: se avisa y solo se guarda si
+            # el usuario lo confirma (así no se cargan servicios repetidos).
+            if request.POST.get('confirmar_duplicado') != '1':
+                descripcion_final = servicio.descripcion
+                if servicio.tipo_precio == Servicio.TIPO_RANGO:
+                    descripcion_final = sincronizar_rango_en_descripcion(
+                        descripcion_final, servicio.rango_desde, servicio.rango_hasta)
+                iguales = _indice_descripciones(excluir_pk=servicio.pk).get(
+                    normalizar_descripcion(descripcion_final), [])
+                if iguales:
+                    return JsonResponse({
+                        'success': False, 'requiere_confirmacion': True,
+                        'duplicados': [_ref_servicio(s) for s in iguales],
+                    }, status=409)
+
             servicio.save()
-            return JsonResponse({'success': True, 'servicio': {
-                'id': servicio.pk,
-                'codigo': servicio.codigo,
-                'descripcion': servicio.descripcion,
-                'monto': str(servicio.monto),
-                'adicional_fijo': str(servicio.adicional_fijo),
-                'activo': servicio.activo,
-                'proveedor': servicio.proveedor,
-                'tipo_precio': servicio.tipo_precio,
-                'rango_desde': str(servicio.rango_desde) if servicio.rango_desde is not None else None,
-                'rango_hasta': str(servicio.rango_hasta) if servicio.rango_hasta is not None else None,
-            }})
+            return JsonResponse({'success': True, 'servicio': _dato_servicio(servicio)})
         return JsonResponse({'success': False, 'errors': form.errors}, status=400)
+
+
+SERIE_MAX_FILAS = 100
+
+
+class ServiciosSerieAjax(LoginRequiredMixin, View):
+    """
+    Alta de varios servicios del mismo prefijo, numerados en serie (S5, S6…).
+    POST JSON {prefijo, tipo_precio, proveedor, activo, filas:[{descripcion,
+    monto, adicional_fijo, rango_desde, rango_hasta}], previsualizar,
+    confirmar_duplicados}.
+    Todo o nada: si una fila tiene un error no se guarda ninguna. Las
+    descripciones repetidas (entre sí o con servicios existentes) se informan
+    y solo se guardan con confirmar_duplicados.
+    """
+
+    def post(self, request):
+        if not chequear_permiso(request.user, 'crear_servicios'):
+            return JsonResponse({'error': 'Sin permiso'}, status=403)
+        data, error = cargar_json(request)
+        if error:
+            return error
+
+        prefijo = texto(data.get('prefijo')).upper()
+        if not re.match(r'^[A-Z]{1,10}$', prefijo):
+            return JsonResponse({'error': 'Elegí un prefijo válido (solo letras).'}, status=400)
+        tipo = texto(data.get('tipo_precio')) or Servicio.TIPO_FIJO
+        if tipo not in (Servicio.TIPO_FIJO, Servicio.TIPO_RANGO):
+            return JsonResponse({'error': 'Tipo de precio inválido.'}, status=400)
+        filas = data.get('filas')
+        if not isinstance(filas, list) or not filas:
+            return JsonResponse({'error': 'Generá al menos un servicio.'}, status=400)
+        if len(filas) > SERIE_MAX_FILAS:
+            return JsonResponse({'error': f'Máximo {SERIE_MAX_FILAS} servicios por vez.'}, status=400)
+        if not all(isinstance(f, dict) for f in filas):
+            return JsonResponse({'error': 'Filas inválidas.'}, status=400)
+
+        previsualizar = data.get('previsualizar') is not False
+        confirmar = data.get('confirmar_duplicados') is True
+        proveedor = texto(data.get('proveedor'))
+        activo = data.get('activo') is not False
+
+        inicio = int(get_siguiente_codigo(prefijo)[len(prefijo):])
+        codigos = [f'{prefijo}{inicio + i}' for i in range(len(filas))]
+        errores, duplicados, creados = [], [], []
+        existentes = _indice_descripciones()
+        vistas = {}   # descripción normalizada → primera fila de la serie que la usa
+
+        try:
+            with transaction.atomic():
+                for i, fila in enumerate(filas):
+                    datos = {
+                        'codigo': codigos[i],
+                        'descripcion': texto(fila.get('descripcion')),
+                        'monto': texto(fila.get('monto')),
+                        'adicional_fijo': texto(fila.get('adicional_fijo')) or '0',
+                        'proveedor': proveedor,
+                        'tipo_precio': tipo,
+                        'rango_desde': texto(fila.get('rango_desde')),
+                        'rango_hasta': texto(fila.get('rango_hasta')),
+                    }
+                    if activo:
+                        datos['activo'] = 'on'
+                    form = ServicioForm(datos)
+                    if not form.is_valid():
+                        errores.append({'fila': i, 'error': _errores_form(form)})
+                        continue
+                    servicio = form.save(commit=False)
+                    servicio.familia = familia_desde_codigo(servicio.codigo)
+                    servicio.creado_por = request.user
+                    # Se guarda dentro de la transacción para que las filas
+                    # siguientes vean los tramos de esta (superposición).
+                    servicio.save()
+                    creados.append(servicio)
+
+                    clave = normalizar_descripcion(servicio.descripcion)
+                    if clave in existentes:
+                        duplicados.append({'fila': i, 'tipo': 'existente',
+                                           'con': [_ref_servicio(s) for s in existentes[clave]]})
+                    if clave in vistas:
+                        duplicados.append({'fila': i, 'tipo': 'serie', 'con_fila': vistas[clave]})
+                    else:
+                        vistas[clave] = i
+
+                requiere_confirmacion = bool(duplicados) and not confirmar and not errores
+                guardado = not previsualizar and not errores and (not duplicados or confirmar)
+                if not guardado:
+                    transaction.set_rollback(True)
+        except IntegrityError:
+            return JsonResponse({'error': 'Otro usuario cargó servicios con ese prefijo recién. '
+                                          'Volvé a revisar la lista.'}, status=409)
+
+        return JsonResponse({
+            'ok': not errores and (not duplicados or confirmar),
+            'guardado': guardado,
+            'previsualizar': previsualizar,
+            'codigos': codigos,
+            'errores': errores,
+            'duplicados': duplicados,
+            'requiere_confirmacion': requiere_confirmacion,
+            'creados': [_dato_servicio(s) for s in creados] if guardado else [],
+        })
 
 
 class ServicioEliminarAjax(LoginRequiredMixin, View):

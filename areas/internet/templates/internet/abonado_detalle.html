@@ -357,7 +357,7 @@
 
 {% block internet_modales %}
 {# Cambiar plan #}
-<div class="modal fade net-modal" id="modalPlan" tabindex="-1" aria-hidden="true">
+<div class="modal fade net-modal" id="modalPlan" data-ventana-movible data-bs-backdrop="false" data-bs-focus="false" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
         <form data-ajax-form action="{% url 'internet:abonado_plan' ab.pk %}" data-exito="Plan actualizado.">
             <div class="modal-header"><h5 class="modal-title">Cambiar plan</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
@@ -378,7 +378,7 @@
 </div>
 
 {# Cambio de estado #}
-<div class="modal fade net-modal" id="modalEstado" tabindex="-1" aria-hidden="true">
+<div class="modal fade net-modal" id="modalEstado" data-ventana-movible data-bs-backdrop="false" data-bs-focus="false" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
         <form data-ajax-form action="{% url 'internet:abonado_estado' ab.pk %}" data-exito="Estado actualizado.">
             <div class="modal-header"><h5 class="modal-title" data-modal-titulo>Cambiar estado</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
@@ -395,7 +395,7 @@
 </div>
 
 {# Pago #}
-<div class="modal fade net-modal" id="modalPago" tabindex="-1" aria-hidden="true">
+<div class="modal fade net-modal" id="modalPago" data-ventana-movible data-bs-backdrop="false" data-bs-focus="false" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
         <form data-ajax-form action="{% url 'internet:abonado_pago' ab.pk %}" data-exito="Pago registrado.">
             <div class="modal-header"><h5 class="modal-title">Registrar pago</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
@@ -419,7 +419,7 @@
 </div>
 
 {# Cargo #}
-<div class="modal fade net-modal" id="modalCargo" tabindex="-1" aria-hidden="true">
+<div class="modal fade net-modal" id="modalCargo" data-ventana-movible data-bs-backdrop="false" data-bs-focus="false" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
         <form data-ajax-form action="{% url 'internet:abonado_cargo' ab.pk %}" data-exito="Cargo agregado.">
             <div class="modal-header"><h5 class="modal-title">Agregar cargo</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
@@ -437,7 +437,7 @@
 </div>
 
 {# Ticket #}
-<div class="modal fade net-modal" id="modalTicket" tabindex="-1" aria-hidden="true">
+<div class="modal fade net-modal" id="modalTicket" data-ventana-movible data-bs-backdrop="false" data-bs-focus="false" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
         <form data-ajax-form action="{% url 'internet:ticket_crear' %}">
             <div class="modal-header"><h5 class="modal-title">Nuevo ticket · {{ ab.numero }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
@@ -458,7 +458,7 @@
 </div>
 
 {# Orden de trabajo #}
-<div class="modal fade net-modal" id="modalOrden" tabindex="-1" aria-hidden="true">
+<div class="modal fade net-modal" id="modalOrden" data-ventana-movible data-bs-backdrop="false" data-bs-focus="false" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
         <form data-ajax-form action="{% url 'internet:orden_acciones' %}" data-exito="Orden creada.">
             <div class="modal-header"><h5 class="modal-title">Nueva orden · {{ ab.numero }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
@@ -480,7 +480,7 @@
 {% include 'internet/_modal_orden_estado.html' %}
 
 {# Entregar equipo #}
-<div class="modal fade net-modal" id="modalEquipo" tabindex="-1" aria-hidden="true">
+<div class="modal fade net-modal" id="modalEquipo" data-ventana-movible data-bs-backdrop="false" data-bs-focus="false" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
         <form data-ajax-form action="{% url 'internet:equipo_asignar' %}" data-exito="Equipo entregado en comodato.">
             <div class="modal-header"><h5 class="modal-title">Entregar equipo en comodato</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
@@ -503,7 +503,7 @@
 </div>
 
 {# Nota #}
-<div class="modal fade net-modal" id="modalNota" tabindex="-1" aria-hidden="true">
+<div class="modal fade net-modal" id="modalNota" data-ventana-movible data-bs-backdrop="false" data-bs-focus="false" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
         <form data-ajax-form action="{% url 'internet:abonado_nota' ab.pk %}" data-exito="Nota agregada.">
             <div class="modal-header"><h5 class="modal-title">Agregar nota a la bitácora</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>

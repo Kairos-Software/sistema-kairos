@@ -66,7 +66,7 @@
                                 <div><strong>{{ cliente_sel.get_nombre_display }}</strong><small>{{ cliente_sel.codigo }}</small></div>
                                 <button type="button" class="btn-mini" data-quitar>Cambiar</button>
                             </div>
-                            <p class="field-hint">Los datos personales y fiscales se toman de la ficha del cliente (es la misma en todas las áreas).{% if puede_crear_clientes %} ¿No está cargado? Crealo con <strong>Nuevo cliente</strong> sin salir de esta pantalla.{% endif %}</p>
+                            <p class="field-hint"><strong>Cliente</strong> = la persona o empresa (su ficha es la misma en todas las áreas). <strong>Abonado</strong> = el servicio de internet que le das de alta acá: plan, domicilio y equipos. {% if puede_crear_clientes %}Si la persona todavía no está cargada, tocá <strong>Nuevo cliente</strong>: se crea sin salir de esta pantalla y queda elegida como titular.{% else %}Si la persona no está cargada, pedí que la den de alta en Clientes.{% endif %}</p>
                         {% endif %}
                     </div>
                     {% endif %}

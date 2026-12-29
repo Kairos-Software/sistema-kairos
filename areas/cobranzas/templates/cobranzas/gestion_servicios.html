@@ -6,6 +6,8 @@
 {% block extra_css %}
 {{ block.super }}
 <link rel="stylesheet" href="{% static 'cobranzas/css/servicios_masivo.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'core/css/ventana_movible.css' %}?v=20261229-4">
+<link rel="stylesheet" href="{% static 'cobranzas/css/servicios_serie.css' %}?v=20261229-4">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -298,7 +300,8 @@
 
 {# ════ MODAL CREAR / EDITAR ════ #}
 {% if puede_crear or puede_editar %}
-<div class="modal fade" id="servicioModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="servicioModal" tabindex="-1" aria-hidden="true"
+     data-ventana-movible data-bs-backdrop="false" data-bs-focus="false">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -379,7 +382,21 @@
                             </div>
                         </div>
 
-                        <div class="col-12">
+                        {# ── MODO DE ALTA: uno o varios en serie (solo al crear) ── #}
+                        <div class="col-12" id="modoAltaWrap">
+                            <div class="modo-alta" role="tablist" aria-label="Cuántos servicios cargar">
+                                <button type="button" class="modo-alta__btn activo" id="modoAltaUno"
+                                        role="tab" aria-selected="true">
+                                    <i class="bi bi-file-earmark-plus" aria-hidden="true"></i> Uno
+                                </button>
+                                <button type="button" class="modo-alta__btn" id="modoAltaSerie"
+                                        role="tab" aria-selected="false">
+                                    <i class="bi bi-collection" aria-hidden="true"></i> Varios en serie
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="col-12 solo-modo-uno">
                             <label class="form-label d-flex align-items-center gap-2">
                                 Descripción <span class="field-required">*</span>
                                 <button type="button" class="btn-ayuda-desc" id="btnAyudaDesc"
@@ -396,12 +413,12 @@
                             <input type="text" class="form-control" name="descripcion" id="id_descripcion"
                                    placeholder="Concepto / descripción del servicio">
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-4 solo-modo-uno">
                             <label class="form-label">Monto ($) <span class="field-required">*</span></label>
                             <input type="number" class="form-control" name="monto" id="id_monto" step="0.01" placeholder="0.00">
                             <span class="codigo-hint" id="hintMonto"></span>
                         </div>
-                        <div class="col-md-4" id="wrapAdicionalFijo">
+                        <div class="col-md-4 solo-modo-uno" id="wrapAdicionalFijo">
                             <label class="form-label">Adicional / ganancia ($)</label>
                             <input type="number" class="form-control" name="adicional_fijo" id="id_adicional_fijo" step="0.01" placeholder="0.00">
                             <span class="codigo-hint">Se cobra ADEMÁS del monto. Ej: monto 4000 + adicional 200 → el cliente paga 4200. 0 si no cobrás nada extra.</span>
@@ -426,21 +443,106 @@
                                 <option value="rango">Por rango (adicional según monto de boleta)</option>
                             </select>
                         </div>
-                        <div class="col-md-4" id="wrapRangoDesde" style="display:none;">
+                        <div class="col-md-4 solo-modo-uno" id="wrapRangoDesde" style="display:none;">
                             <label class="form-label">Rango desde ($) <span class="field-required">*</span></label>
                             <input type="number" class="form-control" name="rango_desde" id="id_rango_desde" step="0.01" placeholder="0.00">
                         </div>
-                        <div class="col-md-4" id="wrapRangoHasta" style="display:none;">
+                        <div class="col-md-4 solo-modo-uno" id="wrapRangoHasta" style="display:none;">
                             <label class="form-label">Rango hasta ($) <span class="field-required">*</span></label>
                             <input type="number" class="form-control" name="rango_hasta" id="id_rango_hasta" step="0.01" placeholder="0.00">
                         </div>
                     </div>
+
+                    {# ── PANEL "VARIOS EN SERIE" ── #}
+                    <div id="panelSerie" class="serie" hidden>
+                        <div class="serie-config">
+                            <label class="serie-campo serie-campo--chico">
+                                <span>Cantidad</span>
+                                <input type="number" class="form-control" id="serieCantidad" min="1" max="100" value="5">
+                            </label>
+                            <div class="serie-campo serie-campo--ancho">
+                                <span>Descripción</span>
+                                <div class="serie-radios" role="radiogroup" aria-label="Cómo armar la descripción">
+                                    <label><input type="radio" class="form-check-input" name="serieDescModo" value="numerada" checked> Numerada en aumento</label>
+                                    <label><input type="radio" class="form-check-input" name="serieDescModo" value="misma"> Misma para todos</label>
+                                    <label><input type="radio" class="form-check-input" name="serieDescModo" value="libre"> Escribir cada una</label>
+                                </div>
+                                <input type="text" class="form-control" id="serieDescBase" maxlength="300"
+                                       placeholder="Ej: Adicional SUBE {n}" aria-label="Descripción base">
+                                <small class="serie-ayuda" data-serie-numerada><b>{n}</b> se reemplaza por el número; si no lo ponés, se agrega al final. Ej: «Recarga ${n}» desde 1000 de a 1000 → Recarga $1000, Recarga $2000…</small>
+                            </div>
+                            <label class="serie-campo serie-campo--chico" data-serie-numerada>
+                                <span>Empieza en</span>
+                                <input type="number" class="form-control" id="serieNumDesde" value="1" step="any">
+                            </label>
+                            <label class="serie-campo serie-campo--chico" data-serie-numerada>
+                                <span>Aumenta de a</span>
+                                <input type="number" class="form-control" id="serieNumPaso" value="1" step="any">
+                            </label>
+                            <label class="serie-campo">
+                                <span id="serieMontoLabel">Monto ($)</span>
+                                <input type="number" class="form-control" id="serieMonto" step="0.01" min="0" placeholder="0.00">
+                            </label>
+                            <label class="serie-campo" data-serie-fijo>
+                                <span>Adicional ($)</span>
+                                <input type="number" class="form-control" id="serieAdicional" step="0.01" min="0" placeholder="0.00">
+                            </label>
+                            <label class="serie-campo" data-serie-fijo>
+                                <span>Adicional aumenta de a ($)</span>
+                                <input type="number" class="form-control" id="serieAdicionalPaso" step="0.01" value="0">
+                            </label>
+                            <label class="serie-campo" data-serie-rango hidden>
+                                <span>Primer tramo desde ($)</span>
+                                <input type="number" class="form-control" id="serieRangoDesde" step="0.01" min="0" placeholder="Opcional">
+                            </label>
+                            <label class="serie-campo" data-serie-rango hidden>
+                                <span>Ancho de cada tramo ($)</span>
+                                <input type="number" class="form-control" id="serieRangoAncho" step="0.01" min="0" placeholder="Opcional">
+                            </label>
+                            <div class="serie-campo serie-campo--boton">
+                                <button type="button" class="btn btn-primary btn-sm" id="btnSerieGenerar">
+                                    <i class="bi bi-list-ol" aria-hidden="true"></i> Generar lista
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="serieAvisoRegenerar" class="serie-aviso" hidden>
+                            <span>Ya editaste la lista a mano. ¿Generarla de nuevo? Se pierden esos cambios.</span>
+                            <button type="button" class="btn btn-warning btn-sm" id="btnSerieRegenerarSi">Sí, regenerar</button>
+                            <button type="button" class="btn btn-secondary btn-sm" id="btnSerieRegenerarNo">No</button>
+                        </div>
+
+                        <div class="serie-tabla-wrap" id="serieTablaWrap" hidden>
+                            <table class="serie-tabla" id="serieTabla">
+                                <thead>
+                                    <tr>
+                                        <th>Código</th>
+                                        <th>Descripción</th>
+                                        <th class="serie-num" id="serieThMonto">Monto</th>
+                                        <th class="serie-num" data-serie-fijo>Adicional</th>
+                                        <th class="serie-num" data-serie-rango hidden>Desde</th>
+                                        <th class="serie-num" data-serie-rango hidden>Hasta</th>
+                                        <th><span class="visually-hidden">Quitar</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="serieTbody"></tbody>
+                            </table>
+                        </div>
+                        <p class="serie-resumen" id="serieResumen" aria-live="polite"></p>
+                        <div id="serieMensaje" class="serie-mensaje" role="status" hidden></div>
+                        <label class="serie-confirmar" id="serieConfirmarWrap" hidden>
+                            <input type="checkbox" class="form-check-input" id="serieConfirmarDup">
+                            Entiendo que hay descripciones repetidas: crear igual
+                        </label>
+                    </div>
+
                     <div id="formError" class="alerta-inline alerta-error mt-3" style="display:none;"></div>
                 </form>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-primary btn-sm" id="btnGuardarServicio">Guardar servicio</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSerieGuardar" hidden disabled>Revisar y crear</button>
             </div>
         </div>
     </div>
@@ -657,7 +759,9 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'cobranzas/js/gestion_servicios.js' %}?v=20261229-2"></script>
+<script src="{% static 'core/js/ventana_movible.js' %}?v=20261229-4"></script>
+<script src="{% static 'cobranzas/js/gestion_servicios.js' %}?v=20261229-4"></script>
+<script src="{% static 'cobranzas/js/servicios_serie.js' %}?v=20261229-4"></script>
 <script src="{% static 'cobranzas/js/servicios_masivo.js' %}?v=20261229-2"></script>
 <script>
     window.servicioAccionesUrl   = "{% url 'cobranzas:servicio_acciones' %}";
@@ -673,6 +777,7 @@
         eliminar: {{ puede_eliminar|yesno:'true,false' }}
     };
     window.servicioMasivoUrl     = "{% url 'cobranzas:servicio_masivo' %}";
+    window.servicioSerieUrl      = "{% url 'cobranzas:servicio_serie' %}";
 
     // Botón ayuda descripción
     document.getElementById('btnAyudaDesc')?.addEventListener('click', () => {

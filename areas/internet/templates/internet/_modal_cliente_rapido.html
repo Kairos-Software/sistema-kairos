@@ -4,7 +4,7 @@ Ventana flotante de alta rápida de cliente. Guarda en el maestro de clientes
 Al guardar: si se abrió desde un buscador, el cliente queda elegido ahí;
 si no, sigue al alta del abonado con ese cliente precargado.
 {% endcomment %}
-<div class="modal fade net-modal" id="modalClienteRapido" tabindex="-1" aria-hidden="true" aria-labelledby="clienteRapidoTitulo">
+<div class="modal fade net-modal" id="modalClienteRapido" data-ventana-movible data-bs-backdrop="false" data-bs-focus="false" tabindex="-1" aria-hidden="true" aria-labelledby="clienteRapidoTitulo">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"><div class="modal-content">
         <form id="formClienteRapido" data-ajax-form data-evento="cliente" novalidate
               action="{% url 'internet:cliente_nuevo' %}" data-continuar="{% url 'internet:abonado_nuevo' %}">

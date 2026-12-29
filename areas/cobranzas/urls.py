@@ -31,6 +31,7 @@ urlpatterns = [
     path('servicios/siguiente-codigo/', views.ServicioSiguienteCodigoAjax.as_view(), name='servicio_siguiente_codigo'),
     path('servicios/prefijos/', views.PrefijosAjax.as_view(), name='servicio_prefijos'),
     path('servicios/masivo/', views.ServiciosMasivoAjax.as_view(), name='servicio_masivo'),
+    path('servicios/serie/', views.ServiciosSerieAjax.as_view(), name='servicio_serie'),
     path('servicios/exportar/', views_servicios_io.ExportarServiciosCsvAjax.as_view(), name='servicio_exportar'),
     path('servicios/importar/', views_servicios_io.ImportarServiciosCsvAjax.as_view(), name='servicio_importar'),
 

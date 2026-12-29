@@ -1254,3 +1254,101 @@ class EdicionMasivaServiciosTests(TestCase):
         self.assertEqual(self._masivo(ids=[self.s[0].pk], accion='eliminar').status_code, 403)
         self.assertEqual(self._masivo(ids=[self.s[0].pk], accion='activar').status_code, 403)
         self.assertEqual(Servicio.objects.filter(familia='S').count(), 7)
+
+
+class AltaEnSerieServiciosTests(TestCase):
+    """Alta de varios servicios del mismo prefijo numerados en serie + aviso de repetidos."""
+
+    def setUp(self):
+        self.user = Usuario.objects.create_superuser('serie_admin', 'serie@test.local', 'x')
+        self.client.force_login(self.user)
+        Servicio.objects.create(codigo='S1', familia='S', descripcion='Adicional SUBE', monto=D('0'),
+                                adicional_fijo=D('500'))
+
+    def post(self, **kw):
+        datos = {'prefijo': 'S', 'tipo_precio': 'fijo', 'proveedor': 'Red SUBE', 'activo': True,
+                 'previsualizar': False, 'filas': [
+                     {'descripcion': 'Carga SUBE $1000', 'monto': '0', 'adicional_fijo': '500'},
+                     {'descripcion': 'Carga SUBE $2000', 'monto': '0', 'adicional_fijo': '700'},
+                     {'descripcion': 'Carga SUBE $3000', 'monto': '0', 'adicional_fijo': '900'},
+                 ]}
+        datos.update(kw)
+        return self.client.post(reverse('cobranzas:servicio_serie'), json.dumps(datos),
+                                content_type='application/json')
+
+    def test_crea_todos_numerados_con_su_adicional(self):
+        r = self.post()
+        self.assertEqual(r.status_code, 200, r.content)
+        d = r.json()
+        self.assertTrue(d['guardado'])
+        self.assertEqual(d['codigos'], ['S2', 'S3', 'S4'])
+        creados = {s.codigo: s for s in Servicio.objects.filter(codigo__in=d['codigos'])}
+        self.assertEqual([creados[c].adicional_fijo for c in d['codigos']], [D('500'), D('700'), D('900')])
+        self.assertTrue(all(s.familia == 'S' and s.proveedor == 'Red SUBE' and s.creado_por == self.user
+                            for s in creados.values()))
+
+    def test_previsualizar_no_guarda(self):
+        r = self.post(previsualizar=True)
+        self.assertTrue(r.json()['ok'])
+        self.assertFalse(r.json()['guardado'])
+        self.assertEqual(Servicio.objects.count(), 1)
+
+    def test_un_error_no_guarda_ninguno(self):
+        r = self.post(filas=[{'descripcion': 'Bien', 'monto': '10'}, {'descripcion': '', 'monto': '10'}])
+        d = r.json()
+        self.assertFalse(d['guardado'])
+        self.assertEqual([e['fila'] for e in d['errores']], [1])
+        self.assertEqual(Servicio.objects.count(), 1)
+
+    def test_descripcion_repetida_pide_confirmacion(self):
+        filas = [{'descripcion': 'adicional  sube', 'monto': '0'},          # igual a S1 (mayúsculas/espacios)
+                 {'descripcion': 'Otra', 'monto': '0'},
+                 {'descripcion': 'OTRA', 'monto': '0'}]                     # repetida dentro de la serie
+        d = self.post(filas=filas).json()
+        self.assertFalse(d['guardado'])
+        self.assertTrue(d['requiere_confirmacion'])
+        tipos = {(x['fila'], x['tipo']) for x in d['duplicados']}
+        self.assertEqual(tipos, {(0, 'existente'), (2, 'serie')})
+        self.assertEqual(Servicio.objects.count(), 1)
+
+        d = self.post(filas=filas, confirmar_duplicados=True).json()
+        self.assertTrue(d['guardado'])
+        self.assertEqual(Servicio.objects.count(), 4)
+
+    def test_tramos_de_la_serie_no_se_pisan(self):
+        filas = [{'descripcion': 'Tramo A', 'monto': '100', 'rango_desde': '0', 'rango_hasta': '1000'},
+                 {'descripcion': 'Tramo B', 'monto': '150', 'rango_desde': '900', 'rango_hasta': '2000'}]
+        d = self.post(prefijo='CF', tipo_precio='rango', filas=filas).json()
+        self.assertFalse(d['guardado'])
+        self.assertEqual([e['fila'] for e in d['errores']], [1])
+        self.assertFalse(Servicio.objects.filter(familia='CF').exists())
+
+    def test_validaciones_y_permiso(self):
+        self.assertEqual(self.post(prefijo='s1').status_code, 400)
+        self.assertEqual(self.post(filas=[]).status_code, 400)
+        self.assertEqual(self.post(filas=[{'descripcion': 'x', 'monto': '1'}] * 101).status_code, 400)
+        comun = Usuario.objects.create_user('sin_permiso', 'np@test.local', 'x')
+        self.client.force_login(comun)
+        self.assertEqual(self.post().status_code, 403)
+
+    def test_alta_de_uno_con_descripcion_repetida(self):
+        url = reverse('cobranzas:servicio_acciones')
+        datos = {'codigo': 'S9', 'descripcion': 'Adicional Sube', 'monto': '0', 'adicional_fijo': '300',
+                 'activo': 'on', 'tipo_precio': 'fijo'}
+        r = self.client.post(url, datos)
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['duplicados'][0]['codigo'], 'S1')
+        self.assertFalse(Servicio.objects.filter(codigo='S9').exists())
+        r = self.client.post(url, dict(datos, confirmar_duplicado='1'))
+        self.assertEqual(r.status_code, 200, r.content)
+        # Editar sin cambiar la descripción no se avisa contra sí mismo.
+        s1 = Servicio.objects.get(codigo='S1')
+        r = self.client.post(url, {'pk': s1.pk, 'codigo': 'S1', 'descripcion': 'Adicional SUBE nuevo',
+                                   'monto': '0', 'adicional_fijo': '600', 'activo': 'on', 'tipo_precio': 'fijo'})
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_pantalla_carga_la_ventana_movible_y_la_serie(self):
+        r = self.client.get(reverse('cobranzas:gestion_servicios'))
+        self.assertContains(r, 'data-ventana-movible')
+        self.assertContains(r, 'servicios_serie.js?v=')
+        self.assertContains(r, 'id="panelSerie"')

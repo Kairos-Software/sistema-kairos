@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from decimal import Decimal
 
 from django.db import models
@@ -151,6 +152,13 @@ class Servicio(models.Model):
                     f'cambiaría la caja de turnos ya cerrados. Creá un servicio nuevo con el '
                     f'código que querés y desactivá este.')
         return None
+
+
+def normalizar_descripcion(descripcion: str) -> str:
+    """Para comparar descripciones: sin mayúsculas, tildes ni espacios de más."""
+    sin_tildes = unicodedata.normalize('NFD', descripcion or '')
+    sin_tildes = ''.join(c for c in sin_tildes if not unicodedata.combining(c))
+    return ' '.join(sin_tildes.casefold().split())
 
 
 def familia_desde_codigo(codigo: str) -> str:

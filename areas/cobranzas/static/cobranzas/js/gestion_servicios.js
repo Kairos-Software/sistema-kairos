@@ -102,6 +102,37 @@ document.addEventListener('DOMContentLoaded', function () {
 
     let pkEliminar = null;
 
+    // ─── Descripción repetida ───────────────────────────────────────────────
+    // El servidor avisa (409) si otro servicio ya tiene la misma descripción;
+    // el segundo clic en "Guardar igual" lo confirma.
+    let confirmarDuplicado = false;
+    const TEXTO_GUARDAR = 'Guardar servicio';
+
+    function limpiarAvisoDuplicado() {
+        if (!confirmarDuplicado) return;
+        confirmarDuplicado = false;
+        if (btnGuardar) btnGuardar.textContent = TEXTO_GUARDAR;
+        if (formError) {
+            formError.style.display = 'none';
+            formError.classList.remove('alerta-aviso');
+        }
+    }
+
+    function mostrarAvisoDuplicado(duplicados) {
+        confirmarDuplicado = true;
+        const lista = (duplicados || [])
+            .map(d => `${d.codigo} (${d.activo ? 'activo' : 'inactivo'})`).join(', ');
+        if (formError) {
+            formError.classList.add('alerta-aviso');
+            formError.textContent = `Ya existe un servicio con esa descripción: ${lista}. `
+                + 'Cambiá la descripción o tocá "Guardar igual" para crearlo de todos modos.';
+            formError.style.display = 'block';
+        }
+        if (btnGuardar) btnGuardar.textContent = 'Guardar igual';
+    }
+
+    document.getElementById('id_descripcion')?.addEventListener('input', limpiarAvisoDuplicado);
+
     // ─── Último prefijo recordado ────────────────────────────────────────────
     const STORAGE_KEY_PREFIJO = 'cobranzas_ultimo_prefijo';
 
@@ -494,7 +525,12 @@ document.addEventListener('DOMContentLoaded', function () {
     // ─── 4. RESET Y POBLACIÓN DEL FORMULARIO ────────────────────────────────
 
     function ocultarError() {
-        if (formError) formError.style.display = 'none';
+        if (formError) {
+            formError.style.display = 'none';
+            formError.classList.remove('alerta-aviso');
+        }
+        confirmarDuplicado = false;
+        if (btnGuardar) btnGuardar.textContent = TEXTO_GUARDAR;
     }
 
     function resetForm(mantenerPrefijo) {
@@ -555,6 +591,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         document.getElementById('servicioModalLabel').textContent = 'Editar servicio';
         ocultarError();
+        window.kairosServicios?.ponerModo?.('uno', true);
     }
 
     // ─── Helper: agregar fila a la tabla sin recargar ────────────────────────
@@ -673,6 +710,7 @@ document.addEventListener('DOMContentLoaded', function () {
         btnNuevo.addEventListener('click', () => {
             resetForm();
             document.getElementById('servicioModalLabel').textContent = 'Nuevo servicio';
+            window.kairosServicios?.ponerModo?.('uno', false);
             modal?.show();
         });
     }
@@ -715,12 +753,18 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             const fd = new FormData(form);
+            const confirmando = confirmarDuplicado;
+            if (confirmando) fd.append('confirmar_duplicado', '1');
             ocultarError();
             btnGuardar.disabled    = true;
             btnGuardar.textContent = 'Guardando…';
             try {
                 const resp = await postForm(window.servicioAccionesUrl, fd);
                 const data = await resp.json();
+                if (resp.status === 409 && data.requiere_confirmacion) {
+                    mostrarAvisoDuplicado(data.duplicados);
+                    return;
+                }
                 if (data.success) {
                     const pk = document.getElementById('servicioPk')?.value;
                     if (pk) {
@@ -751,8 +795,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 } else {
                     const err = Object.entries(data.errors || {})
-                        .map(([k, v]) => `${k}: ${v.join(', ')}`)
-                        .join(' | ');
+                        .map(([k, v]) => (k === '__all__' ? '' : `${k}: `) + v.join(', '))
+                        .join(' | ') || data.error;
                     if (formError) {
                         formError.textContent  = err || 'Error al guardar.';
                         formError.style.display = 'block';
@@ -765,7 +809,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             } finally {
                 btnGuardar.disabled    = false;
-                btnGuardar.textContent = 'Guardar servicio';
+                btnGuardar.textContent = confirmarDuplicado ? 'Guardar igual' : TEXTO_GUARDAR;
             }
         });
     }
@@ -917,4 +961,9 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // Lo usa servicios_serie.js (alta de varios en serie).
+    window.kairosServicios = Object.assign(window.kairosServicios || {}, {
+        agregarFilaTabla, cargarSiguienteCodigo, leerUltimoPrefijo, guardarUltimoPrefijo,
+        postForm, getCookie, esc, parseMonto, actualizarVisibilidadRango
+    });
 });
