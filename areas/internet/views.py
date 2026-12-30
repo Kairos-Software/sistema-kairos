@@ -7,7 +7,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count, DecimalField, Exists, F, OuterRef, Q, Subquery, Sum, Value
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, TruncMonth
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -105,13 +105,15 @@ class PanelView(VistaInternet):
         for _ in range(6):
             meses.insert(0, m)
             m = (m - timedelta(days=1)).replace(day=1)
-        altas = []
-        for i, mes in enumerate(meses):
-            fin = meses[i + 1] if i + 1 < len(meses) else None
-            q = Abonado.objects.filter(fecha_alta__gte=mes)
-            if fin:
-                q = q.filter(fecha_alta__lt=fin)
-            altas.append({'nombre': servicios.MESES[mes.month - 1][:3], 'total': q.count()})
+        fin = (inicio_mes + timedelta(days=31)).replace(day=1)
+        por_mes = dict(
+            Abonado.objects.filter(fecha_alta__gte=meses[0], fecha_alta__lt=fin)
+            .values_list(TruncMonth('fecha_alta')).annotate(total=Count('pk'))
+        )
+        altas = [
+            {'nombre': servicios.MESES[mes.month - 1][:3], 'total': por_mes.get(mes, 0)}
+            for mes in meses
+        ]
         _barras(altas)
 
         ctx = {
@@ -119,7 +121,7 @@ class PanelView(VistaInternet):
             'suspendidos': por_estado.get(Abonado.ESTADO_SUSPENDIDO, 0),
             'pendientes': por_estado.get(Abonado.ESTADO_PENDIENTE, 0),
             'bajas': por_estado.get(Abonado.ESTADO_BAJA, 0),
-            'altas_mes': Abonado.objects.filter(fecha_alta__gte=inicio_mes).count(),
+            'altas_mes': por_mes.get(inicio_mes, 0),
             'bajas_mes': Abonado.objects.filter(fecha_baja__gte=inicio_mes).count(),
             'mrr': mrr,
             'deuda_vencida': deuda_vencida,

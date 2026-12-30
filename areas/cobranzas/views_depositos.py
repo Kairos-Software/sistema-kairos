@@ -17,6 +17,8 @@ from django.utils.dateparse import parse_date
 from django.views import View
 from django.db import transaction
 from django.utils.dateparse import parse_datetime
+from core.paginacion import paginar
+from core.resumen import armar_resumen, pesos, serie_diaria
 from .validacion import (cargar_json, texto, entero, fecha_filtro, fecha_segura, parse_monto, DatoInvalido, controlar_largo, error_400, lista_ids)
 from .models import DepositoBancario, DepositoTicket, RecaudacionDiaria, AjusteSaldoFavor
 from .views_recaudaciones import (
@@ -387,8 +389,15 @@ class HistorialDepositosView(LoginRequiredMixin, View):
         total_rp_filtrado = _total_ent(DepositoBancario.ENTIDAD_RAPIPAGO)
         total_wu_filtrado = _total_ent(DepositoBancario.ENTIDAD_WESTERN_UNION)
 
+        pagina = paginar(request, qs)
+        pagina.object_list = _marcar_tickets_cargados(list(pagina.object_list))
+        resumen = armar_resumen([], serie_diaria(qs, 'fecha', 'monto', es_fecha_hora=False),
+                                'Depositado por día')
+
         return render(request, 'cobranzas/historial_depositos.html', {
-            'depositos':          _marcar_tickets_cargados(qs[:500]),
+            'depositos':          pagina,
+            'pagina':             pagina,
+            'resumen':            resumen,
             'desde':              desde,
             'hasta':              hasta,
             'entidad':            entidad,

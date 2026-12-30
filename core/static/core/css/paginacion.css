@@ -1,0 +1,156 @@
+/* Paginación común (core/templates/core/_paginacion.html). Toma el color del área (--acento). */
+.kpag {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem 1rem;
+    margin: 1rem 0 .4rem;
+    font-size: .85rem;
+    color: light-dark(#55606e, #a9b4c2);
+}
+.kpag-info strong { color: light-dark(#1d2633, #e8edf3); }
+.kpag-botones { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.kpag-btn,
+.kpag-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    min-width: 2.2rem;
+    height: 2.2rem;
+    padding: 0 .65rem;
+    border: 1px solid light-dark(#d6dde6, #344052);
+    border-radius: 9px;
+    background: light-dark(#fff, #1b2330);
+    color: light-dark(#1d2633, #e8edf3);
+    font-weight: 600;
+    text-decoration: none;
+    line-height: 1;
+    transition: background .15s, border-color .15s, color .15s;
+}
+a.kpag-btn:hover,
+a.kpag-num:hover {
+    border-color: var(--acento);
+    background: rgba(var(--acento-rgb, 37, 99, 235), .1);
+    color: light-dark(var(--acento), #fff);
+}
+.kpag-num.is-actual {
+    border-color: var(--acento);
+    background: var(--acento);
+    color: #fff;
+}
+.kpag-btn.is-off { opacity: .4; cursor: default; }
+.kpag-puntos { padding: 0 .2rem; opacity: .7; }
+.kpag-por { display: inline-flex; align-items: center; gap: .35rem; }
+.kpag-por-op {
+    padding: .2rem .45rem;
+    border-radius: 6px;
+    color: inherit;
+    text-decoration: none;
+}
+a.kpag-por-op:hover { background: rgba(var(--acento-rgb, 37, 99, 235), .1); }
+.kpag-por-op.is-actual { background: rgba(var(--acento-rgb, 37, 99, 235), .16); color: light-dark(var(--acento), #fff); }
+
+
+/* ── Resumen de los historiales (core/templates/core/_resumen_periodo.html) ──
+   Una sola franja horizontal: totales uno al lado del otro y el gráfico
+   bajito a la derecha. En pantallas chicas los totales se deslizan de
+   costado y el gráfico pasa abajo. */
+.kres {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: .6rem;
+    margin: 0 0 .9rem;
+}
+.kres-tarjetas {
+    display: flex;
+    gap: .6rem;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+}
+.kres-tarjeta {
+    flex: 0 0 auto;
+    min-width: 128px;
+    padding: .45rem .85rem;
+    border: 1px solid light-dark(#e1e6ee, #2c3646);
+    border-left: 4px solid var(--acento);
+    border-radius: 10px;
+    background: light-dark(#fff, #161d28);
+    scroll-snap-align: start;
+}
+.kres-tarjeta span {
+    display: block;
+    font-size: .68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: light-dark(#5f6b7a, #a3afbf);
+    white-space: nowrap;
+}
+.kres-tarjeta strong {
+    display: block;
+    margin-top: .1rem;
+    font-size: 1.12rem;
+    line-height: 1.2;
+    color: light-dark(#141b26, #f4f7fb);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.kres-grafico {
+    flex: 1 1 280px;
+    min-width: 240px;
+    display: flex;
+    flex-direction: column;
+    padding: .4rem .8rem .45rem;
+    border: 1px solid light-dark(#e1e6ee, #2c3646);
+    border-radius: 10px;
+    background: light-dark(#fff, #161d28);
+}
+.kres-grafico-titulo {
+    display: flex;
+    justify-content: space-between;
+    gap: .5rem;
+    margin: 0 0 .3rem;
+    font-size: .72rem;
+    font-weight: 700;
+    color: light-dark(#4b5563, #b6c0cd);
+}
+.kres-eje { font-weight: 500; color: light-dark(#7a8494, #8b96a6); white-space: nowrap; }
+.kres-barras {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    min-height: 40px;
+    height: 44px;
+    overflow: hidden;
+}
+.kres-barra {
+    flex: 1 1 0;
+    min-width: 0;
+    height: var(--alto, 0%);
+    min-height: 2px;
+    border-radius: 3px 3px 0 0;
+    background: var(--acento);
+    opacity: .85;
+}
+.kres-barra:hover { opacity: 1; background: var(--acento-2, var(--acento)); }
+
+.kpag-de { display: none; }
+
+/* Celular: « ‹ [5] de 30 › » en un renglón, y barras más finas. */
+@media (max-width: 576px) {
+    .kpag { justify-content: center; text-align: center; }
+    .kpag-txt, .kpag-puntos, .kpag-num:not(.is-actual) { display: none; }
+    .kpag-de { display: inline; padding: 0 .3rem; }
+    .kpag-botones { gap: .35rem; }
+    .kpag-btn, .kpag-num { min-width: 2.6rem; height: 2.6rem; }
+    .kres-tarjetas { flex: 1 1 100%; }
+    .kres-barras { gap: 1px; }
+    .kres-barra { border-radius: 2px 2px 0 0; }
+}

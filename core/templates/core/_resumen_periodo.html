@@ -1,0 +1,27 @@
+{% comment %}
+Resumen de un historial en UNA franja horizontal: los totales uno al lado del
+otro y, a la derecha, las barras por día. Parámetro: resumen (core.resumen.armar_resumen).
+{% endcomment %}
+{% if resumen %}
+<section class="kres" aria-label="Resumen del período">
+    {% if resumen.tarjetas %}
+    <div class="kres-tarjetas">
+        {% for t in resumen.tarjetas %}
+        <div class="kres-tarjeta"><span>{{ t.0 }}</span><strong>{{ t.1 }}</strong></div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if resumen.barras|length > 1 %}
+    <div class="kres-grafico">
+        <p class="kres-grafico-titulo">{{ resumen.titulo_grafico }}
+            <span class="kres-eje">{{ resumen.barras.0.etiqueta }} → {% with ultima=resumen.barras|last %}{{ ultima.etiqueta }}{% endwith %}</span>
+        </p>
+        <div class="kres-barras" role="img" aria-label="{{ resumen.titulo_grafico }}">
+            {% for b in resumen.barras %}
+            <div class="kres-barra" style="--alto: {{ b.alto }}%" title="{{ b.etiqueta }}: {{ b.texto }}"></div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endif %}

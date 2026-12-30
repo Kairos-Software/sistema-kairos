@@ -504,11 +504,6 @@ textarea {
     }
 
 
-    .responsive-card-table.modo-tarjetas tbody td {
-        grid-template-columns: 1fr;
-        gap: .2rem;
-    }
-
     .responsive-card-table.modo-tarjetas tbody td::before {
         color: #9a9da5; color: light-dark(#9a9da5, var(--osc-txt-4));
     }
@@ -535,16 +530,6 @@ textarea {
     }
 }
 
-/* Tablet: las tarjetas se acomodan en grilla (2 o más por fila) en vez de estirarse. */
-@media (min-width: 640px) {
-    .responsive-card-table.modo-tarjetas tbody {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-        gap: .75rem;
-    }
-    .responsive-card-table.modo-tarjetas tbody tr { margin-bottom: 0; }
-    .responsive-card-table.modo-tarjetas tbody tr:has(> td[colspan]) { grid-column: 1 / -1; }
-}
 
 /* Celdas de acciones en tarjeta: botones en fila que bajan de renglón si no entran. */
 .responsive-card-table.modo-tarjetas td:last-child > div,
@@ -864,3 +849,93 @@ textarea {
     border-radius: 999px;
 }
 .area-sidebar-toggle[aria-expanded="true"] .area-bar__accion { color: #fff; background: var(--gk-orange); border-color: var(--gk-orange); }
+
+
+/* ── Tarjetas HORIZONTALES ──────────────────────────────────────────
+   Cuando una tabla no entra, cada registro es una franja ancha con sus
+   datos uno al lado del otro (dato chico arriba, valor abajo), no una
+   columna larga con un dato por renglón: ocupa 2 o 3 renglones en vez de
+   20, y se lee de izquierda a derecha como una fila. */
+.responsive-card-table.modo-tarjetas tbody {
+    display: block !important;
+}
+.responsive-card-table.modo-tarjetas tbody tr {
+    /* Sin !important: los filtros que ocultan filas (style="display:none" o
+       el atributo hidden) siguen funcionando. */
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: .15rem 1.1rem;
+    margin-bottom: .5rem !important;
+    padding: .55rem 2.6rem .55rem .9rem !important;
+    position: relative;
+}
+.responsive-card-table.modo-tarjetas tbody td {
+    display: block !important;
+    width: auto !important;          /* algunas tablas fijan width: 1% a la última columna */
+    min-height: 0 !important;
+    padding: .2rem 0 !important;
+    border-bottom: 0 !important;
+    font-size: .88rem;
+    line-height: 1.3;
+}
+.responsive-card-table.modo-tarjetas tbody td::before {
+    display: block;
+    margin-bottom: .1rem;
+    font-size: .6rem;
+}
+/* Celdas con mucho contenido (lista de boletas, varios datos): más ancho. */
+.responsive-card-table.modo-tarjetas tbody td:has(> ul, > ol, > div > div + div, .hist-boleta-desc) {
+    grid-column: span 2;
+}
+/* Acciones al final de la franja, alineadas. */
+.responsive-card-table.modo-tarjetas tbody td:last-child:has(button, a.btn, .acciones-cell) {
+    grid-column: span 2;
+    align-self: center;
+    white-space: normal !important;
+}
+.responsive-card-table.modo-tarjetas tbody td:last-child:has(button, a.btn, .acciones-cell) > div {
+    flex-wrap: wrap !important;
+}
+.responsive-card-table.modo-tarjetas tbody td:last-child:has(button, a.btn, .acciones-cell)::before {
+    content: none;
+}
+/* Casilla de selección: arriba a la derecha, sin ocupar un lugar en la franja. */
+.responsive-card-table.modo-tarjetas tbody td:has(> input[type="checkbox"]),
+.responsive-card-table.modo-tarjetas tbody td.td-sel {
+    position: absolute !important;
+    top: .55rem; right: .7rem;
+    width: auto !important;
+    padding: 0 !important;
+}
+.responsive-card-table.modo-tarjetas tbody td:has(> input[type="checkbox"])::before,
+.responsive-card-table.modo-tarjetas tbody td.td-sel::before {
+    content: none;
+}
+/* Filas de detalle / vacías (una sola celda que ocupa todo el ancho). */
+.responsive-card-table.modo-tarjetas tbody tr:has(> td[colspan]) {
+    display: block;
+    padding: .55rem .9rem !important;
+}
+
+/* Etiquetas y montos largos (chips, "Transferencia: $56.097,00") bajan de
+   renglón dentro de su dato en vez de salirse de la tarjeta. */
+.responsive-card-table.modo-tarjetas tbody td :is(span, a, strong, small, div) {
+    max-width: 100%;
+}
+.responsive-card-table.modo-tarjetas tbody td :is([class*="chip"], [class*="pill"], [class*="badge"]) {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    height: auto;
+}
+
+/* Celular: dos datos por renglón; las acciones ocupan el renglón entero. */
+@media (max-width: 575.98px) {
+    .responsive-card-table.modo-tarjetas tbody tr {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .2rem .8rem;
+    }
+    .responsive-card-table.modo-tarjetas tbody td:has(> ul, > ol, > div > div + div, .hist-boleta-desc),
+    .responsive-card-table.modo-tarjetas tbody td:last-child:has(button, a.btn, .acciones-cell) {
+        grid-column: 1 / -1;
+    }
+}

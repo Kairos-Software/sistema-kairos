@@ -1,0 +1,52 @@
+{% comment %}
+Paginación común. Parámetros: pagina (de core.paginacion.paginar), etiqueta (opcional: "cobros").
+Los enlaces mantienen los filtros aplicados (pagina.qs).
+{% endcomment %}
+{% if pagina.paginator.count %}
+{% with base=pagina.qs %}
+<nav class="kpag" aria-label="Páginas">
+    <span class="kpag-info">
+        Mostrando <strong>{{ pagina.start_index }}–{{ pagina.end_index }}</strong>
+        de <strong>{{ pagina.paginator.count }}</strong>{% if etiqueta %} {{ etiqueta }}{% endif %}
+    </span>
+
+    {% if pagina.has_other_pages %}
+    <div class="kpag-botones">
+        {% if pagina.has_previous %}
+        <a class="kpag-btn" href="?{% if base %}{{ base }}&{% endif %}page=1" title="Primera página" aria-label="Primera página">«</a>
+        <a class="kpag-btn" href="?{% if base %}{{ base }}&{% endif %}page={{ pagina.previous_page_number }}" rel="prev">‹ <span class="kpag-txt">Anterior</span></a>
+        {% else %}
+        <span class="kpag-btn is-off" aria-hidden="true">«</span>
+        <span class="kpag-btn is-off" aria-hidden="true">‹ <span class="kpag-txt">Anterior</span></span>
+        {% endif %}
+
+        {% for num in pagina.numeros %}
+            {% if num.n is None %}
+            <span class="kpag-puntos" aria-hidden="true">…</span>
+            {% elif num.n == pagina.number %}
+            <span class="kpag-num is-actual" aria-current="page">{{ num.n }}</span><span class="kpag-de">de {{ pagina.paginator.num_pages }}</span>
+            {% else %}
+            <a class="kpag-num{% if num.lejos %} is-lejos{% endif %}" href="?{% if base %}{{ base }}&{% endif %}page={{ num.n }}">{{ num.n }}</a>
+            {% endif %}
+        {% endfor %}
+
+        {% if pagina.has_next %}
+        <a class="kpag-btn" href="?{% if base %}{{ base }}&{% endif %}page={{ pagina.next_page_number }}" rel="next"><span class="kpag-txt">Siguiente</span> ›</a>
+        <a class="kpag-btn" href="?{% if base %}{{ base }}&{% endif %}page={{ pagina.paginator.num_pages }}" title="Última página" aria-label="Última página">»</a>
+        {% else %}
+        <span class="kpag-btn is-off" aria-hidden="true"><span class="kpag-txt">Siguiente</span> ›</span>
+        <span class="kpag-btn is-off" aria-hidden="true">»</span>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if pagina.opciones_por %}
+    <span class="kpag-por">Ver
+        {% for op in pagina.opciones_por %}
+            {% if op == pagina.por_pagina %}<strong class="kpag-por-op is-actual">{{ op }}</strong>{% else %}<a class="kpag-por-op" href="?{% if pagina.qs_sin_por %}{{ pagina.qs_sin_por }}&{% endif %}por={{ op }}">{{ op }}</a>{% endif %}
+        {% endfor %}
+    </span>
+    {% endif %}
+</nav>
+{% endwith %}
+{% endif %}

@@ -5,8 +5,8 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261229-2">
-<link rel="stylesheet" href="{% static 'cobranzas/css/historial_turnos.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-1">
+<link rel="stylesheet" href="{% static 'cobranzas/css/historial_turnos.css' %}?v=20261230-3">
 <style>
 .hist-nota-canales {
     margin: .6rem 0 0; padding: .55rem .8rem;
@@ -24,7 +24,7 @@
     <div>
         <h1>Historial de <span>Turnos</span></h1>
         <p class="page-subtitle" id="subtituloHistorial">
-            {{ turnos|length }} turno{{ turnos|length|pluralize }} encontrado{{ turnos|length|pluralize }}
+            {{ pagina.paginator.count }} turno{{ pagina.paginator.count|pluralize }} encontrado{{ pagina.paginator.count|pluralize }}
         </p>
     </div>
     <div class="page-header-actions">
@@ -109,38 +109,27 @@
     </div>
 </form>
 
+{% include 'core/_resumen_periodo.html' with resumen=resumen %}
+
 {% if turnos %}
 <div class="tabla-scroll">
-    <table class="tabla-base">
+    <table class="tabla-base tabla-compacta">
         <thead>
             <tr>
                 {% if user.is_staff or user.is_superuser %}
                 <th style="width:36px;">
-                    <input type="checkbox" id="checkTodos" title="Seleccionar todos"
+                    <input type="checkbox" id="checkTodos" title="Seleccionar todos los de esta página"
                            style="accent-color:var(--acento);cursor:pointer;width:15px;height:15px;">
                 </th>
                 {% endif %}
                 <th>#</th>
                 <th>Cajero</th>
-                <th>Apertura</th>
-                <th>Cierre</th>
+                <th>Apertura → Cierre</th>
                 <th>Estado</th>
-                <th>Fondo inicial</th>
-                <th>Total efectivo</th>
-                <th>Transferencia</th>
-                <th>Débito</th>
-                <th>Crédito</th>
-                <th>QR</th>
-                <th>Total retiros</th>
-                <th>Total ingresos</th>
-                <th>Total extracciones</th>
-                <th>Total general</th>
-                <th>PagoFácil</th>
-                <th>Rapipago</th>
-                <th>Western Union</th>
-                <th>Otro canal</th>
-                <th>Ef. Declarado</th>
-                <th>Diferencia</th>
+                <th class="num">Total cobrado</th>
+                <th class="num">Efectivo</th>
+                <th class="num">Otros medios</th>
+                <th class="num">Diferencia</th>
                 <th>Cierre diario</th>
                 <th></th>
             </tr>
@@ -156,29 +145,19 @@
                 {% endif %}
                 <td><strong>#{{ t.numero }}</strong></td>
                 <td>{{ t.cajero|default:"—" }}</td>
-                <td>{{ t.fecha_apertura|date:"d/m/Y H:i" }}</td>
-                <td>{{ t.fecha_cierre|date:"d/m/Y H:i"|default:"—" }}</td>
+                <td class="celda-fechas">
+                    {{ t.fecha_apertura|date:"d/m/Y H:i" }}
+                    <small>→ {% if t.fecha_cierre %}{% if t.fecha_cierre|date:"dmY" == t.fecha_apertura|date:"dmY" %}{{ t.fecha_cierre|date:"H:i" }}{% else %}{{ t.fecha_cierre|date:"d/m H:i" }}{% endif %}{% else %}en curso{% endif %}</small>
+                </td>
                 <td>
                     <span class="badge-estado {% if t.estado == 'abierto' %}badge-abierto{% else %}badge-cerrado{% endif %}">
                         {{ t.get_estado_display }}
                     </span>
                 </td>
-                <td>${{ t.monto_inicial|floatformat:2 }}</td>
-                <td>${{ t.total_efectivo_sistema|default:"0"|floatformat:2 }}</td>
-                <td>${% with val=t.total_transferencia %}{{ val|floatformat:2 }}{% endwith %}</td>
-                <td>${% with val=t.total_debito %}{{ val|floatformat:2 }}{% endwith %}</td>
-                <td>${% with val=t.total_credito %}{{ val|floatformat:2 }}{% endwith %}</td>
-                <td>${% with val=t.total_qr %}{{ val|floatformat:2 }}{% endwith %}</td>
-                <td>${{ t.total_retiros|floatformat:2 }}</td>
-                <td>${{ t.total_ingresos|floatformat:2 }}</td>
-                <td>${{ t.total_extracciones|floatformat:2 }}</td>
-                <td><strong>${{ t.total_general|floatformat:2 }}</strong></td>
-                <td>${% with val=t.total_pf %}{{ val|floatformat:2 }}{% endwith %}</td>
-                <td>${% with val=t.total_rp %}{{ val|floatformat:2 }}{% endwith %}</td>
-                <td>${% with val=t.total_wu %}{{ val|floatformat:2 }}{% endwith %}</td>
-                <td>${% with val=t.total_otro %}{{ val|floatformat:2 }}{% endwith %}</td>
-                <td>${{ t.efectivo_declarado|floatformat:2|default:"—" }}</td>
-                <td>
+                <td class="num"><strong>${{ t.total_gral|floatformat:2 }}</strong></td>
+                <td class="num">${{ t.total_efe|floatformat:2 }}</td>
+                <td class="num">${{ t.total_otros_medios|floatformat:2 }}</td>
+                <td class="num">
                     {% if t.diferencia is not None %}
                         <span class="{% if t.tipo_diferencia == 'sobrante' %}texto-sobrante{% elif t.tipo_diferencia == 'faltante' %}texto-faltante{% else %}texto-ok{% endif %}">
                             {% if t.diferencia > 0 %}+{% endif %}${{ t.diferencia|floatformat:2 }}
@@ -196,6 +175,8 @@
                 </td>
                 <td>
                     <div style="display:flex;gap:.3rem;align-items:center;">
+                        <button type="button" class="btn-ver-detalle" data-detalle="hist-detalle-{{ t.pk }}"
+                                aria-expanded="false" aria-controls="hist-detalle-{{ t.pk }}">Detalle</button>
                         {% if t.estado == 'cerrado' %}
                         <button class="btn-reabrir-turno{% if t.cierre_diario %} btn-reabrir-bloqueado{% endif %}"
                                 data-turno-id="{{ t.pk }}"
@@ -220,10 +201,47 @@
                     </div>
                 </td>
             </tr>
+            <tr class="fila-detalle" id="hist-detalle-{{ t.pk }}" hidden>
+                <td colspan="{% if user.is_staff or user.is_superuser %}11{% else %}10{% endif %}">
+                    <div class="detalle-grilla">
+                        <div class="detalle-grupo">
+                            <h6>Caja</h6>
+                            <dl>
+                                <dt>Fondo inicial</dt><dd>${{ t.monto_inicial|floatformat:2 }}</dd>
+                                <dt>Retiros</dt><dd>${{ t.total_ret|floatformat:2 }}</dd>
+                                <dt>Ingresos</dt><dd>${{ t.total_ing|floatformat:2 }}</dd>
+                                <dt>Extracciones</dt><dd>${{ t.total_ext|floatformat:2 }}</dd>
+                                <dt>Efectivo esperado</dt><dd>${{ t.total_efectivo_sistema|default:"0"|floatformat:2 }}</dd>
+                                <dt>Efectivo declarado</dt><dd>{% if t.efectivo_declarado is not None %}${{ t.efectivo_declarado|floatformat:2 }}{% else %}—{% endif %}</dd>
+                            </dl>
+                        </div>
+                        <div class="detalle-grupo">
+                            <h6>Por medio de pago</h6>
+                            <dl>
+                                <dt>Efectivo</dt><dd>${{ t.total_efe|floatformat:2 }}</dd>
+                                <dt>Transferencia</dt><dd>${{ t.total_tra|floatformat:2 }}</dd>
+                                <dt>Débito</dt><dd>${{ t.total_deb|floatformat:2 }}</dd>
+                                <dt>Crédito</dt><dd>${{ t.total_cre|floatformat:2 }}</dd>
+                                <dt>QR</dt><dd>${{ t.total_qr|floatformat:2 }}</dd>
+                            </dl>
+                        </div>
+                        <div class="detalle-grupo">
+                            <h6>Por canal (facturas)</h6>
+                            <dl>
+                                <dt>PagoFácil</dt><dd>${{ t.total_pf|floatformat:2 }}</dd>
+                                <dt>Rapipago</dt><dd>${{ t.total_rp|floatformat:2 }}</dd>
+                                <dt>Western Union</dt><dd>${{ t.total_wu|floatformat:2 }}</dd>
+                                <dt>Otro canal</dt><dd>${{ t.total_otro|floatformat:2 }}</dd>
+                            </dl>
+                        </div>
+                    </div>
+                </td>
+            </tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
+{% include 'core/_paginacion.html' with pagina=pagina etiqueta='turnos' %}
 <p class="hist-nota-canales">
     Las columnas PagoFácil, Rapipago y Western Union suman las facturas cobradas por ese canal
     con <strong>todos los medios de pago</strong>. Para comparar con el ticket de PagoFácil (que se
@@ -396,6 +414,7 @@
 })();
 </script>
 
+<script src="{% static 'cobranzas/js/fila_detalle.js' %}?v=20261230-1"></script>
 <script>
     // Exportar CSV respetando filtros actuales
     const exportBtn = document.getElementById('btnExportarCSV');
@@ -418,6 +437,6 @@
 </script>
 
 {% if user.is_staff or user.is_superuser %}
-<script src="{% static 'cobranzas/js/historial_eliminar.js' %}?v=20261229-2"></script>
+<script src="{% static 'cobranzas/js/historial_eliminar.js' %}?v=20261230-1"></script>
 {% endif %}
 {% endblock %}

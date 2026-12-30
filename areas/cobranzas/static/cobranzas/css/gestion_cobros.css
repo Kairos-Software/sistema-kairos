@@ -1495,3 +1495,19 @@
     }
     .cobro-input-prefijo { text-align: left; }
 }
+
+/* Tarjetas del Historial de cobros: una sola franja horizontal y compacta
+   (en el celular se desliza de costado en vez de apilarse). */
+.hist-resumen-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; margin-bottom: .8rem; }
+.hist-resumen-card { padding: .5rem .8rem; gap: .1rem; }
+.hist-resumen-card .hist-resumen-valor { font-size: clamp(.95rem, 1.5vw, 1.2rem); white-space: nowrap; }
+@media (max-width: 900px) {
+    .hist-resumen-grid {
+        display: flex !important;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        padding-bottom: .5rem;
+    }
+    .hist-resumen-grid > .hist-resumen-card { flex: 0 0 auto; min-width: 150px; scroll-snap-align: start; }
+    .hist-resumen-grid .hist-resumen-card-total { grid-column: auto; }
+}

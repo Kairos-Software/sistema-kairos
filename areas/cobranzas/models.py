@@ -389,11 +389,27 @@ class RetiroCaja(models.Model):
     fecha       = models.DateTimeField(auto_now_add=True)
     registrado_por = models.ForeignKey(Usuario, on_delete=models.SET_NULL,
                                         null=True, related_name='retiros_registrados')
+    # Quién hizo el movimiento (sacó o puso la plata). Puede no ser el que lo
+    # cargó en el sistema: por ejemplo el encargado retira para un depósito y
+    # el cajero lo anota. Si no se elige, es el usuario que lo registra.
+    operador    = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='movimientos_caja_operados',
+                                    verbose_name='Usuario / operador')
     activo      = models.BooleanField(default=True,
                                       help_text="False = anulado, no cuenta en el balance")
 
     class Meta:
         ordering = ['-fecha']
+
+    @property
+    def operador_efectivo(self):
+        """El operador elegido o, en movimientos viejos, quien lo registró."""
+        return self.operador or self.registrado_por
+
+    @property
+    def operador_nombre(self):
+        u = self.operador_efectivo
+        return (u.get_full_name() or u.username) if u else ''
 
     def __str__(self):
         return f"{self.get_tipo_display()} ${self.monto} — {self.motivo[:40]} (Turno #{self.turno.numero})"
@@ -434,11 +450,20 @@ class Cobro(models.Model):
     def __str__(self):
         return f"Cobro #{self.pk} — {self.get_estado_display()} — {self.fecha_creacion:%d/%m/%Y %H:%M}"
 
+    # Los totales usan los ítems / pagos ya traídos con prefetch_related (el
+    # historial muestra cientos de cobros: sin esto eran ~7 consultas por fila).
+    def _precargado(self, relacion):
+        return relacion in getattr(self, '_prefetched_objects_cache', {})
+
     def total_adicionales(self):
+        if self._precargado('items'):
+            return sum((i.monto_adicional for i in self.items.all()), Decimal('0'))
         from django.db.models import Sum
         return self.items.aggregate(t=Sum('monto_adicional'))['t'] or 0
 
     def total_boletas(self):
+        if self._precargado('items'):
+            return sum((i.monto_servicio for i in self.items.all()), Decimal('0'))
         from django.db.models import Sum
         return self.items.aggregate(t=Sum('monto_servicio'))['t'] or 0
 
@@ -455,6 +480,8 @@ class Cobro(models.Model):
         return sum((i.monto_adicional - i.monto_redondeo for i in self.items.all()), Decimal('0'))
 
     def total_pagado(self):
+        if self._precargado('pagos'):
+            return sum((p.monto for p in self.pagos.all()), Decimal('0'))
         from django.db.models import Sum
         return self.pagos.aggregate(t=Sum('monto'))['t'] or 0
 

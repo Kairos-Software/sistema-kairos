@@ -2,13 +2,14 @@ from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views import View
-from django.core.paginator import Paginator
+from django.db.models.functions import Length, Lower
 from django.db import transaction
 from django.db import IntegrityError
 from django.db.models import Q, ProtectedError
 from decimal import Decimal, ROUND_HALF_UP
 import re
 
+from core.paginacion import paginar
 from core.permisos import chequear_permiso
 from .models import Servicio, PrefijoServicio, familia_desde_codigo, normalizar_descripcion, sincronizar_rango_en_descripcion  # noqa: F401
 from .forms import ServicioForm
@@ -108,6 +109,18 @@ class InicioCobranzasView(LoginRequiredMixin, View):
         return render(request, 'cobranzas/inicio_cobranzas.html')
 
 
+ORDENES_SERVICIOS = {
+    'codigo_asc':       (Lower('familia'), Length('codigo'), Lower('codigo')),
+    'codigo_desc':      (Lower('familia').desc(), Length('codigo').desc(), Lower('codigo').desc()),
+    'monto_asc':        ('monto',),
+    'monto_desc':       ('-monto',),
+    'descripcion_asc':  (Lower('descripcion'),),
+    'descripcion_desc': (Lower('descripcion').desc(),),
+    'activo_desc':      ('-activo', Lower('familia'), Length('codigo'), Lower('codigo')),
+    'activo_asc':       ('activo', Lower('familia'), Length('codigo'), Lower('codigo')),
+}
+
+
 class GestionServiciosView(LoginRequiredMixin, View):
     def get(self, request):
         if not chequear_permiso(request.user, 'ver_servicios'):
@@ -132,19 +145,21 @@ class GestionServiciosView(LoginRequiredMixin, View):
         if activo in ('true', 'false'):
             qs = qs.filter(activo=(activo == 'true'))
 
-        # NOTA: el ordenamiento se dejó intencionalmente al cliente (JS).
-        # Esto evita inconsistencias entre motores de base de datos (SQLite vs
-        # PostgreSQL) y collations distintas en producción.
-        # El JS en gestion_servicios.js se encarga de ordenar la tabla.
-        # Solo aplicamos un orden base neutral por PK para que la paginación
-        # sea estable y no varíe entre páginas.
-        qs = qs.order_by('pk')
+        # El orden lo hace el servidor sobre TODOS los servicios (antes el JS
+        # ordenaba solo las filas de la página visible). Código en orden
+        # "natural": por prefijo, después por largo y después alfabético, así
+        # S9 queda antes que S10. Siempre se desempata por pk para que las
+        # páginas no se mezclen.
+        orden = request.GET.get('orden', '').strip()
+        if orden not in ORDENES_SERVICIOS:
+            orden = 'codigo_asc'
+        qs = qs.order_by(*ORDENES_SERVICIOS[orden], 'pk')
 
-        paginator = Paginator(qs, 8)
-        servicios = paginator.get_page(request.GET.get('page', 1))
+        servicios = paginar(request, qs)
 
         context = {
             'servicios': servicios,
+            'orden': orden,
             'q': q,
             'filtro_activo': activo,
             'puede_crear': chequear_permiso(request.user, 'crear_servicios'),

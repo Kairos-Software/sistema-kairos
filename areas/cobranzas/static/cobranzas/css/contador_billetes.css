@@ -296,3 +296,27 @@
     border-color: rgba(192,57,43,0.3);
     color: #c0392b; color: light-dark(#c0392b, #e38b82);
 }
+/* ── Redimensionable con el mouse (js/panel_redimensionable.js) ── */
+.pr-panel { min-width: 0; }
+.pr-agarre { position: absolute; z-index: 3; touch-action: none; }
+.pr-agarre-e  { top: 12px; right: 0; bottom: 14px; width: 7px; cursor: ew-resize; }
+.pr-agarre-s  { left: 12px; right: 14px; bottom: 0; height: 7px; cursor: ns-resize; }
+.pr-agarre-se {
+    right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize;
+    background: linear-gradient(135deg, transparent 50%, rgba(var(--acento-rgb, 37, 99, 235), .55) 50%, rgba(var(--acento-rgb, 37, 99, 235), .55) 60%, transparent 60%, transparent 70%, rgba(var(--acento-rgb, 37, 99, 235), .55) 70%, rgba(var(--acento-rgb, 37, 99, 235), .55) 80%, transparent 80%);
+    border-bottom-right-radius: 14px;
+}
+.pr-agarre:hover, .pr-redimensionando .pr-agarre-se { background-color: rgba(var(--acento-rgb, 37, 99, 235), .12); }
+.pr-redimensionando { animation: none !important; transition: none !important; }
+.minimizado .pr-agarre-s, .minimizado .pr-agarre-se { display: none; }
+
+/* Con un alto elegido a mano, la lista ocupa todo el espacio (sin tope de 56vh). */
+#contadorBilletesPanel.pr-con-alto:not(.minimizado) .cbp-body { flex: 1 1 auto; max-height: none; }
+#contadorBilletesPanel.minimizado { height: auto !important; }
+/* Al agrandar el panel crecen las letras y los números. */
+#contadorBilletesPanel .cbp-denominacion { font-size: calc(.79rem * var(--k, 1)); }
+#contadorBilletesPanel .cbp-cantidad     { font-size: calc(.87rem * var(--k, 1)); }
+#contadorBilletesPanel .cbp-subtotal     { font-size: calc(.79rem * var(--k, 1)); }
+#contadorBilletesPanel .cbp-footer-label { font-size: calc(.68rem * var(--k, 1)); }
+#contadorBilletesPanel .cbp-total-valor  { font-size: calc(1.22rem * var(--k, 1)); }
+#contadorBilletesPanel .cbp-fila { padding-block: calc(.28rem * var(--k, 1)); }

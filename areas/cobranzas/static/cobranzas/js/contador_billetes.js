@@ -10,10 +10,10 @@
     const STORAGE_KEY = 'cbp_estado'; // { abierto, minimizado } — preferencia de UI (localStorage)
     const CONTEO_KEY  = 'cbp_conteo'; // { <valor>: <cantidad> } — se mantiene mientras dure la pestaña (sessionStorage)
 
+    // Billetes argentinos en circulación (el de $5.000 todavía no existe).
     const BILLETES = [
         { valor: 20000, label: '$20.000' },
         { valor: 10000, label: '$10.000' },
-        { valor:  5000, label: '$5.000'  },
         { valor:  2000, label: '$2.000'  },
         { valor:  1000, label: '$1.000'  },
         { valor:   500, label: '$500'    },
@@ -296,6 +296,7 @@
         panel.querySelector('#cbpExpandir').addEventListener('click', expandir);
 
         habilitarDrag(panel);
+        window.kairosPanelRedimensionable?.(panel, { clave: 'cbp_tamano', anchoBase: 300, minAlto: 200 });
 
         const btnSidebar = document.getElementById('btnContadorBilletes');
         if (btnSidebar) btnSidebar.addEventListener('click', toggleContador);

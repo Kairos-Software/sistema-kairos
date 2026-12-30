@@ -20,7 +20,10 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import F, Q, Sum
+
+from core.paginacion import paginar
+from core.resumen import armar_resumen, serie_diaria
 
 from .models import Servicio, Cobro, ItemCobro, PagoCobro, Turno, ExtraccionCajaGrande
 from .permisos_cobranzas import PERM_OPERAR_CAJA, sin_permiso
@@ -619,9 +622,10 @@ class HistorialCobrosView(LoginRequiredMixin, View):
         # recaudación de esos días (ver RecaudacionDiaria.redondeo). No es de
         # ningún cobro en particular: solo se suma a las tarjetas del resumen,
         # y solo si lo que se ve es el día completo de esa entidad (sin filtro
-        # de usuario o método de pago, y sin cortar la lista en 500 filas).
+        # de usuario o método de pago). Los totales ya son de todo lo filtrado,
+        # no solo de la página que se ve.
         redondeo_recaudaciones = Decimal('0')
-        if not usuario and not metodos_sel and cobros.count() <= 500:
+        if not usuario and not metodos_sel:
             from .models import RecaudacionDiaria
             from .views_recaudaciones import CANAL_POR_ENTIDAD
             rq = RecaudacionDiaria.objects.filter(redondeo__gt=0)
@@ -633,8 +637,29 @@ class HistorialCobrosView(LoginRequiredMixin, View):
                 rq = rq.filter(entidad__in=[e for e, c in CANAL_POR_ENTIDAD.items() if c in canales_sel])
             redondeo_recaudaciones = rq.aggregate(t=Sum('redondeo'))['t'] or Decimal('0')
 
+        cobros = cobros.order_by('-fecha_creacion', '-pk')
+        # Se pagina sobre los ids y solo se traen (con ítems y pagos) los de la página.
+        pagina = paginar(request, cobros.values_list('pk', flat=True))
+        ids = list(pagina.object_list)
+        por_id = {c.pk: c for c in cobros.order_by().filter(pk__in=ids)}
+        pagina.object_list = [por_id[i] for i in ids if i in por_id]
+
+        # Totales de TODOS los cobros filtrados (las tarjetas ya no suman solo
+        # las filas de la página).
+        items = ItemCobro.objects.filter(cobro_id__in=cobros.order_by().values('pk'))
+        tot = items.aggregate(boletas=Sum('monto_servicio'), adicionales=Sum('monto_adicional'),
+                              redondeos=Sum('monto_redondeo'))
+        totales = {k: (v or Decimal('0')) for k, v in tot.items()}
+        totales['general'] = totales['boletas'] + totales['adicionales']
+        totales['cantidad'] = pagina.paginator.count
+        serie = serie_diaria(items, 'cobro__fecha_cierre', F('monto_servicio') + F('monto_adicional'))
+        resumen = armar_resumen([], serie, 'Total cobrado por día') if serie else None
+
         return render(request, 'cobranzas/historial_cobros.html', {
-            'cobros':                cobros[:500],
+            'cobros':                pagina,
+            'pagina':                pagina,
+            'totales':               totales,
+            'resumen':               resumen,
             'redondeo_recaudaciones': redondeo_recaudaciones,
             'desde':                 desde,
             'hasta':                 hasta,
@@ -822,7 +847,7 @@ class EditarCobroAjax(LoginRequiredMixin, View):
             'total_adicionales': float(cobro.total_adicionales()),
             'redondeo':          float(cobro.total_redondeo()),
             'pagos':             totales_por_metodo,
-            'fecha':             cobro.fecha_cierre.strftime('%d/%m/%Y %H:%M'),
+            'fecha':             timezone.localtime(cobro.fecha_cierre).strftime('%d/%m/%Y %H:%M'),
         })
 
 

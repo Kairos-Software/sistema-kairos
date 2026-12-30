@@ -233,18 +233,32 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    /** Guarda la preferencia y aplica el orden. */
+    /**
+     * Guarda la preferencia y pide al servidor la lista en ese orden.
+     * El orden es de TODOS los servicios (no solo de los que se ven en la
+     * página): por eso se recarga desde la primera página.
+     */
     function aplicarOrden(clave) {
         try { localStorage.setItem(STORAGE_KEY_ORDEN, clave); } catch {}
-        ordenarTabla(clave);
         if (selectOrden) selectOrden.value = clave;
+        document.getElementById('formFiltros')?.submit();
     }
 
-    // Inicialización: leer preferencia guardada (default: codigo_asc)
+    // Inicialización: el servidor ya ordenó (?orden=). Si no vino en la URL y
+    // hay una preferencia guardada distinta, se pide una vez con ese orden.
     const ordenGuardado = (() => {
         try { return localStorage.getItem(STORAGE_KEY_ORDEN) || 'codigo_asc'; } catch { return 'codigo_asc'; }
     })();
-    aplicarOrden(ordenGuardado);
+    const ordenUrl = new URLSearchParams(location.search).get('orden');
+    if (!ordenUrl && selectOrden && ordenGuardado !== selectOrden.value
+            && [...selectOrden.options].some(o => o.value === ordenGuardado)) {
+        selectOrden.value = ordenGuardado;
+        document.getElementById('formFiltros')?.submit();
+    }
+    if (selectOrden) {
+        const [campoIni, dirIni] = selectOrden.value.split('_');
+        actualizarFlechasHeader(campoIni, dirIni !== 'desc');
+    }
 
     // Cambio desde el select desplegable
     if (selectOrden) {
@@ -264,64 +278,54 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // ─── 1. BUSCADOR EN VIVO ────────────────────────────────────────────────
+    // Mientras se escribe se filtran al instante las filas que se ven y, al
+    // dejar de escribir, se busca en el servidor en TODOS los servicios (la
+    // paginación se mantiene a la vista y respeta la búsqueda).
 
     const inputBusqueda     = document.getElementById('inputBusqueda');
     const btnLimpiarBusq    = document.getElementById('btnLimpiarBusqueda');
-    const paginacion        = document.getElementById('paginacion');
-    const tmplSinResultados = document.getElementById('tmplSinResultados');
-    let rowLiveEmpty        = null;
+    const formFiltros       = document.getElementById('formFiltros');
+    const CLAVE_FOCO        = 'kairos.servicios.buscando';
 
-    function filtrarTabla(termino) {
+    function filtrarVisibles(termino) {
         const t = termino.toLowerCase().trim();
-
-        // Mostrar/ocultar botón limpiar
         if (btnLimpiarBusq) btnLimpiarBusq.style.display = t ? 'flex' : 'none';
-
-        // Remover fila "sin resultados" anterior
-        if (rowLiveEmpty) { rowLiveEmpty.remove(); rowLiveEmpty = null; }
-
-        const filas = tbody ? [...tbody.querySelectorAll('tr[data-id]')] : [];
-        let visibles = 0;
-
-        filas.forEach(tr => {
-            const hayMatch = !t || tr.dataset.search.includes(t);
-            tr.style.display = hayMatch ? '' : 'none';
-            if (hayMatch) visibles++;
+        (tbody ? [...tbody.querySelectorAll('tr[data-id]')] : []).forEach(tr => {
+            tr.style.display = (!t || (tr.dataset.search || '').includes(t)) ? '' : 'none';
         });
+    }
 
-        // Ocultar paginación mientras se filtra en vivo (es client-side)
-        if (paginacion) paginacion.style.display = t ? 'none' : '';
-
-        // Fila vacía dinámica
-        if (t && visibles === 0 && tmplSinResultados) {
-            rowLiveEmpty = tmplSinResultados.content.cloneNode(true).querySelector('tr');
-            rowLiveEmpty.querySelector('#terminoBusqueda').textContent = termino;
-            tbody.appendChild(rowLiveEmpty);
-        }
+    function buscarEnServidor() {
+        try { sessionStorage.setItem(CLAVE_FOCO, '1'); } catch {}
+        formFiltros?.submit();
     }
 
     if (inputBusqueda) {
-        // Filtrar mientras escribe (debounce leve)
         let debounce;
+        const valorInicial = inputBusqueda.value;
         inputBusqueda.addEventListener('input', () => {
+            filtrarVisibles(inputBusqueda.value);
             clearTimeout(debounce);
-            debounce = setTimeout(() => filtrarTabla(inputBusqueda.value), 120);
+            if (inputBusqueda.value.trim() === valorInicial.trim()) return;
+            debounce = setTimeout(buscarEnServidor, 550);
         });
-
-        // Enter → submit normal (server-side search)
         inputBusqueda.addEventListener('keydown', e => {
-            if (e.key === 'Enter') document.getElementById('formFiltros').submit();
+            if (e.key === 'Enter') { e.preventDefault(); clearTimeout(debounce); buscarEnServidor(); }
         });
-
-        // Inicializar si ya hay un valor del servidor
-        if (inputBusqueda.value) filtrarTabla(inputBusqueda.value);
+        // Después de buscar, el cursor vuelve al buscador para seguir escribiendo.
+        let volverAlBuscador = false;
+        try { volverAlBuscador = sessionStorage.getItem(CLAVE_FOCO) === '1'; sessionStorage.removeItem(CLAVE_FOCO); } catch {}
+        if (volverAlBuscador) {
+            inputBusqueda.focus();
+            const fin = inputBusqueda.value.length;
+            inputBusqueda.setSelectionRange(fin, fin);
+        }
     }
 
     if (btnLimpiarBusq) {
         btnLimpiarBusq.addEventListener('click', () => {
             if (inputBusqueda) inputBusqueda.value = '';
-            filtrarTabla('');
-            document.getElementById('formFiltros').submit();
+            buscarEnServidor();
         });
     }
 

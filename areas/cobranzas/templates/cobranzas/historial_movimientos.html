@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-2">
 <link rel="stylesheet" href="{% static 'cobranzas/css/historial_turnos.css' %}?v=20261229-2">
 {% endblock %}
 
@@ -16,7 +16,6 @@
         <h1>Historial de <span>Movimientos</span></h1>
         <p class="page-subtitle" id="subtituloHistorial">
             {{ total_movimientos }} movimiento{{ total_movimientos|pluralize }} encontrado{{ total_movimientos|pluralize }}
-            {% if total_movimientos == 500 %}(mostrando los primeros 500){% endif %}
         </p>
     </div>
     <div class="page-header-actions">
@@ -34,13 +33,49 @@
 
 {# ── FILTROS ── #}
 <form method="get" class="filtros-avanzados" id="filtrosForm">
+    <div class="grupo-filtros mov-filtros-principales">
+        <div style="min-width:200px;">
+            <label for="filtroOperador">Usuario / operador</label>
+            <select name="operador" id="filtroOperador" class="filtro-input" style="width:100%;">
+                <option value="">Todos</option>
+                {% for u in operadores %}
+                <option value="{{ u.pk }}"{% if u.pk == operador_id %} selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="filtroMes">Mes (desde)</label>
+            <input type="month" name="mes" id="filtroMes" value="{{ mes }}" class="filtro-input" style="width:160px;">
+        </div>
+        <div>
+            <label for="filtroMesHasta">Hasta el mes</label>
+            <input type="month" name="mes_hasta" id="filtroMesHasta" value="{{ mes_hasta }}" class="filtro-input" style="width:160px;"
+                   title="Dejalo vacío para ver un solo mes">
+        </div>
+        <div>
+            <label for="filtroAnio">Año</label>
+            <select name="anio" id="filtroAnio" class="filtro-input" style="width:110px;">
+                <option value="">Todos</option>
+                {% for a in anios %}
+                <option value="{{ a }}"{% if anio == a|stringformat:"s" %} selected{% endif %}>{{ a }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    <div class="mov-atajos" role="group" aria-label="Período rápido">
+        <span>Período rápido:</span>
+        {% for nombre, qs_atajo in atajos_periodo %}
+        <a class="mov-atajo" href="?{{ qs_atajo }}{% if operador_id %}&operador={{ operador_id }}{% endif %}">{{ nombre }}</a>
+        {% endfor %}
+    </div>
+
     <div class="grupo-filtros">
         <div>
-            <label>Desde</label>
+            <label>Desde (día)</label>
             <input type="date" name="desde" value="{{ desde }}" class="filtro-input" style="width:150px;">
         </div>
         <div>
-            <label>Hasta</label>
+            <label>Hasta (día)</label>
             <input type="date" name="hasta" value="{{ hasta }}" class="filtro-input" style="width:150px;">
         </div>
         <div>
@@ -99,6 +134,8 @@
     </div>
 </form>
 
+{% include 'core/_resumen_periodo.html' with resumen=resumen %}
+
 {# ── RESUMEN ── #}
 <div class="caja-card" style="margin-bottom:1rem; padding:.8rem 1.2rem;">
     <div class="caja-resumen-grid">
@@ -126,6 +163,24 @@
     </p>
 </div>
 
+{% if por_operador %}
+<div class="caja-card mov-por-operador" style="margin-bottom:1rem; padding:.7rem 1rem;">
+    <h2 class="caja-card-titulo" style="margin-bottom:.5rem;">Por usuario / operador <small>en el período filtrado</small></h2>
+    <div class="mov-op-lista">
+        {% for o in por_operador %}
+        <a class="mov-op{% if o.id == operador_id %} is-actual{% endif %}"
+           href="?{% for k, v in request.GET.items %}{% if k != 'operador' and k != 'page' %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}operador={{ o.id|default:'' }}"
+           title="Ver solo los movimientos de {{ o.nombre }}">
+            <strong class="mov-op-nombre"><i class="bi bi-person" aria-hidden="true"></i> {{ o.nombre }}</strong>
+            <span>{{ o.cant }} mov.</span>
+            <span class="mov-monto-ingreso">+${{ o.ingresos|floatformat:2 }}</span>
+            <span class="mov-monto-retiro">−${{ o.retiros|floatformat:2 }}</span>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
 {% if movimientos %}
 <div class="tabla-scroll">
     <table class="tabla-base">
@@ -134,6 +189,7 @@
                 <th>#</th>
                 <th>Fecha y hora</th>
                 <th>Tipo</th>
+                <th>Usuario / operador</th>
                 <th>Motivo</th>
                 <th>Monto</th>
                 <th>Turno</th>
@@ -151,6 +207,7 @@
                 <td>
                     <span class="badge-mov badge-mov-{{ m.tipo }}">{{ m.get_tipo_display }}</span>
                 </td>
+                <td><strong>{{ m.operador_nombre|default:"—" }}</strong></td>
                 <td>{{ m.motivo|default:"—" }}</td>
                 <td>
                     <strong class="{% if m.tipo == TIPO_INGRESO %}mov-monto-ingreso{% else %}mov-monto-retiro{% endif %}">
@@ -181,6 +238,7 @@
         </tbody>
     </table>
 </div>
+{% include 'core/_paginacion.html' with pagina=pagina etiqueta='movimientos' %}
 {% else %}
 <div class="estado-vacio">
     <p>No se encontraron movimientos con esos filtros.</p>

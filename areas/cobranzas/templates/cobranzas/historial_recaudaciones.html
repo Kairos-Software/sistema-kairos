@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-1">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -14,7 +14,7 @@
     <div>
         <h1>Historial de <span>Recaudaciones</span></h1>
         <p class="page-subtitle" id="subtituloHistorial">
-            {{ recaudaciones|length }} recaudación{{ recaudaciones|length|pluralize:"es" }} encontrada{{ recaudaciones|length|pluralize }}
+            {{ pagina.paginator.count }} recaudación{{ pagina.paginator.count|pluralize:"es" }} encontrada{{ pagina.paginator.count|pluralize }}
         </p>
     </div>
     <div class="page-header-actions">
@@ -60,6 +60,8 @@
     <button type="submit" class="btn-filtrar">Filtrar</button>
     <a href="{% url 'cobranzas:recaudaciones_historial' %}" class="btn-volver">Limpiar</a>
 </form>
+
+{% include 'core/_resumen_periodo.html' with resumen=resumen %}
 
 {% if recaudaciones %}
 <div class="caja-card" style="margin-bottom:1rem; padding:.8rem 1.2rem;">
@@ -147,6 +149,7 @@
         </tbody>
     </table>
 </div>
+{% include 'core/_paginacion.html' with pagina=pagina etiqueta='recaudaciones' %}
 
 {% else %}
 <div class="estado-vacio">
@@ -209,6 +212,6 @@
 {% block extra_js %}
 {{ block.super }}
 {% if user.is_staff or user.is_superuser %}
-<script src="{% static 'cobranzas/js/historial_eliminar.js' %}?v=20261229-2"></script>
+<script src="{% static 'cobranzas/js/historial_eliminar.js' %}?v=20261230-1"></script>
 {% endif %}
 {% endblock %}

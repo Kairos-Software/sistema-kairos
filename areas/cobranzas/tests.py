@@ -1,6 +1,7 @@
 import json
 from decimal import Decimal as D
 from io import StringIO
+from pathlib import Path
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -1352,3 +1353,185 @@ class AltaEnSerieServiciosTests(TestCase):
         self.assertContains(r, 'data-ventana-movible')
         self.assertContains(r, 'servicios_serie.js?v=')
         self.assertContains(r, 'id="panelSerie"')
+
+
+class ListadosPaginadosTests(TestCase):
+    """Historiales y ABM Servicios: paginados, con totales de todo lo filtrado
+    y sin una consulta por fila."""
+
+    def setUp(self):
+        self.user = Usuario.objects.create_superuser('pag_admin', 'pag@test.local', 'x')
+        self.client.force_login(self.user)
+        self.srv = _servicio('PG1', 'PG', Servicio.TIPO_FIJO)
+
+    def _turno_con_cobros(self, n):
+        t = Turno.objects.create(monto_inicial=D('0'), cajero=self.user)
+        for _ in range(n):
+            _cobro(t, [(self.srv, '100', '10', 'pagofacil')], [('efectivo', '60'), ('qr', '50')])
+        t.estado = Turno.ESTADO_CERRADO
+        t.save()
+        return t
+
+    def _consultas(self, url, **params):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as ctx:
+            r = self.client.get(url, params)
+        self.assertEqual(r.status_code, 200)
+        return r, len(ctx.captured_queries)
+
+    def test_historial_cobros_pagina_y_suma_todo_lo_filtrado(self):
+        self._turno_con_cobros(30)
+        r, consultas_30 = self._consultas(reverse('cobranzas:historial_cobros'))
+        self.assertEqual(len(r.context['cobros']), 25)
+        self.assertContains(r, 'page=2" title="Última página"')
+        self.assertContains(r, 'data-total-cantidad="30"')
+        self.assertEqual(r.context['totales']['boletas'], D('3000'))
+        self.assertEqual(r.context['totales']['general'], D('3300'))
+        r2 = self.client.get(reverse('cobranzas:historial_cobros'), {'page': 2})
+        self.assertEqual(len(r2.context['cobros']), 5)
+        # Más cobros no suman consultas (antes eran ~7 por fila).
+        self._turno_con_cobros(30)
+        _, consultas_60 = self._consultas(reverse('cobranzas:historial_cobros'))
+        self.assertEqual(consultas_30, consultas_60)
+
+    def test_historial_turnos_totales_por_subconsulta_y_paginado(self):
+        turnos = [self._turno_con_cobros(2) for _ in range(27)]
+        r, consultas_27 = self._consultas(reverse('cobranzas:historial_turnos'))
+        pagina = r.context['turnos']
+        self.assertEqual(len(pagina), 25)
+        t = next(x for x in pagina if x.pk == turnos[-1].pk)
+        self.assertEqual(t.total_gral, turnos[-1].total_general())
+        self.assertEqual(t.total_efe, D('120'))
+        self.assertEqual(t.total_otros_medios, D('100'))
+        self.assertContains(r, 'page=2" title="Última página"')
+        self.assertIsNotNone(r.context['resumen'])
+        for _ in range(10):
+            self._turno_con_cobros(2)
+        _, consultas_37 = self._consultas(reverse('cobranzas:historial_turnos'))
+        self.assertEqual(consultas_27, consultas_37)
+        # Ordenar por total y filtrar por método siguen funcionando.
+        r = self.client.get(reverse('cobranzas:historial_turnos'), {'order_by': 'total_general', 'metodos': 'qr'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context['pagina'].paginator.count, 37)
+
+    def test_otros_historiales_responden_paginados(self):
+        for nombre in ('historial_movimientos', 'historial_cierres', 'depositos_historial',
+                       'recaudaciones_historial'):
+            r = self.client.get(reverse(f'cobranzas:{nombre}'), {'page': 'abc', 'por': '9999'})
+            self.assertEqual(r.status_code, 200, nombre)
+            self.assertIn('pagina', r.context, nombre)
+
+    def test_servicios_busqueda_mantiene_paginas_y_orden_natural(self):
+        for i in range(2, 31):
+            Servicio.objects.create(codigo=f'PG{i}', familia='PG', descripcion=f'Carga {i}', monto=D(i))
+        url = reverse('cobranzas:gestion_servicios')
+        r = self.client.get(url, {'q': 'carga'})
+        self.assertEqual(len(r.context['servicios']), 25)
+        self.assertContains(r, 'q=carga&page=2')
+        # Orden natural de códigos en todo el listado: PG9 antes que PG10.
+        codigos = [s.codigo for s in self.client.get(url).context['servicios']]
+        self.assertEqual(codigos[:3], ['PG1', 'PG2', 'PG3'])
+        self.assertLess(codigos.index('PG9'), codigos.index('PG10'))
+        r = self.client.get(url, {'orden': 'monto_desc', 'por': '50'})
+        self.assertEqual(r.context['servicios'][0].codigo, 'PG1')   # monto 100
+        self.assertEqual(r.context['servicios'][1].codigo, 'PG30')
+        self.assertEqual(len(r.context['servicios']), 30)
+        self.assertEqual(r.context['orden'], 'monto_desc')
+        self.assertEqual(self.client.get(url, {'orden': '__x'}).status_code, 200)
+
+
+class PaginacionCoreTests(TestCase):
+    def test_numeros_visibles(self):
+        from core.paginacion import numeros_visibles
+        self.assertEqual(numeros_visibles(1, 1), [1])
+        self.assertEqual(numeros_visibles(1, 5), [1, 2, 3, 4, 5])
+        self.assertEqual(numeros_visibles(10, 20), [1, None, 8, 9, 10, 11, 12, None, 20])
+        self.assertEqual(numeros_visibles(4, 20), [1, 2, 3, 4, 5, 6, None, 20])
+
+
+class MovimientosPorOperadorTests(TestCase):
+    """Cada retiro / ingreso guarda qué usuario u operador lo hizo, y el
+    historial se filtra por operador, por mes, por rango de meses o por año."""
+
+    def setUp(self):
+        from datetime import datetime
+        from .models import RetiroCaja
+        self.RetiroCaja = RetiroCaja
+        self.admin = Usuario.objects.create_superuser('mov_admin', 'mov@test.local', 'x')
+        self.ana = Usuario.objects.create_user('ana_op', 'ana@test.local', 'x', first_name='Ana', last_name='Gómez')
+        self.client.force_login(self.admin)
+        self.turno = Turno.objects.create(monto_inicial=D('1000'), cajero=self.admin)
+        tz = timezone.get_current_timezone()
+        self.fecha = lambda a, m, d: timezone.make_aware(datetime(a, m, d, 12, 0), tz)
+
+    def _post(self, **datos):
+        return self.client.post(reverse('cobranzas:caja_retiro'), json.dumps(datos), content_type='application/json')
+
+    def test_registra_operador_elegido_o_el_usuario_por_defecto(self):
+        r = self._post(tipo='retiro', motivo='Depósito banco', monto='5000', operador=self.ana.pk)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['operador'], 'Ana Gómez')
+        mov = self.RetiroCaja.objects.get(pk=r.json()['retiro_id'])
+        self.assertEqual(mov.operador, self.ana)
+        self.assertEqual(mov.registrado_por, self.admin)
+        r = self._post(tipo='ingreso', motivo='Cambio', monto='300')
+        self.assertEqual(self.RetiroCaja.objects.get(pk=r.json()['retiro_id']).operador, self.admin)
+        # Operador inexistente o inactivo: error claro, no se guarda.
+        self.assertEqual(self._post(tipo='retiro', motivo='x', monto='1', operador=999999).status_code, 400)
+        self.ana.is_active = False
+        self.ana.save()
+        self.assertEqual(self._post(tipo='retiro', motivo='x', monto='1', operador=self.ana.pk).status_code, 400)
+        self.assertEqual(self.RetiroCaja.objects.count(), 2)
+
+    def test_editar_cambia_el_operador_y_caja_lo_muestra(self):
+        r = self._post(tipo='retiro', motivo='Gasto', monto='100')
+        rid = r.json()['retiro_id']
+        r = self.client.put(reverse('cobranzas:caja_retiro'),
+                            json.dumps({'id': rid, 'tipo': 'retiro', 'motivo': 'Gasto', 'monto': '100',
+                                        'operador': self.ana.pk}), content_type='application/json')
+        self.assertEqual(r.json()['operador'], 'Ana Gómez')
+        estado = self.client.get(reverse('cobranzas:caja_estado')).json()
+        self.assertEqual(estado['turno']['retiros'][0]['operador'], 'Ana Gómez')
+        pagina = self.client.get(reverse('cobranzas:caja'))
+        self.assertContains(pagina, 'id="retiroOperador"')
+        self.assertContains(pagina, 'Ana Gómez')
+
+    def test_historial_filtra_por_operador_mes_rango_y_anio(self):
+        M = self.RetiroCaja
+        crear = lambda op, fecha, monto, tipo='retiro', reg=None: M.objects.filter(pk=M.objects.create(
+            turno=self.turno, tipo=tipo, motivo='m', monto=D(monto), operador=op,
+            registrado_por=reg or self.admin).pk).update(fecha=fecha)
+        crear(self.ana, self.fecha(2026, 1, 10), '100')
+        crear(self.ana, self.fecha(2026, 3, 5), '200', 'ingreso')
+        crear(self.admin, self.fecha(2026, 3, 20), '300')
+        crear(self.ana, self.fecha(2025, 12, 31), '400')
+        crear(None, self.fecha(2026, 2, 1), '50', reg=self.ana)   # viejo: sin operador → cuenta para quien lo registró
+        url = reverse('cobranzas:historial_movimientos')
+        cuenta = lambda **f: self.client.get(url, f).context['pagina'].paginator.count
+        self.assertEqual(cuenta(operador=self.ana.pk), 4)
+        self.assertEqual(cuenta(operador=self.ana.pk, anio=2026), 3)
+        self.assertEqual(cuenta(mes='2026-03'), 2)
+        self.assertEqual(cuenta(mes='2026-01', mes_hasta='2026-02'), 2)
+        self.assertEqual(cuenta(operador=self.ana.pk, mes='2026-01', mes_hasta='2026-03'), 3)
+        self.assertEqual(cuenta(anio=2025), 1)
+        self.assertEqual(cuenta(mes='basura', anio='x'), 5)
+        r = self.client.get(url, {'anio': 2026})
+        por_op = {o['nombre']: o for o in r.context['por_operador']}
+        self.assertEqual(por_op['Ana Gómez']['cant'], 3)
+        self.assertEqual(por_op['Ana Gómez']['ingresos'], D('200'))
+        self.assertEqual(por_op['Ana Gómez']['retiros'], D('150'))
+        self.assertContains(r, 'Usuario / operador')
+        csv = self.client.get(reverse('cobranzas:exportar_movimientos_csv'), {'operador': self.ana.pk}).content.decode()
+        self.assertIn('Usuario / operador', csv.splitlines()[0])
+        self.assertEqual(csv.count('Ana Gómez'), 4)
+
+
+class ContadorBilletesTests(TestCase):
+    def test_sin_billete_de_5000_y_paneles_redimensionables(self):
+        from django.contrib.staticfiles import finders
+        js = Path(finders.find('cobranzas/js/contador_billetes.js')).read_text(encoding='utf-8')
+        self.assertNotIn('valor:  5000', js)
+        self.assertIn("valor: 20000", js)
+        self.assertIn('kairosPanelRedimensionable', js)
+        self.assertIn('kairosPanelRedimensionable', Path(finders.find('cobranzas/js/vuelto.js')).read_text(encoding='utf-8'))

@@ -492,3 +492,32 @@
         align-self: flex-start;
     }
 }
+/* ── Tabla compacta con fila de detalle (Historial de turnos) ── */
+.tabla-compacta th.num, .tabla-compacta td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabla-compacta .celda-fechas { white-space: nowrap; }
+.tabla-compacta .celda-fechas small { display: block; color: light-dark(#7a8494, var(--osc-txt-3)); }
+.tabla-compacta tr.is-abierta > td { background: rgba(var(--acento-rgb), .07); }
+.btn-ver-detalle {
+    padding: .25rem .6rem;
+    border: 1px solid rgba(var(--acento-rgb), .4);
+    border-radius: 7px;
+    background: transparent;
+    color: light-dark(var(--acento), var(--acento-claro));
+    font-size: .78rem; font-weight: 600;
+    cursor: pointer;
+}
+.btn-ver-detalle:hover, .btn-ver-detalle[aria-expanded="true"] { background: rgba(var(--acento-rgb), .12); }
+.fila-detalle > td { padding: .8rem 1rem 1rem !important; background: light-dark(#f7f9fd, var(--osc-sup-2)); }
+.detalle-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .8rem; }
+.detalle-grupo { padding: .6rem .8rem; border: 1px solid light-dark(#e2e8f2, var(--osc-sup-4)); border-radius: 10px; background: light-dark(#fff, var(--osc-sup)); }
+.detalle-grupo h6 { margin: 0 0 .4rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: light-dark(#5b6575, var(--osc-txt-3)); }
+.detalle-grupo dl { display: grid; grid-template-columns: 1fr auto; gap: .2rem .8rem; margin: 0; font-size: .84rem; }
+.detalle-grupo dt { font-weight: 400; color: light-dark(#4b5563, var(--osc-txt-2)); }
+.detalle-grupo dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* En formato de franjas la fila de detalle ocupa todo el ancho, alineada a la izquierda. */
+.responsive-card-table.modo-tarjetas tbody tr.fila-detalle > td {
+    text-align: left !important;
+    padding: .6rem .2rem !important;
+}
+.detalle-grilla { width: 100%; }
+.responsive-card-table.modo-tarjetas tbody tr.fila-detalle > td > .detalle-grilla { display: grid; }

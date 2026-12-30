@@ -121,17 +121,19 @@
         <svg class="filtro-orden-icon" viewBox="0 0 16 16" fill="none" width="13" height="13">
             <path d="M2 4h12M4 8h8M6 12h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
         </svg>
-        <select id="selectOrden" class="filtro-select filtro-select-orden" title="Ordenar tabla">
-            <option value="codigo_asc">Código A → Z</option>
-            <option value="codigo_desc">Código Z → A</option>
-            <option value="monto_asc">Monto ↑ menor primero</option>
-            <option value="monto_desc">Monto ↓ mayor primero</option>
-            <option value="descripcion_asc">Descripción A → Z</option>
-            <option value="descripcion_desc">Descripción Z → A</option>
-            <option value="activo_desc">Estado activos primero</option>
-            <option value="activo_asc">Estado inactivos primero</option>
+        <select id="selectOrden" name="orden" class="filtro-select filtro-select-orden" title="Ordenar tabla">
+            <option value="codigo_asc"{% if orden == 'codigo_asc' %} selected{% endif %}>Código A → Z</option>
+            <option value="codigo_desc"{% if orden == 'codigo_desc' %} selected{% endif %}>Código Z → A</option>
+            <option value="monto_asc"{% if orden == 'monto_asc' %} selected{% endif %}>Monto ↑ menor primero</option>
+            <option value="monto_desc"{% if orden == 'monto_desc' %} selected{% endif %}>Monto ↓ mayor primero</option>
+            <option value="descripcion_asc"{% if orden == 'descripcion_asc' %} selected{% endif %}>Descripción A → Z</option>
+            <option value="descripcion_desc"{% if orden == 'descripcion_desc' %} selected{% endif %}>Descripción Z → A</option>
+            <option value="activo_desc"{% if orden == 'activo_desc' %} selected{% endif %}>Estado activos primero</option>
+            <option value="activo_asc"{% if orden == 'activo_asc' %} selected{% endif %}>Estado inactivos primero</option>
         </select>
     </div>
+
+    {% if servicios.por_pagina != 25 %}<input type="hidden" name="por" value="{{ servicios.por_pagina }}">{% endif %}
 
     {% if q or filtro_activo or request.GET.monto %}
     <a href="{% url 'cobranzas:gestion_servicios' %}" class="btn-limpiar">× Limpiar</a>
@@ -224,7 +226,7 @@
             </tr>
             {% empty %}
             <tr id="rowEmpty">
-                <td colspan="8" class="empty-state">No hay servicios registrados.</td>
+                <td colspan="8" class="empty-state">{% if q or filtro_activo or request.GET.monto %}Ningún servicio coincide con la búsqueda.{% else %}No hay servicios registrados.{% endif %}</td>
             </tr>
             {% endfor %}
         </tbody>
@@ -252,49 +254,7 @@
 </div>
 {% endif %}
 
-{# Fila "sin resultados" para el filtro en vivo (oculta por defecto) #}
-<template id="tmplSinResultados">
-    <tr id="rowLiveEmpty">
-        <td colspan="8" class="empty-state">Sin resultados para "<span id="terminoBusqueda"></span>".</td>
-    </tr>
-</template>
-
-{# ── PAGINACIÓN ── #}
-{% if servicios.has_other_pages %}
-<div class="paginacion" id="paginacion">
-
-    {% if servicios.has_previous %}
-    <a href="?page={{ servicios.previous_page_number }}&q={{ q|urlencode }}&activo={{ filtro_activo|default_if_none:'' }}&monto={{ request.GET.monto|urlencode }}"
-       class="pag-btn pag-nav">← Anterior</a>
-    {% else %}
-    <span class="pag-btn pag-nav pag-disabled">← Anterior</span>
-    {% endif %}
-
-    <div class="pag-numeros">
-        {% for num in servicios.paginator.page_range %}
-            {% if num == servicios.number %}
-                <span class="pag-num pag-num-activo">{{ num }}</span>
-            {% elif num == 1 or num == servicios.paginator.num_pages or num >= servicios.number|add:"-2" and num <= servicios.number|add:"2" %}
-                <a href="?page={{ num }}&q={{ q|urlencode }}&activo={{ filtro_activo|default_if_none:'' }}&monto={{ request.GET.monto|urlencode }}"
-                   class="pag-num">{{ num }}</a>
-            {% elif num == servicios.number|add:"-3" or num == servicios.number|add:"3" %}
-                <span class="pag-ellipsis">…</span>
-            {% endif %}
-        {% endfor %}
-    </div>
-
-    {% if servicios.has_next %}
-    <a href="?page={{ servicios.next_page_number }}&q={{ q|urlencode }}&activo={{ filtro_activo|default_if_none:'' }}&monto={{ request.GET.monto|urlencode }}"
-       class="pag-btn pag-nav">Siguiente →</a>
-    {% else %}
-    <span class="pag-btn pag-nav pag-disabled">Siguiente →</span>
-    {% endif %}
-
-</div>
-<p class="pag-resumen">
-    Mostrando {{ servicios.start_index }}–{{ servicios.end_index }} de {{ servicios.paginator.count }} servicio{{ servicios.paginator.count|pluralize }}
-</p>
-{% endif %}
+{% include 'core/_paginacion.html' with pagina=servicios etiqueta='servicios' %}
 
 {% endif %}{# /sin_permiso #}
 
@@ -760,7 +720,7 @@
 {% block extra_js %}
 {{ block.super }}
 <script src="{% static 'core/js/ventana_movible.js' %}?v=20261229-4"></script>
-<script src="{% static 'cobranzas/js/gestion_servicios.js' %}?v=20261229-4"></script>
+<script src="{% static 'cobranzas/js/gestion_servicios.js' %}?v=20261230-1"></script>
 <script src="{% static 'cobranzas/js/servicios_serie.js' %}?v=20261229-4"></script>
 <script src="{% static 'cobranzas/js/servicios_masivo.js' %}?v=20261229-2"></script>
 <script>

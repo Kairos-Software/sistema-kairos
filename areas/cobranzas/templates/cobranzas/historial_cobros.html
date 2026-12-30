@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/gestion_cobros.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/gestion_cobros.css' %}?v=20261230-1">
 <link rel="stylesheet" href="{% static 'cobranzas/css/historial_cobros.css' %}?v=20261229-2">
 <style>
 /* ── Modal edición ── */
@@ -123,7 +123,7 @@
     <div>
         <h1>Historial de <span>Cobros</span></h1>
         <p class="page-subtitle" id="subtituloHistorial">
-            {{ cobros|length }} cobro{{ cobros|length|pluralize }} registrado{{ cobros|length|pluralize }}
+            {{ pagina.paginator.count }} cobro{{ pagina.paginator.count|pluralize }} registrado{{ pagina.paginator.count|pluralize }}
         </p>
     </div>
     <div class="page-header-actions">
@@ -157,7 +157,12 @@
 {# ── RESUMEN (primero) ── #}
 {% if cobros %}
 <div class="hist-resumen-grid" id="histResumenGrid"
-     data-redondeo-recaudaciones="{{ redondeo_recaudaciones|unlocalize }}">
+     data-redondeo-recaudaciones="{{ redondeo_recaudaciones|unlocalize }}"
+     data-total-cantidad="{{ totales.cantidad }}"
+     data-total-boletas="{{ totales.boletas|unlocalize }}"
+     data-total-adicionales="{{ totales.adicionales|unlocalize }}"
+     data-total-redondeos="{{ totales.redondeos|unlocalize }}"
+     data-total-general="{{ totales.general|unlocalize }}">
     <div class="hist-resumen-card">
         <span class="hist-resumen-label" id="resumenLabelCobros">Total cobros</span>
         <strong class="hist-resumen-valor" id="resumenCobros">0</strong>
@@ -228,6 +233,8 @@
         </div>
     </div>
 </form>
+
+{% include 'core/_resumen_periodo.html' with resumen=resumen %}
 
 {% if cobros %}
 
@@ -369,6 +376,7 @@
         </tbody>
     </table>
 </div>
+{% include 'core/_paginacion.html' with pagina=pagina etiqueta='cobros' %}
 
 {% else %}
 <div class="cobro-estado-vacio" style="padding:4rem 1rem;">
@@ -701,8 +709,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const filasSel = [...document.querySelectorAll('.check-cobro:checked')]
             .map(c => c.closest('.hist-fila')).filter(Boolean);
         const modoSeleccion = filasSel.length > 0;
-        const filas  = modoSeleccion ? filasSel : [...document.querySelectorAll('.hist-fila')];
-        const t      = sumarFilas(filas);
+        const grid   = el('histResumenGrid').dataset;
+        // Sin selección: totales de todos los cobros filtrados (calculados en el
+        // servidor), no solo de las filas de esta página.
+        const t      = modoSeleccion ? sumarFilas(filasSel) : {
+            count:       parseInt(grid.totalCantidad || 0, 10),
+            boletas:     parseFloat(grid.totalBoletas || 0),
+            adicionales: parseFloat(grid.totalAdicionales || 0),
+            redondeos:   parseFloat(grid.totalRedondeos || 0),
+            general:     parseFloat(grid.totalGeneral || 0),
+        };
         const labels = modoSeleccion ? RESUMEN_LABELS.seleccion : RESUMEN_LABELS.todos;
 
         // Redondeo que quedó dentro de las facturas, detectado con el ticket de
@@ -865,9 +881,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 idsAEliminar.forEach(id => document.querySelector(`.hist-fila[data-id="${id}"]`)?.remove());
                 modalElim.hide();
                 actualizarBarra();
-                const n = document.querySelectorAll('.hist-fila').length;
-                const sub = el('subtituloHistorial');
-                if (sub) sub.textContent = `${n} cobro${n !== 1 ? 's' : ''} registrado${n !== 1 ? 's' : ''}`;
+                // Recarga para que los totales y las páginas queden al día.
+                setTimeout(() => location.reload(), 300);
             } else {
                 el('elimError').textContent = data.error || 'No se pudo eliminar.';
                 el('elimError').style.display = '';
@@ -1261,6 +1276,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 modalEditar.hide();
                 // Pequeño toast de éxito visual sin alert()
                 mostrarToastExito(`Cobro #${data.cobro_id} actualizado correctamente.`);
+                // Los totales de arriba son de todo el período: se recargan.
+                setTimeout(() => location.reload(), 1200);
             } else {
                 el('editError').textContent = data.error || 'No se pudo guardar.';
                 el('editError').style.display = '';

@@ -713,3 +713,31 @@ class UtilidadesTests(TestCase):
         self.assertEqual(Abonado(plan=plan, senal_dbm=D('-27')).nivel_senal(), 'regular')
         self.assertEqual(Abonado(plan=plan, senal_dbm=D('-30')).nivel_senal(), 'mala')
         self.assertEqual(Abonado(plan=Plan(tecnologia='inalambrico'), senal_dbm=D('-60')).nivel_senal(), 'buena')
+
+
+class PaginacionYPanelTests(Base):
+    def test_abonados_conserva_busqueda_hasta_la_ultima_pagina(self):
+        for _ in range(31):
+            self.crear_abonado()
+        r = self.client.get(reverse('internet:abonados'), {'q': 'Ana'})
+        self.assertContains(r, 'href="?q=Ana&page=2"')
+        self.assertContains(r, 'href="?q=Ana&page=3" title="Última página"')
+
+    def test_equipos_pagina_y_los_contadores_son_del_stock_total(self):
+        for i in range(16):
+            Equipo.objects.create(marca='Huawei', modelo='HG8145', numero_serie=f'S{i}')
+        Equipo.objects.create(marca='Otra', modelo='C6', numero_serie='X')
+        url = reverse('internet:equipos')
+        r = self.client.get(url, {'q': 'Huawei'})
+        self.assertContains(r, 'href="?q=Huawei&page=2"')
+        self.assertEqual(len(r.context['equipos']), 15)
+        # Los botones de estado muestran el stock de todos los equipos, no solo los buscados.
+        self.assertEqual(sum(n for _, _, n in r.context['estados_conteo']), 17)
+        r = self.client.get(url, {'q': 'Huawei', 'page': 2})
+        self.assertEqual(len(r.context['equipos']), 1)
+
+    def test_panel_muestra_seis_meses_de_altas(self):
+        self.crear_abonado(fecha_alta=timezone.localdate())
+        r = self.client.get(reverse('internet:index'))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([m['total'] for m in r.context['altas_meses']], [0, 0, 0, 0, 0, 1])

@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-1">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -14,7 +14,7 @@
     <div>
         <h1>Historial de <span>Depósitos</span></h1>
         <p class="page-subtitle" id="subtituloHistorial">
-            {{ depositos|length }} depósito{{ depositos|length|pluralize }} encontrado{{ depositos|length|pluralize }}
+            {{ pagina.paginator.count }} depósito{{ pagina.paginator.count|pluralize }} encontrado{{ pagina.paginator.count|pluralize }}
         </p>
     </div>
     <div class="page-header-actions">
@@ -52,6 +52,8 @@
     <button type="submit" class="btn-filtrar">Filtrar</button>
     <a href="{% url 'cobranzas:depositos_historial' %}" class="btn-volver">Limpiar</a>
 </form>
+
+{% include 'core/_resumen_periodo.html' with resumen=resumen %}
 
 {% if depositos %}
 <div class="caja-card" style="margin-bottom:1rem; padding:.8rem 1.2rem;">
@@ -257,6 +259,7 @@
         </tbody>
     </table>
 </div>
+{% include 'core/_paginacion.html' with pagina=pagina etiqueta='depósitos' %}
 
 {% else %}
 <div class="estado-vacio">
@@ -418,6 +421,6 @@ document.addEventListener('DOMContentLoaded', function () {
 <script>window.ticketDepositoUrl = "{% url 'cobranzas:depositos_ticket' %}";</script>
 <script src="{% static 'cobranzas/js/ticket_deposito.js' %}?v=20261229-2"></script>
 {% if user.is_staff or user.is_superuser %}
-<script src="{% static 'cobranzas/js/historial_eliminar.js' %}?v=20261229-2"></script>
+<script src="{% static 'cobranzas/js/historial_eliminar.js' %}?v=20261230-1"></script>
 {% endif %}
 {% endblock %}

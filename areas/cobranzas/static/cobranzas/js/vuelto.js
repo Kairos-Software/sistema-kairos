@@ -292,6 +292,7 @@
         });
 
         habilitarDrag(panel);
+        window.kairosPanelRedimensionable?.(panel, { clave: 'vp_tamano', anchoBase: 280, minAlto: 200 });
 
         const btnSidebar = document.getElementById('btnVuelto');
         if (btnSidebar) btnSidebar.addEventListener('click', toggle);

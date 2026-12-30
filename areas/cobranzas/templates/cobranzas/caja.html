@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-2">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -323,6 +323,14 @@
             </div>
             <div class="caja-retiros-form">
                 <div class="caja-field">
+                    <label class="caja-label" for="retiroOperador">Usuario / operador</label>
+                    <select id="retiroOperador" class="caja-input-text" title="Quién sacó o puso la plata">
+                        {% for op in operadores %}
+                        <option value="{{ op.id }}"{% if op.id == request.user.pk %} selected{% endif %}>{{ op.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="caja-field">
                     <label class="caja-label" id="movMotivoLabel">Motivo</label>
                     <input type="text" id="retiroMotivo" class="caja-input-text"
                            placeholder="Ej: Depósito banco, gasto limpieza..." maxlength="200">
@@ -342,6 +350,7 @@
                     </button>
                 </div>
             </div>
+            {{ operadores|json_script:"cajaOperadores" }}
             <div class="caja-retiros-divider"><span>Movimientos del turno</span></div>
             <div id="listaRetiros" class="caja-retiros-lista"></div>
         </div>
@@ -422,7 +431,7 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'cobranzas/js/caja.js' %}?v=20261229-2"></script>
+<script src="{% static 'cobranzas/js/caja.js' %}?v=20261230-1"></script>
 <script>
     window.cajaUrls = {
         estado:              "{% url 'cobranzas:caja_estado' %}",

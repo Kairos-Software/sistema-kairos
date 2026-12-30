@@ -23,6 +23,8 @@ from django.views import View
 
 from decimal import Decimal
 
+from core.paginacion import paginar
+from core.resumen import armar_resumen, pesos, serie_diaria
 from .validacion import (error_400, cargar_json, texto, entero, fecha_filtro, fecha_segura, parse_monto, DatoInvalido, lista_ids)
 from .models import (
     RecaudacionDiaria, DepositoBancario, AjusteSaldoFavor, ItemCobro, Cobro, PagoCobro,
@@ -105,6 +107,16 @@ def _pesos(valor) -> str:
     return f"{'-' if v < 0 else ''}${entero.replace(',', '.')},{dec}"
 
 
+def _rango_dia(campo, fecha):
+    """Filtro de un día local como rango de fecha-hora: equivale a campo__date=fecha
+    pero no convierte la fecha de cada fila de la tabla (es mucho más rápido)."""
+    from datetime import datetime, time, timedelta
+    tz = timezone.get_current_timezone()
+    inicio = timezone.make_aware(datetime.combine(fecha, time.min), tz)
+    fin = timezone.make_aware(datetime.combine(fecha + timedelta(days=1), time.min), tz)
+    return {f'{campo}__gte': inicio, f'{campo}__lt': fin}
+
+
 def _sistema_por_canal(entidad: str, fecha) -> dict:
     """
     Lo que el SISTEMA registró en cobros por el canal de esa entidad, para
@@ -147,7 +159,7 @@ def _sistema_por_canal(entidad: str, fecha) -> dict:
     items = list(
         ItemCobro.objects
         .filter(cobro__estado=Cobro.ESTADO_CERRADO, canal=canal,
-                cobro__fecha_cierre__date=fecha)
+                **_rango_dia('cobro__fecha_cierre', fecha))
         .values('cobro_id', 'monto_servicio', 'monto_adicional', 'monto_redondeo', 'cantidad')
     )
     if not items:
@@ -712,7 +724,7 @@ def _boletas_del_dia(entidad: str, fecha) -> list:
     items = list(
         ItemCobro.objects
         .filter(cobro__estado=Cobro.ESTADO_CERRADO, canal=canal,
-                cobro__fecha_cierre__date=fecha)
+                **_rango_dia('cobro__fecha_cierre', fecha))
         .select_related('servicio', 'cobro')
         .order_by('cobro__fecha_cierre', 'cobro_id', 'orden', 'pk')
     )
@@ -811,7 +823,7 @@ class BoletasCanalAjax(LoginRequiredMixin, View):
                 ItemCobro.objects.select_for_update(of=('self',))
                 .select_related('servicio', 'cobro')
                 .filter(pk__in=pedidas.keys(), canal=canal,
-                        cobro__estado=Cobro.ESTADO_CERRADO, cobro__fecha_cierre__date=fecha)
+                        cobro__estado=Cobro.ESTADO_CERRADO, **_rango_dia('cobro__fecha_cierre', fecha))
             }
             errores = []
             cambios = []
@@ -952,8 +964,14 @@ class HistorialRecaudacionesView(LoginRequiredMixin, View):
         total_rp_filtrado = _total_ent(RecaudacionDiaria.ENTIDAD_RAPIPAGO)
         total_wu_filtrado = _total_ent(RecaudacionDiaria.ENTIDAD_WESTERN_UNION)
 
+        pagina = paginar(request, qs)
+        resumen = armar_resumen([], serie_diaria(qs, 'fecha', 'monto', es_fecha_hora=False),
+                                'Recaudado por día')
+
         return render(request, 'cobranzas/historial_recaudaciones.html', {
-            'recaudaciones':      qs[:500],
+            'recaudaciones':      pagina,
+            'pagina':             pagina,
+            'resumen':            resumen,
             'desde':              desde,
             'hasta':              hasta,
             'entidad':            entidad,

@@ -170,6 +170,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (btnRegistrar) btnRegistrar.textContent = '+ Registrar retiro';
     }
 
+    // Usuarios que pueden figurar como operador (caja.html, json_script).
+    const OPERADORES = (() => {
+        try { return JSON.parse(document.getElementById('cajaOperadores')?.textContent || '[]'); } catch { return []; }
+    })();
+    function opcionesOperador(seleccionado) {
+        return OPERADORES.map(o =>
+            `<option value="${o.id}"${o.id === seleccionado ? ' selected' : ''}>${escAttr(o.nombre)}</option>`).join('');
+    }
+
     function renderizarRetiros() {
         const lista = document.getElementById('listaRetiros');
         const items = Object.values(retirosPorId);
@@ -186,6 +195,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             <button type="button" class="caja-tipo-btn caja-retiro-edit-tipo ${r.tipo !== 'ingreso' ? 'caja-tipo-btn-activo' : ''}" data-tipo="retiro">Retiro</button>
                             <button type="button" class="caja-tipo-btn caja-retiro-edit-tipo ${r.tipo === 'ingreso' ? 'caja-tipo-btn-activo' : ''}" data-tipo="ingreso">Ingreso</button>
                         </div>
+                        <select class="caja-input-text caja-retiro-edit-operador" aria-label="Usuario / operador">${opcionesOperador(r.operador_id)}</select>
                         <input type="text" class="caja-input-text caja-retiro-edit-motivo" value="${escAttr(r.motivo)}" maxlength="200" placeholder="Motivo">
                         <div class="caja-input-wrap caja-retiro-edit-monto-wrap">
                             <span class="caja-signo">$</span>
@@ -206,7 +216,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <span class="caja-mov-tipo-pill">${esIngreso ? 'Ingreso' : 'Retiro'}</span>
                 <div class="caja-retiro-info">
                     <span class="caja-retiro-motivo">${escAttr(r.motivo)}</span>
-                    <span class="caja-retiro-fecha">${r.fecha}</span>
+                    <span class="caja-retiro-fecha">${r.fecha}${r.operador ? ` · <i class="bi bi-person" aria-hidden="true"></i> ${escAttr(r.operador)}` : ''}</span>
                 </div>
                 <strong class="caja-retiro-monto">${esIngreso ? '+' : '−'}${fmt(r.monto)}</strong>
                 <button class="caja-retiro-editar" data-id="${r.id}" title="Editar" aria-label="Editar movimiento"><i class="bi bi-pencil" aria-hidden="true"></i></button>
@@ -225,9 +235,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!motivo) { errEl.textContent = 'El motivo es obligatorio.'; errEl.style.display = ''; return; }
         if (monto <= 0) { errEl.textContent = 'El monto debe ser mayor a cero.'; errEl.style.display = ''; return; }
 
-        const data = await ajax(URLS.retiro, { tipo: movTipoActual, motivo, monto });
+        const operador = document.getElementById('retiroOperador')?.value || '';
+        const data = await ajax(URLS.retiro, { tipo: movTipoActual, motivo, monto, operador });
         if (data.success) {
-            retirosPorId[data.retiro_id] = { id: data.retiro_id, tipo: data.tipo, motivo: data.motivo, monto: data.monto, fecha: data.fecha };
+            retirosPorId[data.retiro_id] = { id: data.retiro_id, tipo: data.tipo, motivo: data.motivo, monto: data.monto,
+                                             fecha: data.fecha, operador_id: data.operador_id, operador: data.operador };
             renderizarRetiros();
             document.getElementById('retiroMotivo').value = '';
             document.getElementById('retiroMonto').value  = '';
@@ -280,10 +292,12 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!motivo) { errEl.textContent = 'El motivo es obligatorio.'; errEl.style.display = ''; return; }
             if (monto <= 0) { errEl.textContent = 'El monto debe ser mayor a cero.'; errEl.style.display = ''; return; }
 
-            const data = await ajax(URLS.retiro, { id, tipo, motivo, monto }, 'PUT');
+            const operador = item.querySelector('.caja-retiro-edit-operador')?.value || '';
+            const data = await ajax(URLS.retiro, { id, tipo, motivo, monto, operador }, 'PUT');
             if (data.success) {
                 editandoId = null;
-                retirosPorId[id] = { id, tipo: data.tipo, motivo: data.motivo, monto: data.monto, fecha: data.fecha };
+                retirosPorId[id] = { id, tipo: data.tipo, motivo: data.motivo, monto: data.monto, fecha: data.fecha,
+                                     operador_id: data.operador_id, operador: data.operador };
                 renderizarRetiros();
                 turnoActual.total_retiros     = data.total_retiros;
                 turnoActual.total_ingresos    = data.total_ingresos;

@@ -118,13 +118,9 @@
                     getModal().hide();
                     if (checkTodos) checkTodos.checked = false;
                     actualizarBarra();
-                    /* Actualizar subtítulo */
-                    const n   = document.querySelectorAll('.hist-fila').length;
-                    const sub = document.getElementById('subtituloHistorial');
-                    if (sub) {
-                        const lbl = n === 1 ? LABEL_SINGULAR : LABEL_PLURAL;
-                        sub.textContent = `${n} ${lbl} encontrado${n !== 1 ? 's' : ''}`;
-                    }
+                    /* Los listados están paginados y los totales son de todo lo
+                       filtrado: se recarga para que cantidades y páginas queden al día. */
+                    setTimeout(() => location.reload(), 300);
                 } else {
                     elimError.textContent   = data.error || 'No se pudo eliminar.';
                     elimError.style.display = '';

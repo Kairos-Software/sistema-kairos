@@ -3,10 +3,11 @@ Piezas comunes de las vistas de Internet: control de permisos, render con
 los flags de permisos, paginación y respuestas JSON.
 """
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.core.paginator import Paginator
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views import View
+
+from core.paginacion import paginar as paginar_core
 
 from .permisos_internet import MENSAJES, PERM_VER, permisos_contexto, sin_permiso, tiene_permiso
 
@@ -55,10 +56,8 @@ class BusquedaInternet(VistaInternet):
 
 
 def paginar(request, qs, por_pagina=POR_PAGINA):
-    pagina = Paginator(qs, por_pagina).get_page(request.GET.get('page') or 1)
-    params = request.GET.copy()
-    params.pop('page', None)
-    return pagina, params.urlencode()
+    pagina = paginar_core(request, qs, por_pagina, opciones=(15, 30, 60))
+    return pagina, pagina.qs
 
 
 def ok(**extra):

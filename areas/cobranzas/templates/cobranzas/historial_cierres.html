@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-1">
 <link rel="stylesheet" href="{% static 'cobranzas/css/historial_cierres.css' %}?v=20261229-2">
 {% endblock %}
 
@@ -15,7 +15,7 @@
     <div>
         <h1>Historial de <span>Cierres Diarios</span></h1>
         <p class="page-subtitle" id="subtituloHistorial">
-            {{ cierres|length }} cierre{{ cierres|length|pluralize }} encontrado{{ cierres|length|pluralize }}
+            {{ pagina.paginator.count }} cierre{{ pagina.paginator.count|pluralize }} encontrado{{ pagina.paginator.count|pluralize }}
         </p>
     </div>
     <div class="page-header-actions">
@@ -71,6 +71,8 @@
         <a href="{% url 'cobranzas:historial_cierres' %}" class="btn-limpiar">Limpiar</a>
     </div>
 </form>
+
+{% include 'core/_resumen_periodo.html' with resumen=resumen %}
 
 {% if cierres %}
 <div class="tabla-scroll">
@@ -151,6 +153,7 @@
         </tbody>
     </table>
 </div>
+{% include 'core/_paginacion.html' with pagina=pagina etiqueta='cierres' %}
 {% else %}
 <div class="estado-vacio">
     <p>No se encontraron cierres diarios con esos filtros.</p>
@@ -195,6 +198,6 @@
 {% block extra_js %}
 {{ block.super }}
 {% if user.is_staff or user.is_superuser %}
-<script src="{% static 'cobranzas/js/historial_eliminar.js' %}?v=20261229-2"></script>
+<script src="{% static 'cobranzas/js/historial_eliminar.js' %}?v=20261230-1"></script>
 {% endif %}
 {% endblock %}

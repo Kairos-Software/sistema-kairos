@@ -107,7 +107,7 @@
     </table>
 </div>
 
-{% include 'internet/_paginacion.html' with pagina=abonados %}
+{% include 'internet/_paginacion.html' with pagina=abonados etiqueta='abonados' %}
 
 {% if puede_abonados %}
 <a href="{% url 'internet:abonado_nuevo' %}" class="fab-net" aria-label="Nuevo abonado">

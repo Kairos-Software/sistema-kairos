@@ -6,7 +6,7 @@ retiros y cierre diario.
 import json
 import csv
 from decimal import Decimal
-from datetime import date
+from datetime import date, timedelta
 
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, get_object_or_404
@@ -14,9 +14,12 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views import View
 from django.utils import timezone
 from django.db import IntegrityError, transaction
-from django.db.models import F, Sum, Q, Value, DecimalField, Subquery, OuterRef
+from django.db.models import Count, F, Sum, Q, Value, DecimalField, Subquery, OuterRef
 from django.db.models.functions import Coalesce
 
+from core.models import Usuario
+from core.paginacion import paginar
+from core.resumen import armar_resumen, pesos, serie_diaria
 from .validacion import (cargar_json, texto, entero, fecha_filtro, numero_filtro, parse_monto, DatoInvalido, controlar_largo, error_400, lista_ids)
 from .models import Turno, RetiroCaja, Cobro, PagoCobro, CierreDiario, ItemCobro
 from .permisos_cobranzas import (
@@ -96,16 +99,18 @@ def _resumen_turno(turno):
             'tipo':   r.tipo,
             'motivo': r.motivo,
             'monto':  float(r.monto),
-            'fecha':  r.fecha.strftime('%d/%m/%Y %H:%M'),
+            'fecha':  timezone.localtime(r.fecha).strftime('%d/%m/%Y %H:%M'),
+            'operador_id': r.operador_efectivo.pk if r.operador_efectivo else None,
+            'operador':    r.operador_nombre,
         }
-        for r in turno.retiros.filter(activo=True).order_by('fecha')
+        for r in turno.retiros.filter(activo=True).select_related('operador', 'registrado_por').order_by('fecha')
     ]
     return {
         'id':                   turno.pk,
         'numero':               turno.numero,
         'estado':               turno.estado,
         'cajero':               str(turno.cajero),
-        'fecha_apertura':       turno.fecha_apertura.strftime('%d/%m/%Y %H:%M'),
+        'fecha_apertura':       timezone.localtime(turno.fecha_apertura).strftime('%d/%m/%Y %H:%M'),
         'monto_inicial':        float(turno.monto_inicial),
         'total_efectivo':       tot_efe,
         'total_transferencia':  float(turno.total_transferencia()),
@@ -136,6 +141,7 @@ class CajaView(LoginRequiredMixin, View):
         turno_abierto = get_turno_abierto()
         return render(request, 'cobranzas/caja.html', {
             'turno_abierto': turno_abierto,
+            'operadores': [{'id': u.pk, 'nombre': u.get_full_name() or u.username} for u in operadores_caja()],
         })
 
 
@@ -347,6 +353,23 @@ class ReabrirTurnoAjax(LoginRequiredMixin, View):
 # AJAX: registrar movimiento de caja (retiro o ingreso)
 # ─────────────────────────────────────────────────────────────
 
+def operadores_caja():
+    """Usuarios que pueden figurar como operador de un movimiento de caja."""
+    return Usuario.objects.filter(is_active=True).order_by('first_name', 'last_name', 'username')
+
+
+def _operador_elegido(data, usuario):
+    """Operador elegido en el formulario; si no se eligió, el usuario que registra."""
+    valor = data.get('operador')
+    if valor in (None, ''):
+        return usuario
+    pk = entero(valor)
+    operador = Usuario.objects.filter(pk=pk, is_active=True).first() if pk else None
+    if operador is None:
+        raise DatoInvalido('El usuario / operador elegido no existe o está inactivo.')
+    return operador
+
+
 class RetiroCajaAjax(LoginRequiredMixin, View):
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated and request.method in ('POST', 'PUT', 'DELETE'):
@@ -378,6 +401,7 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
 
         try:
             monto = parse_monto(data.get('monto'), 'Monto', estricto_positivo=True)
+            operador = _operador_elegido(data, request.user)
         except DatoInvalido as e:
             return error_400(e)
 
@@ -393,6 +417,7 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
                 motivo=motivo,
                 monto=monto,
                 registrado_por=request.user,
+                operador=operador,
             )
 
         return JsonResponse({
@@ -401,7 +426,9 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
             'tipo':              retiro.tipo,
             'monto':             float(retiro.monto),
             'motivo':            retiro.motivo,
-            'fecha':             retiro.fecha.strftime('%d/%m/%Y %H:%M'),
+            'operador_id':       operador.pk,
+            'operador':          retiro.operador_nombre,
+            'fecha':             timezone.localtime(retiro.fecha).strftime('%d/%m/%Y %H:%M'),
             'efectivo_esperado': float(turno.efectivo_esperado()),
             'total_retiros':     float(turno.total_retiros()),
             'total_ingresos':    float(turno.total_ingresos()),
@@ -435,9 +462,16 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
             return error_400(e)
 
         retiro = get_object_or_404(RetiroCaja, pk=entero(data.get('id')) or 0, turno=turno, activo=True)
-        retiro.tipo   = tipo
-        retiro.motivo = motivo
-        retiro.monto  = monto
+        try:
+            # Si no se manda operador, se mantiene el que tenía.
+            operador = (_operador_elegido(data, request.user) if data.get('operador') not in (None, '')
+                        else retiro.operador_efectivo)
+        except DatoInvalido as e:
+            return error_400(e)
+        retiro.tipo     = tipo
+        retiro.motivo   = motivo
+        retiro.monto    = monto
+        retiro.operador = operador
         retiro.save()
 
         return JsonResponse({
@@ -446,7 +480,9 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
             'tipo':              retiro.tipo,
             'monto':             float(retiro.monto),
             'motivo':            retiro.motivo,
-            'fecha':             retiro.fecha.strftime('%d/%m/%Y %H:%M'),
+            'operador_id':       retiro.operador_efectivo.pk if retiro.operador_efectivo else None,
+            'operador':          retiro.operador_nombre,
+            'fecha':             timezone.localtime(retiro.fecha).strftime('%d/%m/%Y %H:%M'),
             'efectivo_esperado': float(turno.efectivo_esperado()),
             'total_retiros':     float(turno.total_retiros()),
             'total_ingresos':    float(turno.total_ingresos()),
@@ -602,7 +638,7 @@ class PrevisualizarCierreDiarioAjax(LoginRequiredMixin, View):
             resumen_turnos.append({
                 'numero':      t.numero,
                 'cajero':      str(t.cajero),
-                'fecha':       t.fecha_apertura.strftime('%d/%m/%Y'),
+                'fecha':       timezone.localtime(t.fecha_apertura).strftime('%d/%m/%Y'),
                 'monto_inicial': float(t.monto_inicial),
                 'tot_gral':    float(t.total_general()),
                 'ef_esperado': esp,
@@ -768,7 +804,7 @@ class EjecutarCierreDiarioAjax(LoginRequiredMixin, View):
             'total_redondeos':   float(cierre.total_redondeos),
             'efectivo_fisico':   float(cierre.efectivo_fisico),
             'diferencia_caja':   float(cierre.diferencia_caja),
-            'fecha':             cierre.fecha.strftime('%d/%m/%Y %H:%M'),
+            'fecha':             timezone.localtime(cierre.fecha).strftime('%d/%m/%Y %H:%M'),
         })
 
 
@@ -874,6 +910,28 @@ class HistorialTurnosView(LoginRequiredMixin, View):
             total_wu=Coalesce(subq_wu, Value(0, output_field=DecimalField())),
             total_otro=Coalesce(subq_otro, Value(0, output_field=DecimalField())),
         )
+        # Retiros / ingresos / extracciones también por subconsulta: la tabla los
+        # mostraba con métodos del modelo (≈7 consultas por fila).
+        def _subq_mov(tipo):
+            return Subquery(
+                RetiroCaja.objects.filter(turno=OuterRef('pk'), activo=True, tipo=tipo)
+                .values('turno').annotate(s=Sum('monto')).values('s')[:1]
+            )
+        subq_ext = Subquery(
+            ItemCobro.objects.filter(
+                cobro__turno=OuterRef('pk'), cobro__estado=Cobro.ESTADO_CERRADO,
+                servicio__familia__iexact='EX',
+            ).values('cobro__turno').annotate(s=Sum('monto_servicio')).values('s')[:1]
+        )
+        cero = Value(0, output_field=DecimalField())
+        qs = qs.annotate(
+            total_ret=Coalesce(_subq_mov(RetiroCaja.TIPO_RETIRO), cero),
+            total_ing=Coalesce(_subq_mov(RetiroCaja.TIPO_INGRESO), cero),
+            total_ext=Coalesce(subq_ext, cero),
+        ).annotate(
+            total_gral=F('total_efe') + F('total_tra') + F('total_deb') + F('total_cre') + F('total_qr'),
+            total_otros_medios=F('total_tra') + F('total_deb') + F('total_cre') + F('total_qr'),
+        )
 
         # Filtrar por métodos: si se seleccionaron, el turno debe tener algún monto > 0 en esos métodos
         if metodos:
@@ -910,18 +968,40 @@ class HistorialTurnosView(LoginRequiredMixin, View):
         if order_by in ('numero', 'fecha_apertura', 'fecha_cierre', 'estado', 'monto_inicial'):
             qs = qs.order_by(order_by)
         elif order_by == 'total_general':
-            qs = qs.annotate(
-                total_general_orden=F('total_efe') + F('total_tra') + F('total_deb')
-                + F('total_cre') + F('total_qr')
-            ).order_by('total_general_orden')
+            qs = qs.order_by('total_gral')
         else:
             qs = qs.order_by('-fecha_apertura')
 
-        # Limitar a últimos 500 para performance
-        turnos = qs[:500]
+        # Se pagina sobre los ids (las subconsultas de totales solo se calculan
+        # para filtrar u ordenar) y después se traen con sus totales únicamente
+        # los turnos de la página.
+        pagina = paginar(request, qs.values_list('pk', flat=True))
+        ids = list(pagina.object_list)
+        por_id = {t.pk: t for t in qs.order_by().filter(pk__in=ids)}
+        pagina.object_list = [por_id[i] for i in ids if i in por_id]
+
+        # Resumen del período filtrado (todos los turnos, no solo la página).
+        pagos = PagoCobro.objects.filter(cobro__estado=Cobro.ESTADO_CERRADO,
+                                         cobro__turno__in=qs.order_by().values('pk'))
+        tot = pagos.aggregate(total=Sum('monto'), efectivo=Sum('monto', filter=Q(metodo=PagoCobro.METODO_EFECTIVO)))
+        dif = qs.order_by().aggregate(sob=Sum('diferencia', filter=Q(diferencia__gt=0)),
+                                      fal=Sum('diferencia', filter=Q(diferencia__lt=0)))
+        cantidad = pagina.paginator.count
+        resumen = armar_resumen(
+            [('Turnos', cantidad),
+             ('Total cobrado', pesos(tot['total'])),
+             ('En efectivo', pesos(tot['efectivo'])),
+             ('Promedio por turno', pesos((tot['total'] or 0) / cantidad if cantidad else 0)),
+             ('Sobrantes', pesos(dif['sob'])),
+             ('Faltantes', pesos(dif['fal']))],
+            serie_diaria(pagos, 'cobro__fecha_cierre', 'monto'),
+            'Total cobrado por día',
+        ) if cantidad else None
 
         return render(request, 'cobranzas/historial_turnos.html', {
-            'turnos': turnos,
+            'turnos': pagina,
+            'pagina': pagina,
+            'resumen': resumen,
             'desde':  desde,
             'hasta':  hasta,
             'estado': estado,
@@ -1062,8 +1142,8 @@ def export_turnos_csv(request):
         writer.writerow([
             t.numero,
             str(t.cajero),
-            t.fecha_apertura.strftime('%Y-%m-%d %H:%M:%S'),
-            t.fecha_cierre.strftime('%Y-%m-%d %H:%M:%S') if t.fecha_cierre else '',
+            timezone.localtime(t.fecha_apertura).strftime('%Y-%m-%d %H:%M:%S'),
+            timezone.localtime(t.fecha_cierre).strftime('%Y-%m-%d %H:%M:%S') if t.fecha_cierre else '',
             t.get_estado_display(),
             float(t.monto_inicial),
             float(getattr(t, 'total_efe', 0)),
@@ -1110,11 +1190,29 @@ def _filtros_movimientos(GET):
         'estado':    GET.get('estado', '').strip(),     # '', 'activo', 'anulado'
         'turno':     GET.get('turno', '').strip(),      # número de turno
         'usuario':   GET.get('usuario', '').strip(),    # registrado_por username
+        'operador':  GET.get('operador', '').strip(),   # id del usuario / operador
+        'mes':       GET.get('mes', '').strip(),        # AAAA-MM (desde ese mes)
+        'mes_hasta': GET.get('mes_hasta', '').strip(),  # AAAA-MM (hasta ese mes)
+        'anio':      GET.get('anio', '').strip(),       # AAAA
         'motivo':    GET.get('motivo', '').strip(),
         'monto_min': GET.get('monto_min', '').strip(),
         'monto_max': GET.get('monto_max', '').strip(),
         'order_by':  GET.get('order_by', '-fecha').strip(),
     }
+
+
+def _mes(valor):
+    """'2026-03' → date(2026, 3, 1); cualquier otra cosa → None."""
+    try:
+        anio, mes = (int(x) for x in (valor or '').split('-')[:2])
+        return date(anio, mes, 1) if 2000 <= anio <= 2100 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _fin_de_mes(d):
+    siguiente = date(d.year + (d.month == 12), d.month % 12 + 1, 1)
+    return siguiente - timedelta(days=1)
 
 
 def _qs_movimientos(f):
@@ -1138,6 +1236,22 @@ def _qs_movimientos(f):
 
     if f['usuario']:
         qs = qs.filter(registrado_por__username__icontains=f['usuario'])
+    operador = entero(f['operador'])
+    if operador:
+        # Los movimientos viejos sin operador cuentan para quien los registró.
+        qs = qs.filter(Q(operador_id=operador) | Q(operador__isnull=True, registrado_por_id=operador))
+
+    # Período por meses: "mes" solo = ese mes; "mes" y "mes_hasta" = de un mes a otro.
+    mes_desde, mes_hasta = _mes(f['mes']), _mes(f['mes_hasta'])
+    if mes_desde and not mes_hasta:
+        mes_hasta = mes_desde
+    if mes_desde:
+        qs = qs.filter(fecha__date__gte=mes_desde)
+    if mes_hasta:
+        qs = qs.filter(fecha__date__lte=_fin_de_mes(mes_hasta))
+    anio = entero(f['anio'])
+    if anio and 2000 <= anio <= 2100:
+        qs = qs.filter(fecha__year=anio)
     if f['motivo']:
         qs = qs.filter(motivo__icontains=f['motivo'])
 
@@ -1168,13 +1282,34 @@ class HistorialMovimientosView(LoginRequiredMixin, View):
         total_movimientos = qs.count()
         anulados = qs.filter(activo=False).count()
 
-        movimientos = qs.select_related(
-            'turno', 'turno__cajero', 'turno__cierre_diario', 'registrado_por'
-        )[:500]
+        pagina = paginar(request, qs.select_related(
+            'turno', 'turno__cajero', 'turno__cierre_diario', 'registrado_por', 'operador'
+        ))
+
+        # Totales por usuario / operador del período filtrado.
+        operadores = list(operadores_caja())
+        nombres = {u.pk: (u.get_full_name() or u.username) for u in operadores}
+        por_operador = []
+        filas = (qs.filter(activo=True).order_by()
+                 .annotate(op=Coalesce('operador', 'registrado_por'))
+                 .values('op')
+                 .annotate(cant=Count('id'),
+                           retiros=Sum('monto', filter=Q(tipo=RetiroCaja.TIPO_RETIRO)),
+                           ingresos=Sum('monto', filter=Q(tipo=RetiroCaja.TIPO_INGRESO))))
+        for fila in filas:
+            nombre = nombres.get(fila['op'])
+            if nombre is None and fila['op']:
+                u = Usuario.objects.filter(pk=fila['op']).first()
+                nombre = (u.get_full_name() or u.username) if u else None
+            por_operador.append({'id': fila['op'], 'nombre': nombre or 'Sin usuario', 'cant': fila['cant'],
+                                 'retiros': fila['retiros'] or 0, 'ingresos': fila['ingresos'] or 0})
+        por_operador.sort(key=lambda x: -(x['retiros'] + x['ingresos']))
+        anios = [d.year for d in RetiroCaja.objects.dates('fecha', 'year', order='DESC')]
 
         ctx = dict(f)
         ctx.update({
-            'movimientos':        movimientos,
+            'movimientos':        pagina,
+            'pagina':             pagina,
             'tot_retiros':        tot_ret,
             'tot_ingresos':       tot_ing,
             'neto':               tot_ing - tot_ret,
@@ -1182,8 +1317,29 @@ class HistorialMovimientosView(LoginRequiredMixin, View):
             'anulados':           anulados,
             'TIPO_RETIRO':        RetiroCaja.TIPO_RETIRO,
             'TIPO_INGRESO':       RetiroCaja.TIPO_INGRESO,
+            'operadores':         operadores,
+            'operador_id':        entero(f['operador']),
+            'por_operador':       por_operador,
+            'anios':              anios,
+            'atajos_periodo':     _atajos_periodo(),
         })
         return render(request, 'cobranzas/historial_movimientos.html', ctx)
+
+
+def _atajos_periodo():
+    """Botones rápidos: este mes, mes anterior, últimos 3 meses, este año."""
+    hoy = timezone.localdate()
+    este = date(hoy.year, hoy.month, 1)
+    anterior = (este - timedelta(days=1)).replace(day=1)
+    hace3 = este
+    for _ in range(2):
+        hace3 = (hace3 - timedelta(days=1)).replace(day=1)
+    return [
+        ('Este mes', f'mes={este:%Y-%m}'),
+        ('Mes anterior', f'mes={anterior:%Y-%m}'),
+        ('Últimos 3 meses', f'mes={hace3:%Y-%m}&mes_hasta={este:%Y-%m}'),
+        ('Este año', f'anio={hoy.year}'),
+    ]
 
 
 def export_movimientos_csv(request):
@@ -1193,21 +1349,22 @@ def export_movimientos_csv(request):
 
     f = _filtros_movimientos(request.GET)
     qs = _qs_movimientos(f).select_related(
-        'turno', 'turno__cajero', 'turno__cierre_diario', 'registrado_por'
+        'turno', 'turno__cajero', 'turno__cierre_diario', 'registrado_por', 'operador'
     )
 
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="movimientos_caja.csv"'
     writer = csv.writer(response, delimiter=';')
     writer.writerow([
-        'ID', 'Fecha', 'Tipo', 'Motivo', 'Monto', 'Turno',
+        'ID', 'Fecha', 'Tipo', 'Usuario / operador', 'Motivo', 'Monto', 'Turno',
         'Cajero del turno', 'Registrado por', 'Cierre diario', 'Estado',
     ])
     for r in qs:
         writer.writerow([
             r.pk,
-            r.fecha.strftime('%Y-%m-%d %H:%M:%S'),
+            timezone.localtime(r.fecha).strftime('%Y-%m-%d %H:%M:%S'),
             r.get_tipo_display(),
+            r.operador_nombre,
             r.motivo,
             float(r.monto),
             r.turno.numero if r.turno_id else '',
@@ -1285,10 +1442,21 @@ class HistorialCierresDiariosView(LoginRequiredMixin, View):
                     q_metodos |= Q(total_qr__gt=0)
             qs = qs.filter(q_metodos)
 
-        qs = qs.order_by('-fecha')
+        qs = qs.order_by('-fecha', '-pk')
+        pagina = paginar(request, qs)
+        tot = qs.aggregate(total=Sum('total_general'), dif=Sum('diferencia_caja'))
+        resumen = armar_resumen(
+            [('Cierres', pagina.paginator.count),
+             ('Total general', pesos(tot['total'])),
+             ('Diferencia acumulada', pesos(tot['dif']))],
+            serie_diaria(qs, 'fecha', 'total_general'),
+            'Total general por cierre (por día)',
+        ) if pagina.paginator.count else None
 
         return render(request, 'cobranzas/historial_cierres.html', {
-            'cierres': qs[:200],
+            'cierres': pagina,
+            'pagina': pagina,
+            'resumen': resumen,
             'desde': desde,
             'hasta': hasta,
             'diferencia': diferencia,
