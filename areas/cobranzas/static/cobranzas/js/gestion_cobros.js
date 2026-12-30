@@ -751,10 +751,83 @@ const carritoContenido = document.getElementById('carritoContenido');
 const listaItems       = document.getElementById('listaItems');
 const cobroLayout      = document.getElementById('cobroLayout');
 
+// ── Quitar una boleta (con "Deshacer") o cancelar todas ──────────────────
+// Nada de esto toca la caja: el cobro recién se guarda al confirmarlo.
+let ultimaQuitada = null;
+function avisoDeshacer(texto, alDeshacer) {
+    let t = document.getElementById('cobroAvisoDeshacer');
+    if (!t) {
+        t = document.createElement('div');
+        t.id = 'cobroAvisoDeshacer';
+        t.className = 'cobro-aviso-deshacer';
+        t.setAttribute('role', 'status');
+        document.body.appendChild(t);
+    }
+    t.innerHTML = `<span></span><button type="button">Deshacer</button>`;
+    t.querySelector('span').textContent = texto;
+    t.querySelector('button').onclick = () => { alDeshacer(); t.hidden = true; };
+    t.hidden = false;
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.hidden = true; }, 7000);
+}
+
+function quitarBoleta(iid) {
+    const idx = estado.items.findIndex(i => i._id === iid);
+    if (idx < 0) return;
+    const [quitada] = estado.items.splice(idx, 1);
+    ultimaQuitada = { item: quitada, idx };
+    renderCarrito();
+    actualizarBalance();
+    avisoDeshacer(`Se quitó la boleta ${quitada.codigo}.`, () => {
+        if (!ultimaQuitada) return;
+        estado.items.splice(Math.min(ultimaQuitada.idx, estado.items.length), 0, ultimaQuitada.item);
+        ultimaQuitada = null;
+        renderCarrito();
+        actualizarBalance();
+    });
+}
+
+(function () {
+    const btn = document.getElementById('btnCancelarTodo');
+    const conf = document.getElementById('cancelarTodoConfirmar');
+    if (!btn || !conf) return;
+    const cerrar = () => { conf.hidden = true; btn.hidden = false; };
+    btn.addEventListener('click', () => {
+        const n = estado.items.length;
+        document.getElementById('cancelarTodoTexto').textContent =
+            `¿Quitar ${n === 1 ? 'la boleta cargada' : `las ${n} boletas cargadas`}?`;
+        btn.hidden = true;
+        conf.hidden = false;
+        document.getElementById('btnCancelarTodoNo').focus();
+    });
+    document.getElementById('btnCancelarTodoNo').addEventListener('click', cerrar);
+    document.getElementById('btnCancelarTodoSi').addEventListener('click', () => {
+        const copia = estado.items.slice();
+        const pagos = estado.pagos.map(p => ({ ...p }));
+        cerrar();
+        estado.items = [];
+        ultimaQuitada = null;
+        renderCarrito();
+        estado.pagos = [];
+        renderPagos();
+        agregarFilaPago('efectivo', 0);
+        actualizarBalance();
+        avisoDeshacer(`Se quitaron ${copia.length === 1 ? 'la boleta' : `las ${copia.length} boletas`} del cobro.`, () => {
+            estado.items = copia;
+            estado.pagos = pagos;
+            renderCarrito();
+            renderPagos();
+            actualizarBalance();
+        });
+    });
+})();
+
 function renderCarrito() {
     // Cambiaron las boletas: el redondeo anterior ya no vale.
     quitarRedondeo();
     const hay = estado.items.length > 0;
+    const wrapCancelar = document.getElementById('cancelarTodoWrap');
+    if (wrapCancelar) wrapCancelar.hidden = !hay;
     cobroLayout.classList.toggle('cobro-layout--vacio', !hay);
     carritoVacio.style.display     = hay ? 'none' : '';
     carritoContenido.style.display = hay ? ''     : 'none';
@@ -779,7 +852,7 @@ function renderCarrito() {
                 <span class="codigo-badge">${esc(item.codigo)}</span>
                 <span class="cobro-item-canal cobro-canal-${item.canal}">${CANALES[item.canal]}</span>
                 ${cantidadCtrl}
-                <button class="cobro-item-remove" data-iid="${item._id}" title="Quitar boleta" aria-label="Quitar boleta"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                <button type="button" class="cobro-item-remove" data-iid="${item._id}" title="Quitar esta boleta del cobro" aria-label="Quitar boleta ${esc(item.codigo)}"><i class="bi bi-trash3" aria-hidden="true"></i><span>Quitar</span></button>
             </div>
             <div class="cobro-item-desc">${esc(item.descripcion)}</div>
             <div class="cobro-item-montos">
@@ -812,11 +885,7 @@ function renderCarrito() {
     }).join('');
 
     listaItems.querySelectorAll('.cobro-item-remove').forEach(btn => {
-        btn.addEventListener('click', () => {
-            estado.items = estado.items.filter(i => i._id !== parseInt(btn.dataset.iid));
-            renderCarrito();
-            actualizarBalance();
-        });
+        btn.addEventListener('click', () => quitarBoleta(parseInt(btn.dataset.iid)));
     });
 
     // Factura y adicional editables — para poder redondear el total a mano

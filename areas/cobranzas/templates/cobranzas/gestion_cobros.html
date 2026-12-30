@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/gestion_cobros.css' %}?v=20261230-3">
+<link rel="stylesheet" href="{% static 'cobranzas/css/gestion_cobros.css' %}?v=20261230-5">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -330,6 +330,17 @@
                 </svg>
                 Boletas cargadas
                 <span class="cobro-badge-count" id="badgeCount">0</span>
+                <span class="cobro-cancelar-todo" id="cancelarTodoWrap">
+                    <button type="button" class="cobro-btn-cancelar-todo" id="btnCancelarTodo"
+                            title="Quitar todas las boletas de este cobro (todavía no se guardó nada)">
+                        <i class="bi bi-trash3" aria-hidden="true"></i> Cancelar todas
+                    </button>
+                    <span class="cobro-cancelar-confirmar" id="cancelarTodoConfirmar" hidden>
+                        <span id="cancelarTodoTexto">¿Quitar todas?</span>
+                        <button type="button" class="cobro-btn-si" id="btnCancelarTodoSi">Sí, quitar</button>
+                        <button type="button" class="cobro-btn-no" id="btnCancelarTodoNo">No</button>
+                    </span>
+                </span>
                 <button type="button" class="cobro-btn-sin-adicional" id="btnToggleAdicional"
                         title="Activalo si esta operación es para alguien a quien no le querés cobrar el adicional (familiar, conocido, etc.)">
                     <svg viewBox="0 0 16 16" fill="none" width="12" height="12">
@@ -520,7 +531,7 @@
 {% block extra_js %}
 {{ block.super }}
 {{ operadores|json_script:"cobroOperadores" }}
-<script src="{% static 'cobranzas/js/gestion_cobros.js' %}?v=20261230-2"></script>
+<script src="{% static 'cobranzas/js/gestion_cobros.js' %}?v=20261230-3"></script>
 <script>
     window.cobroBuscarUrl    = "{% url 'cobranzas:cobro_buscar_servicio' %}";
     window.cobroConfirmarUrl = "{% url 'cobranzas:cobro_confirmar' %}";

@@ -1713,3 +1713,15 @@ class CobroAtrasadoTests(TestCase):
         r = self.client.get(reverse('cobranzas:gestion_cobros'))
         self.assertEqual([t['numero'] for t in r.context['turnos_atrasados']], [self.viejo.numero])
         self.assertContains(r, 'id="atrasadoTurno"')
+
+
+class QuitarBoletasTests(TestCase):
+    def test_nuevo_cobro_tiene_quitar_y_cancelar_todas(self):
+        self.client.force_login(Usuario.objects.create_superuser('qb_admin', 'qb@test.local', 'x'))
+        r = self.client.get(reverse('cobranzas:gestion_cobros'))
+        self.assertContains(r, 'id="btnCancelarTodo"')
+        self.assertContains(r, 'id="btnCancelarTodoSi"')
+        from django.contrib.staticfiles import finders
+        js = Path(finders.find('cobranzas/js/gestion_cobros.js')).read_text(encoding='utf-8')
+        self.assertIn('function quitarBoleta', js)
+        self.assertIn('Deshacer', js)
