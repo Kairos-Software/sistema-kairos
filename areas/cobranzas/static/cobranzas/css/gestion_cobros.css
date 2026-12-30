@@ -1516,3 +1516,13 @@
 /* "A cuenta del operador": el selector de operario baja de renglón si no entra. */
 .cobro-pago-row { flex-wrap: wrap; }
 .cobro-pago-row .cobro-pago-operador { flex: 1 1 170px; min-width: 150px; }
+
+/* Cobro de otro día cargado en su turno ya cerrado. */
+.cobro-atrasado { margin: .2rem 0 .7rem; padding: .55rem .75rem; border: 1px dashed light-dark(#cbd2dc, var(--osc-borde)); border-radius: 10px; font-size: .82rem; }
+.cobro-atrasado summary { cursor: pointer; font-weight: 700; color: light-dark(#4b5563, var(--osc-txt-2)); }
+.cobro-atrasado.is-activo { border-style: solid; border-color: #d97706; background: light-dark(#fffbeb, #2b2210); }
+.cobro-atrasado-ayuda { margin: .5rem 0; color: light-dark(#666, var(--osc-txt-3)); line-height: 1.45; }
+.cobro-atrasado-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: .6rem; }
+.cobro-atrasado-campos label { display: flex; flex-direction: column; gap: .25rem; font-weight: 700; font-size: .75rem; }
+.cobro-atrasado-campos .cobro-select { width: 100%; min-width: 0; }
+.cobro-exito-atrasado { margin: .4rem 0 0; padding: .45rem .7rem; border-radius: 8px; font-size: .8rem; background: light-dark(#fffbeb, #2b2210); color: light-dark(#92400e, #f5c36b); }

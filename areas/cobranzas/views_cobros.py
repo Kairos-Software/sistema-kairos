@@ -424,6 +424,14 @@ class GestionCobrosView(LoginRequiredMixin, View):
             'turno_abierto': turno,
             # Para "A cuenta del operador" (boleta personal que se descuenta del sueldo).
             'operadores': [{'id': u.pk, 'nombre': u.get_full_name() or u.username} for u in operadores_caja()],
+            # Cobro atrasado en un turno cerrado (solo administradores).
+            'turnos_atrasados': [{
+                'id': t.pk, 'numero': t.numero, 'cajero': str(t.cajero or '—'),
+                'desde': timezone.localtime(t.fecha_apertura).strftime('%Y-%m-%dT%H:%M'),
+                'hasta': timezone.localtime(t.fecha_cierre).strftime('%Y-%m-%dT%H:%M'),
+                'texto': f'#{t.numero} · {timezone.localtime(t.fecha_apertura):%d/%m %H:%M} a '
+                         f'{timezone.localtime(t.fecha_cierre):%H:%M} · {t.cajero or "—"}',
+            } for t in turnos_para_cobro_atrasado()] if (request.user.is_superuser or request.user.is_staff) else [],
         })
 
 
@@ -538,6 +546,11 @@ class ConfirmarCobroAjax(LoginRequiredMixin, View):
         # Clave que genera el navegador para este cobro (ver Cobro.clave_idempotencia).
         clave = texto(data.get('clave'))[:64] or None
 
+        # Cobro atrasado: una boleta de un día anterior que no se cargó, en su
+        # turno ya cerrado (ver _cobro_atrasado).
+        if data.get('turno_atrasado') not in (None, ''):
+            return _cobro_atrasado(request, data, items, pagos, observaciones, clave)
+
         with transaction.atomic():
             # El turno se bloquea mientras se registra el cobro: dos cobros
             # simultáneos (ej. dos extracciones) no pueden pasar los dos el
@@ -600,6 +613,90 @@ class ConfirmarCobroAjax(LoginRequiredMixin, View):
             recalcular_redondeo_recaudaciones([timezone.localtime(cobro.fecha_cierre).date()])
 
         return _respuesta_cobro(cobro, monto_cg)
+
+
+def turnos_para_cobro_atrasado():
+    """Turnos cerrados que todavía pueden recibir un cobro atrasado: los que no
+    entraron en un cierre diario (ese cierre es definitivo)."""
+    return (Turno.objects.filter(estado=Turno.ESTADO_CERRADO, cierre_diario__isnull=True)
+            .exclude(efectivo_declarado__isnull=True).select_related('cajero').order_by('-numero')[:15])
+
+
+def _cobro_atrasado(request, data, items, pagos, observaciones, clave):
+    """
+    Registra un cobro que se hizo un día anterior y no se cargó, dentro de SU
+    turno ya cerrado y con su fecha y hora reales. Así la boleta cuenta para la
+    recaudación de ese día (el ticket de la entidad coincide) y el efectivo va
+    a la caja de ese turno, no a la de hoy. El turno recalcula su efectivo
+    esperado y su diferencia con lo que se contó al cerrar.
+
+    Solo para administradores, solo en turnos que no entraron en un cierre
+    diario y sin extracciones (sacan efectivo de una caja que ya se contó).
+    """
+    from .views_caja import resincronizar_turno_cerrado
+    from .views_recaudaciones import recalcular_redondeo_recaudaciones
+    if not (request.user.is_superuser or request.user.is_staff):
+        return JsonResponse({'error': 'Solo un administrador puede cargar un cobro en un turno ya cerrado.'},
+                            status=403)
+    try:
+        turno_id = int(data.get('turno_atrasado'))
+    except (TypeError, ValueError):
+        return JsonResponse({'error': 'Turno inválido.'}, status=400)
+    fecha = parse_datetime(str(data.get('fecha_atrasado') or '').strip()) if data.get('fecha_atrasado') else None
+    if fecha is None:
+        return JsonResponse({'error': 'Indicá la fecha y hora en que se hizo el cobro.'}, status=400)
+    if timezone.is_naive(fecha):
+        fecha = timezone.make_aware(fecha)
+    if total_extraccion(items) > 0:
+        return JsonResponse({'error': 'Una extracción no se puede cargar en un turno cerrado: '
+                                      'saca efectivo de una caja que ya se contó.'}, status=400)
+
+    with transaction.atomic():
+        turno = Turno.objects.select_for_update().filter(pk=turno_id).first()
+        if turno is None or turno.estado != Turno.ESTADO_CERRADO:
+            return JsonResponse({'error': 'Elegí un turno cerrado.'}, status=400)
+        if turno.cierre_diario_id:
+            return JsonResponse({'error': f'El turno #{turno.numero} ya entró en el Cierre #{turno.cierre_diario_id} '
+                                          f'y no puede recibir cobros.'}, status=400)
+        if not (turno.fecha_apertura <= fecha <= turno.fecha_cierre):
+            desde = timezone.localtime(turno.fecha_apertura).strftime('%d/%m/%Y %H:%M')
+            hasta = timezone.localtime(turno.fecha_cierre).strftime('%d/%m/%Y %H:%M')
+            return JsonResponse({'error': f'La hora tiene que estar dentro del turno #{turno.numero} '
+                                          f'({desde} a {hasta}).'}, status=400)
+        if clave:
+            ya_guardado = Cobro.objects.filter(clave_idempotencia=clave).first()
+            if ya_guardado:
+                return _respuesta_cobro(ya_guardado, Decimal('0'), repetido=True)
+
+        autor = request.user.get_full_name() or request.user.username
+        nota = f'[Cargado tarde el {timezone.localtime():%d/%m/%Y %H:%M} por {autor}]'
+        cobro = Cobro.objects.create(
+            turno=turno, estado=Cobro.ESTADO_CERRADO, fecha_cierre=fecha,
+            creado_por=request.user, observaciones=f'{nota} {observaciones}'.strip(),
+            clave_idempotencia=clave,
+        )
+        for orden, item in enumerate(items):
+            ItemCobro.objects.create(
+                cobro=cobro, servicio=item['servicio'], monto_servicio=item['monto_servicio'],
+                monto_adicional=item['monto_adicional'], monto_redondeo=item['monto_redondeo'],
+                cantidad=item['cantidad'], canal=item['canal'], orden=orden,
+            )
+        for pago in pagos:
+            PagoCobro.objects.create(cobro=cobro, metodo=pago['metodo'], monto=pago['monto'],
+                                     operador=pago.get('operador'))
+        resincronizar_turno_cerrado(turno)
+        recalcular_redondeo_recaudaciones([timezone.localtime(fecha).date()])
+        turno.refresh_from_db()
+
+    resp = _respuesta_cobro(cobro, Decimal('0'))
+    import json as _json
+    datos = _json.loads(resp.content)
+    datos['atrasado'] = {
+        'turno': turno.numero,
+        'diferencia': float(turno.diferencia or 0),
+        'tipo_diferencia': turno.tipo_diferencia,
+    }
+    return JsonResponse(datos)
 
 
 def _respuesta_cobro(cobro, monto_cg, repetido=False):

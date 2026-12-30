@@ -1217,6 +1217,18 @@ document.getElementById('btnConfirmarCobro').addEventListener('click', async () 
         observaciones: document.getElementById('cobroObservaciones').value.trim(),
         clave: estado.clave,
     };
+    // Cobro atrasado: va a su turno ya cerrado, con su fecha y hora reales.
+    const selAtrasado = document.getElementById('atrasadoTurno');
+    if (selAtrasado?.value) {
+        const fechaAtr = document.getElementById('atrasadoFecha').value;
+        if (!fechaAtr) {
+            mostrarError('Indicá la fecha y hora en que se hizo el cobro atrasado.');
+            document.getElementById('atrasadoFecha').focus();
+            return;
+        }
+        payload.turno_atrasado = selAtrasado.value;
+        payload.fecha_atrasado = fechaAtr;
+    }
 
     const btn = document.getElementById('btnConfirmarCobro');
     btn.disabled    = true;
@@ -1265,11 +1277,41 @@ function mostrarError(msg) {
 // ════════════════════════════════════════════════════════════
 // MODAL ÉXITO
 // ════════════════════════════════════════════════════════════
+// ── Cobro atrasado: elegir el turno habilita la fecha dentro de ese turno ──
+(function () {
+    const sel = document.getElementById('atrasadoTurno');
+    const inp = document.getElementById('atrasadoFecha');
+    if (!sel || !inp) return;
+    sel.addEventListener('change', () => {
+        const op = sel.selectedOptions[0];
+        inp.disabled = !sel.value;
+        inp.min = op?.dataset.desde || '';
+        inp.max = op?.dataset.hasta || '';
+        inp.value = sel.value ? (op.dataset.hasta || '') : '';
+        document.getElementById('cobroAtrasado')?.classList.toggle('is-activo', !!sel.value);
+    });
+})();
+
 function mostrarExito(data) {
     document.getElementById('exitoCobroId').textContent = data.repetido
         ? `Cobro #${data.cobro_id} (ya estaba guardado, no se registró de nuevo)`
         : `Cobro #${data.cobro_id}`;
     document.getElementById('exitoFecha').textContent   = data.fecha;
+    const exAtr = document.getElementById('exitoAtrasado');
+    if (exAtr) {
+        if (data.atrasado) {
+            const d = data.atrasado.diferencia;
+            exAtr.textContent = `Cargado en el turno #${data.atrasado.turno} (ya cerrado). ` + (Math.abs(d) < 0.01
+                ? 'Su caja sigue sin diferencia.'
+                : `Su diferencia de caja ahora es ${d > 0 ? 'un sobrante' : 'un faltante'} de ${fmt(Math.abs(d))}.`);
+            exAtr.hidden = false;
+            // El próximo cobro vuelve a ser de hoy.
+            const sel = document.getElementById('atrasadoTurno');
+            if (sel) { sel.value = ''; sel.dispatchEvent(new Event('change')); }
+        } else {
+            exAtr.hidden = true;
+        }
+    }
 
     document.getElementById('exitoTotales').innerHTML = `
         <div class="cobro-exito-fila"><span>Facturas</span><strong>${fmt(data.total_boletas)}</strong></div>

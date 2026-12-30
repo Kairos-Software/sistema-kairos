@@ -1630,3 +1630,86 @@ class ACuentaDelOperadorTests(TestCase):
         self.assertEqual((t.total_cta, t.total_gral), (D('1000'), D('1000')))
         self.assertEqual(self.client.get(reverse('cobranzas:historial_cierres'), {'metodos': 'cuenta_operador'}).status_code, 200)
         self.assertContains(self.client.get(reverse('cobranzas:gestion_cobros')), 'cobroOperadores')
+
+
+class CobroAtrasadoTests(TestCase):
+    """Boleta de un día anterior que no se cargó: se registra en SU turno ya
+    cerrado, con su fecha y hora, sin reabrir nada ni tocar el turno de hoy."""
+
+    def setUp(self):
+        from datetime import datetime, timedelta
+        self.admin = Usuario.objects.create_superuser('atr_admin', 'atr@test.local', 'x')
+        self.client.force_login(self.admin)
+        tz = timezone.get_current_timezone()
+        self.apertura = timezone.make_aware(datetime(2026, 12, 29, 8, 5), tz)
+        self.cierre = timezone.make_aware(datetime(2026, 12, 29, 20, 45), tz)
+        self.viejo = Turno.objects.create(monto_inicial=D('1000'), cajero=self.admin)
+        Turno.objects.filter(pk=self.viejo.pk).update(
+            estado=Turno.ESTADO_CERRADO, fecha_apertura=self.apertura, fecha_cierre=self.cierre,
+            efectivo_declarado=D('1000'), total_efectivo_sistema=D('0'), diferencia=D('0'),
+            tipo_diferencia='sin_diferencia')
+        self.viejo.refresh_from_db()
+        self.hoy = Turno.objects.create(monto_inicial=D('500'), cajero=self.admin)   # turno abierto de hoy
+        self.srv = Servicio.objects.create(codigo='SU1', descripcion='SUBE', monto=D('0'), familia='SU')
+        self.timedelta = timedelta
+
+    def _cargar(self, fecha='2026-12-29T17:22', turno=None, metodo='efectivo', monto='10000', **extra):
+        return _post(self.client, 'cobranzas:cobro_confirmar', {
+            'items': [{'servicio_id': self.srv.pk, 'monto_servicio': monto, 'monto_adicional': 0, 'canal': 'pagofacil'}],
+            'pagos': [{'metodo': metodo, 'monto': monto}],
+            'turno_atrasado': turno or self.viejo.pk, 'fecha_atrasado': fecha, **extra})
+
+    def test_queda_en_el_turno_cerrado_con_su_fecha_y_recalcula_la_diferencia(self):
+        from .views_recaudaciones import _sistema_por_canal
+        esperado_hoy = self.hoy.efectivo_esperado()
+        r = self._cargar()
+        self.assertEqual(r.status_code, 200, r.content)
+        cobro = Cobro.objects.get(pk=r.json()['cobro_id'])
+        self.assertEqual(cobro.turno, self.viejo)
+        self.assertEqual(timezone.localtime(cobro.fecha_cierre).strftime('%d/%m %H:%M'), '29/12 17:22')
+        self.assertIn('Cargado tarde', cobro.observaciones)
+        # Cuenta para la recaudación del 29/12 ...
+        from datetime import date
+        self.assertEqual(_sistema_por_canal('pagofacil', date(2026, 12, 29))['valor_facial'], D('10000'))
+        # ... el efectivo va a la caja de ESE turno (que ahora muestra la diferencia)
+        self.viejo.refresh_from_db()
+        self.assertEqual(self.viejo.diferencia, D('-10000'))
+        self.assertEqual(self.viejo.tipo_diferencia, 'faltante')
+        self.assertEqual(r.json()['atrasado']['turno'], self.viejo.numero)
+        # ... y el turno de hoy no cambia.
+        self.assertEqual(self.hoy.efectivo_esperado(), esperado_hoy)
+        self.assertFalse(Cobro.objects.filter(turno=self.hoy).exists())
+
+    def test_a_cuenta_del_operador_no_cambia_la_caja_del_turno_viejo(self):
+        cinthia = Usuario.objects.create_user('cinthia_atr', 'ca@test.local', 'x')
+        r = _post(self.client, 'cobranzas:cobro_confirmar', {
+            'items': [{'servicio_id': self.srv.pk, 'monto_servicio': '13890.30', 'monto_adicional': 0, 'canal': 'pagofacil'}],
+            'pagos': [{'metodo': 'cuenta_operador', 'monto': '13890.30', 'operador': cinthia.pk}],
+            'turno_atrasado': self.viejo.pk, 'fecha_atrasado': '2026-12-29T19:00'})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.viejo.refresh_from_db()
+        self.assertEqual(self.viejo.diferencia, D('0'))
+
+    def test_controles(self):
+        # Fuera del horario del turno
+        self.assertEqual(self._cargar(fecha='2026-12-29T21:30').status_code, 400)
+        self.assertEqual(self._cargar(fecha='').status_code, 400)
+        # El turno abierto no es "atrasado"
+        self.assertEqual(self._cargar(turno=self.hoy.pk).status_code, 400)
+        # Turno consolidado en un cierre diario
+        from datetime import date
+        cierre = CierreDiario.objects.create(fecha_desde=date(2026, 12, 29), fecha_hasta=date(2026, 12, 29),
+                                             realizado_por=self.admin)
+        Turno.objects.filter(pk=self.viejo.pk).update(cierre_diario=cierre)
+        self.assertEqual(self._cargar().status_code, 400)
+        Turno.objects.filter(pk=self.viejo.pk).update(cierre_diario=None)
+        # Solo administradores
+        cajero = Usuario.objects.create_user('cajero_atr', 'cj@test.local', 'x')
+        self.client.force_login(cajero)
+        self.assertIn(self._cargar().status_code, (403,))
+        self.assertFalse(Cobro.objects.exists())
+
+    def test_la_pantalla_ofrece_los_turnos_cerrados(self):
+        r = self.client.get(reverse('cobranzas:gestion_cobros'))
+        self.assertEqual([t['numero'] for t in r.context['turnos_atrasados']], [self.viejo.numero])
+        self.assertContains(r, 'id="atrasadoTurno"')

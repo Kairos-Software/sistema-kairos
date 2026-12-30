@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/gestion_cobros.css' %}?v=20261230-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/gestion_cobros.css' %}?v=20261230-3">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -440,6 +440,30 @@
                     </button>
                 </div>
 
+                {% if turnos_atrasados %}
+                <details class="cobro-atrasado" id="cobroAtrasado">
+                    <summary><i class="bi bi-clock-history" aria-hidden="true"></i> Cobro de otro día que no se cargó a tiempo</summary>
+                    <p class="cobro-atrasado-ayuda">
+                        Se guarda en <strong>su turno ya cerrado</strong> y con su fecha y hora reales: cuenta para la
+                        recaudación de ese día y el efectivo va a la caja de ese turno (no a la de hoy). El turno vuelve
+                        a calcular su diferencia con lo que se contó al cerrarlo.
+                    </p>
+                    <div class="cobro-atrasado-campos">
+                        <label>Turno
+                            <select id="atrasadoTurno" class="cobro-select">
+                                <option value="">— No: es un cobro de hoy —</option>
+                                {% for t in turnos_atrasados %}
+                                <option value="{{ t.id }}" data-desde="{{ t.desde }}" data-hasta="{{ t.hasta }}">{{ t.texto }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                        <label>Fecha y hora del cobro
+                            <input type="datetime-local" id="atrasadoFecha" class="cobro-select" disabled>
+                        </label>
+                    </div>
+                </details>
+                {% endif %}
+
                 <textarea id="cobroObservaciones" class="cobro-textarea"
                           rows="2" placeholder="Observaciones opcionales..."></textarea>
 
@@ -476,6 +500,7 @@
                 <div class="cobro-exito-totales" id="exitoTotales"></div>
                 <div class="cobro-exito-pagos" id="exitoPagos"></div>
                 <p class="cobro-exito-fecha" id="exitoFecha"></p>
+                <p class="cobro-exito-atrasado" id="exitoAtrasado" hidden></p>
                 <div class="d-flex gap-2 mt-3">
                     <button type="button" class="btn-cobro-confirmar flex-fill"
                             id="btnNuevoCobro" data-bs-dismiss="modal">
@@ -495,7 +520,7 @@
 {% block extra_js %}
 {{ block.super }}
 {{ operadores|json_script:"cobroOperadores" }}
-<script src="{% static 'cobranzas/js/gestion_cobros.js' %}?v=20261230-1"></script>
+<script src="{% static 'cobranzas/js/gestion_cobros.js' %}?v=20261230-2"></script>
 <script>
     window.cobroBuscarUrl    = "{% url 'cobranzas:cobro_buscar_servicio' %}";
     window.cobroConfirmarUrl = "{% url 'cobranzas:cobro_confirmar' %}";
