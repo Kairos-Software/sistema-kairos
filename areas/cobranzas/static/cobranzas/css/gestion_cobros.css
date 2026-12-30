@@ -1511,3 +1511,8 @@
     .hist-resumen-grid > .hist-resumen-card { flex: 0 0 auto; min-width: 150px; scroll-snap-align: start; }
     .hist-resumen-grid .hist-resumen-card-total { grid-column: auto; }
 }
+.hist-metodo-cuenta_operador { background: light-dark(#fdf2f8, #3a1730); color: light-dark(#9d174d, #f0a6cf); }
+
+/* "A cuenta del operador": el selector de operario baja de renglón si no entra. */
+.cobro-pago-row { flex-wrap: wrap; }
+.cobro-pago-row .cobro-pago-operador { flex: 1 1 170px; min-width: 150px; }

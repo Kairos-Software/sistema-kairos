@@ -291,6 +291,10 @@ class Turno(models.Model):
     def total_qr(self):
         return self.total_por_metodo(PagoCobro.METODO_QR)
 
+    def total_cuenta_operador(self):
+        """Boletas personales de operarios pagadas a cuenta del sueldo (no entran al cajón)."""
+        return self.total_por_metodo(PagoCobro.METODO_CUENTA_OPERADOR)
+
     def total_retiros(self):
         from django.db.models import Sum
         return self.retiros.filter(
@@ -395,6 +399,8 @@ class RetiroCaja(models.Model):
     operador    = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name='movimientos_caja_operados',
                                     verbose_name='Usuario / operador')
+    # El operador se llevó esa plata (adelanto): se le descuenta del sueldo.
+    descontar_sueldo = models.BooleanField(default=False, verbose_name='Se descuenta del sueldo')
     activo      = models.BooleanField(default=True,
                                       help_text="False = anulado, no cuenta en el balance")
 
@@ -555,23 +561,39 @@ class PagoCobro(models.Model):
     METODO_DEBITO        = 'debito'
     METODO_CREDITO       = 'credito'
     METODO_QR            = 'qr'
+    # Boleta PERSONAL de un operario que se pagó por la plataforma (PagoFácil,
+    # RapiPago, Western Union) sin poner la plata en la caja: se le descuenta
+    # del sueldo. La boleta se declara a la entidad como cualquier otra, pero
+    # no suma al efectivo del cajón.
+    METODO_CUENTA_OPERADOR = 'cuenta_operador'
     METODOS = [
         (METODO_EFECTIVO,      'Efectivo'),
         (METODO_TRANSFERENCIA, 'Transferencia'),
         (METODO_DEBITO,        'Débito'),
         (METODO_CREDITO,       'Crédito'),
         (METODO_QR,            'QR'),
+        (METODO_CUENTA_OPERADOR, 'A cuenta del operador'),
     ]
 
     cobro   = models.ForeignKey(Cobro, on_delete=models.CASCADE, related_name='pagos')
     metodo  = models.CharField(max_length=20, choices=METODOS)
     monto   = models.DecimalField(max_digits=12, decimal_places=2)
+    # Solo para "A cuenta del operador": a quién se le descuenta del sueldo.
+    operador = models.ForeignKey(Usuario, on_delete=models.PROTECT, null=True, blank=True,
+                                 related_name='pagos_a_cuenta',
+                                 verbose_name='Operador (se descuenta del sueldo)')
 
     class Meta:
         ordering = ['pk']
 
     def __str__(self):
-        return f"{self.get_metodo_display()} — ${self.monto}"
+        extra = f' ({self.operador_nombre})' if self.operador_id else ''
+        return f"{self.get_metodo_display()}{extra} — ${self.monto}"
+
+    @property
+    def operador_nombre(self):
+        u = self.operador
+        return (u.get_full_name() or u.username) if u else ''
 
 
 # ─────────────────────────────────────────────────────────────
@@ -595,6 +617,8 @@ class CierreDiario(models.Model):
     total_debito        = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     total_credito       = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     total_qr            = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    total_cuenta_operador = models.DecimalField(max_digits=12, decimal_places=2, default=0,
+                                                help_text="Boletas personales de operarios pagadas a cuenta del sueldo")
     total_retiros       = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     total_ingresos      = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     total_extracciones  = models.DecimalField(max_digits=12, decimal_places=2, default=0,

@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-1">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-4">
 <link rel="stylesheet" href="{% static 'cobranzas/css/historial_cierres.css' %}?v=20261229-2">
 {% endblock %}
 
@@ -62,6 +62,7 @@
                 <label><input type="checkbox" name="metodos" value="debito" {% if 'debito' in metodos_seleccionados %}checked{% endif %}> Débito</label>
                 <label><input type="checkbox" name="metodos" value="credito" {% if 'credito' in metodos_seleccionados %}checked{% endif %}> Crédito</label>
                 <label><input type="checkbox" name="metodos" value="qr" {% if 'qr' in metodos_seleccionados %}checked{% endif %}> QR</label>
+                <label><input type="checkbox" name="metodos" value="cuenta_operador" {% if 'cuenta_operador' in metodos_seleccionados %}checked{% endif %}> A cuenta del operador</label>
             </div>
         </div>
     </div>
@@ -94,6 +95,7 @@
                 <th>Débito</th>
                 <th>Crédito</th>
                 <th>QR</th>
+                <th title="Boletas personales de operarios, se descuentan del sueldo">A cuenta oper.</th>
                 <th>Retiros</th>
                 <th>Ingresos</th>
                 <th>Extracciones</th>
@@ -124,6 +126,7 @@
                 <td>${{ c.total_debito|floatformat:2 }}</td>
                 <td>${{ c.total_credito|floatformat:2 }}</td>
                 <td>${{ c.total_qr|floatformat:2 }}</td>
+                <td>${{ c.total_cuenta_operador|floatformat:2 }}</td>
                 <td>${{ c.total_retiros|floatformat:2 }}</td>
                 <td>${{ c.total_ingresos|floatformat:2 }}</td>
                 <td>${{ c.total_extracciones|floatformat:2 }}</td>

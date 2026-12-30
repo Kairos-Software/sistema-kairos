@@ -19,6 +19,7 @@ Opciones:
 from datetime import date
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 
 # Ajustá el import según la ubicación real de tu app
 from areas.cobranzas.models import Cobro
@@ -40,7 +41,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        hoy = date.today()
+        hoy = timezone.localdate()
 
         if hoy.day < 20 and not options['force']:
             self.stdout.write(

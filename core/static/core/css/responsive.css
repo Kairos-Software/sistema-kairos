@@ -939,3 +939,27 @@ textarea {
         grid-column: 1 / -1;
     }
 }
+
+
+/* ── Montos que se acomodan solos al ancho ──────────────────────────
+   En las tarjetas de totales (Cobranzas e Internet) el monto nunca se
+   parte en dos renglones ni se corta: si no entra, la letra se achica lo
+   justo para el ancho de su tarjeta (unidades cqi = % del ancho de la
+   tarjeta). Así, al agrandar o achicar la ventana, nada se pisa. */
+.kpi, .hist-resumen-card, .caja-resumen-item, .gan-stat-textos { container-type: inline-size; }
+.gan-stat-textos { flex: 1 1 auto; }
+.kpi__valor { white-space: nowrap; font-size: min(clamp(1.55rem, 4vw, 2rem), 15cqi) !important; }
+.kpi__pie strong { white-space: nowrap; }
+.hist-resumen-card .hist-resumen-valor { font-size: min(clamp(.95rem, 1.5vw, 1.2rem), 13cqi) !important; }
+.caja-resumen-item strong { white-space: nowrap; font-size: min(1rem, 11cqi); }
+.gan-stat-valor { white-space: nowrap; font-size: min(1.55rem, 15cqi); }
+.gan-stat-desglose strong { white-space: nowrap; }
+/* Tablas y listas: el importe va entero en su renglón. */
+#tablaServicios td strong,
+.tabla-base td strong.mov-monto-ingreso, .tabla-base td strong.mov-monto-retiro,
+.caja-retiro-monto, .cobro-monto-val, .hist-total { white-space: nowrap; }
+/* Planes de Internet: precio e instalación bajan de renglón antes de pisarse. */
+.plan-card__precio { flex-wrap: wrap; }
+.plan-card__precio strong { white-space: nowrap; }
+.plan-card__vel { margin-bottom: .45rem; }
+.plan-card__vel strong { line-height: 1 !important; }

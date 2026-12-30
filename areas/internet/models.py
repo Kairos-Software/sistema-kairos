@@ -541,7 +541,7 @@ class Cargo(models.Model):
             return 'anulado'
         if self.pagado >= self.monto:
             return 'pagado'
-        if self.fecha_vencimiento < date.today():
+        if self.fecha_vencimiento < timezone.localdate():
             return 'vencido'
         return 'parcial' if self.pagado > 0 else 'pendiente'
 

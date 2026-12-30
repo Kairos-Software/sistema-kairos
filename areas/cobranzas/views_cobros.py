@@ -127,13 +127,15 @@ METODOS_VALIDOS = {m for m, _ in PagoCobro.METODOS}
 CobroInvalido = DatoInvalido
 
 
-def normalizar_cobro(data, servicios_permitidos_inactivos=()):
+def normalizar_cobro(data, servicios_permitidos_inactivos=(), operador_previo_id=None):
     """
     Valida el JSON de un cobro (alta o edición) y devuelve
     (items, pagos, observaciones) con Decimal y el Servicio ya resuelto.
 
     servicios_permitidos_inactivos: ids de servicio que se aceptan aunque
     estén desactivados (al editar un cobro viejo que ya los usaba).
+    operador_previo_id: al editar, el operador del pago "A cuenta del operador"
+    que ya tenía el cobro (se mantiene si no se manda otro).
     """
     if not isinstance(data, dict):
         raise CobroInvalido('JSON inválido.')
@@ -177,7 +179,12 @@ def normalizar_cobro(data, servicios_permitidos_inactivos=()):
             continue
         if p.get('metodo') not in METODOS_VALIDOS:
             raise CobroInvalido(f'Pago {n}: método de pago inválido.')
-        pagos.append({'metodo': p['metodo'], 'monto': monto})
+        operador = None
+        if p['metodo'] == PagoCobro.METODO_CUENTA_OPERADOR:
+            operador = _operador_a_cuenta(p.get('operador'), operador_previo_id)
+            if operador is None:
+                raise CobroInvalido(f'Pago {n}: elegí a qué operador se le descuenta la boleta del sueldo.')
+        pagos.append({'metodo': p['metodo'], 'monto': monto, 'operador': operador})
     if not pagos:
         raise CobroInvalido('Debe registrar al menos un método de pago.')
 
@@ -191,6 +198,25 @@ def normalizar_cobro(data, servicios_permitidos_inactivos=()):
         it['servicio'] = s
 
     return items, pagos, observaciones.strip()
+
+
+def _operador_a_cuenta(valor, operador_previo_id=None):
+    """Operador activo elegido para "A cuenta del operador" (o el que ya tenía el cobro)."""
+    from core.models import Usuario
+    try:
+        pk = int(valor)
+    except (TypeError, ValueError):
+        pk = None
+    if pk:
+        u = Usuario.objects.filter(pk=pk, is_active=True).first()
+        if u is not None:
+            return u
+        if pk == operador_previo_id:
+            return Usuario.objects.filter(pk=pk).first()
+        return None
+    if operador_previo_id:
+        return Usuario.objects.filter(pk=operador_previo_id).first()
+    return None
 
 
 def controlar_pagos(items, pagos):
@@ -392,9 +418,12 @@ def puede_editar_cobros(user):
 
 class GestionCobrosView(LoginRequiredMixin, View):
     def get(self, request):
+        from .views_caja import operadores_caja
         turno = get_turno_abierto()
         return render(request, 'cobranzas/gestion_cobros.html', {
             'turno_abierto': turno,
+            # Para "A cuenta del operador" (boleta personal que se descuenta del sueldo).
+            'operadores': [{'id': u.pk, 'nombre': u.get_full_name() or u.username} for u in operadores_caja()],
         })
 
 
@@ -556,7 +585,8 @@ class ConfirmarCobroAjax(LoginRequiredMixin, View):
                     orden=orden,
                 )
             for pago in pagos:
-                PagoCobro.objects.create(cobro=cobro, metodo=pago['metodo'], monto=pago['monto'])
+                PagoCobro.objects.create(cobro=cobro, metodo=pago['metodo'], monto=pago['monto'],
+                                         operador=pago.get('operador'))
             if monto_cg > 0:
                 ExtraccionCajaGrande.objects.create(
                     cobro=cobro,
@@ -573,7 +603,10 @@ class ConfirmarCobroAjax(LoginRequiredMixin, View):
 
 
 def _respuesta_cobro(cobro, monto_cg, repetido=False):
-    totales_por_metodo = {p.get_metodo_display(): float(p.monto) for p in cobro.pagos.all()}
+    totales_por_metodo = {
+        (f'{p.get_metodo_display()} ({p.operador_nombre})' if p.operador_id else p.get_metodo_display()): float(p.monto)
+        for p in cobro.pagos.select_related('operador')
+    }
     return JsonResponse({
         'success':           True,
         'cobro_id':          cobro.pk,
@@ -596,7 +629,7 @@ class HistorialCobrosView(LoginRequiredMixin, View):
             Cobro.objects
             .filter(estado=Cobro.ESTADO_CERRADO)
             .select_related('creado_por', 'turno')
-            .prefetch_related('items__servicio', 'pagos')
+            .prefetch_related('items__servicio', 'pagos__operador')
         )
 
         desde       = fecha_filtro(request.GET.get('desde'))
@@ -757,8 +790,11 @@ class EditarCobroAjax(LoginRequiredMixin, View):
 
             servicios_actuales = set(cobro.items.values_list('servicio_id', flat=True))
             try:
+                operador_previo = (cobro.pagos.filter(metodo=PagoCobro.METODO_CUENTA_OPERADOR)
+                                   .values_list('operador_id', flat=True).first())
                 items, pagos, observaciones = normalizar_cobro(
-                    data, servicios_permitidos_inactivos=servicios_actuales)
+                    data, servicios_permitidos_inactivos=servicios_actuales,
+                    operador_previo_id=operador_previo)
                 for it in items:
                     # El redondeo viene adentro del adicional; solo se marca qué parte es.
                     try:
@@ -812,7 +848,8 @@ class EditarCobroAjax(LoginRequiredMixin, View):
                     orden=orden,
                 )
             for pago in pagos:
-                PagoCobro.objects.create(cobro=cobro, metodo=pago['metodo'], monto=pago['monto'])
+                PagoCobro.objects.create(cobro=cobro, metodo=pago['metodo'], monto=pago['monto'],
+                                         operador=pago.get('operador'))
 
             # Si la extracción bajó, lo cubierto con Caja Grande no puede ser
             # más que la extracción que quedó.
@@ -974,7 +1011,7 @@ class LimpiezaAutomaticaAjax(LoginRequiredMixin, View):
         if not (request.user.is_staff or request.user.is_superuser):
             return JsonResponse({'error': 'Sin permiso.'}, status=403)
 
-        hoy = date.today()
+        hoy = timezone.localdate()
         if hoy.day < 20:
             return JsonResponse({
                 'error': f'La limpieza automática se activa a partir del día 20. Hoy es {hoy.day}.'

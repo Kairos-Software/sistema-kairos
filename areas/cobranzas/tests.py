@@ -1535,3 +1535,98 @@ class ContadorBilletesTests(TestCase):
         self.assertIn("valor: 20000", js)
         self.assertIn('kairosPanelRedimensionable', js)
         self.assertIn('kairosPanelRedimensionable', Path(finders.find('cobranzas/js/vuelto.js')).read_text(encoding='utf-8'))
+
+
+class ACuentaDelOperadorTests(TestCase):
+    """Boleta personal de un operario pagada por PagoFácil / RapiPago / Western
+    Union sin poner la plata: se declara a la entidad, no suma al cajón y queda
+    para descontarle del sueldo. También los retiros "se descuenta del sueldo"."""
+
+    def setUp(self):
+        from .models import RetiroCaja
+        self.RetiroCaja = RetiroCaja
+        self.admin = Usuario.objects.create_superuser('cta_admin', 'cta@test.local', 'x')
+        self.cinthia = Usuario.objects.create_user('cinthia', 'c@test.local', 'x', first_name='Cinthia')
+        self.client.force_login(self.admin)
+        self.turno = Turno.objects.create(monto_inicial=D('1000'), cajero=self.admin)
+        self.srv = Servicio.objects.create(codigo='SG1', descripcion='Seguro', monto=D('0'), familia='SG')
+
+    def _cobro(self, canal='pagofacil', operador='x', monto='12239'):
+        pago = {'metodo': 'cuenta_operador', 'monto': monto}
+        if operador == 'x':
+            pago['operador'] = self.cinthia.pk
+        elif operador is not None:
+            pago['operador'] = operador
+        return _post(self.client, 'cobranzas:cobro_confirmar', {
+            'items': [{'servicio_id': self.srv.pk, 'monto_servicio': monto, 'monto_adicional': 0, 'canal': canal}],
+            'pagos': [pago]})
+
+    def test_boleta_personal_se_declara_no_suma_al_cajon_y_se_descuenta(self):
+        from .views_recaudaciones import _sistema_por_canal
+        esperado_antes = self.turno.efectivo_esperado()
+        r = self._cobro()
+        self.assertEqual(r.status_code, 200, r.content)
+        pago = PagoCobro.objects.get()
+        self.assertEqual((pago.metodo, pago.operador), ('cuenta_operador', self.cinthia))
+        # No entra plata al cajón, pero cuenta como cobrado y se declara a PagoFácil.
+        self.assertEqual(self.turno.efectivo_esperado(), esperado_antes)
+        self.assertEqual(self.turno.total_cuenta_operador(), D('12239'))
+        self.assertEqual(self.turno.total_general(), D('12239'))
+        hoy = timezone.localdate()
+        self.assertEqual(_sistema_por_canal('pagofacil', hoy)['valor_facial'], D('12239'))
+        # RapiPago y Western Union también.
+        self.assertEqual(self._cobro(canal='rapipago', monto='500').status_code, 200)
+        self.assertEqual(self._cobro(canal='western_union', monto='300').status_code, 200)
+        self.assertEqual(_sistema_por_canal('rapipago', hoy)['boletas_todos'], D('500'))
+        # Resumen de descuentos del mes.
+        r = self.client.get(reverse('cobranzas:historial_movimientos'),
+                            {'operador': self.cinthia.pk, 'mes': f'{hoy:%Y-%m}'})
+        d = r.context['descuentos_por_operador']
+        self.assertEqual(len(d), 1)
+        self.assertEqual((d[0]['nombre'], d[0]['boletas'], d[0]['total']), ('Cinthia', D('13039'), D('13039')))
+        self.assertContains(r, 'Boleta personal')
+
+    def test_sin_operador_o_inactivo_no_se_guarda(self):
+        self.assertEqual(self._cobro(operador=None).status_code, 400)
+        self.assertIn('operador', self._cobro(operador=None).json()['error'])
+        self.assertEqual(self._cobro(operador=999999).status_code, 400)
+        self.cinthia.is_active = False
+        self.cinthia.save()
+        self.assertEqual(self._cobro().status_code, 400)
+        self.assertFalse(Cobro.objects.exists())
+
+    def test_editar_el_cobro_mantiene_el_operador(self):
+        cobro_id = self._cobro().json()['cobro_id']
+        r = _post(self.client, 'cobranzas:cobro_editar', {
+            'items': [{'servicio_id': self.srv.pk, 'monto_servicio': '12300', 'monto_adicional': 0, 'canal': 'pagofacil'}],
+            'pagos': [{'metodo': 'cuenta_operador', 'monto': '12300'}]}, kwargs={'cobro_id': cobro_id})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(PagoCobro.objects.get().operador, self.cinthia)
+
+    def test_retiro_a_descontar_del_sueldo(self):
+        url = reverse('cobranzas:caja_retiro')
+        enviar = lambda **d: self.client.post(url, json.dumps(d), content_type='application/json')
+        r = enviar(tipo='retiro', motivo='Adelanto', monto='5000', operador=self.cinthia.pk, descontar_sueldo=True)
+        self.assertTrue(r.json()['descontar_sueldo'])
+        # Un ingreso nunca es descuento de sueldo.
+        r = enviar(tipo='ingreso', motivo='Cambio', monto='100', descontar_sueldo=True)
+        self.assertFalse(r.json()['descontar_sueldo'])
+        enviar(tipo='retiro', motivo='Gasto', monto='700')
+        self.assertEqual(self.turno.efectivo_esperado(), D('1000') - D('5000') + D('100') - D('700'))
+        r = self.client.get(reverse('cobranzas:historial_movimientos'))
+        d = {x['nombre']: x for x in r.context['descuentos_por_operador']}
+        self.assertEqual(list(d), ['Cinthia'])
+        self.assertEqual(d['Cinthia']['adelantos'], D('5000'))
+        self.assertEqual(r.context['descuentos_total'], D('5000'))
+        csv = self.client.get(reverse('cobranzas:exportar_movimientos_csv')).content.decode()
+        self.assertIn('Se descuenta del sueldo', csv.splitlines()[0])
+
+    def test_turnos_y_cierres_incluyen_el_medio_nuevo(self):
+        self._cobro(monto='1000')
+        self.turno.estado = Turno.ESTADO_CERRADO
+        self.turno.save()
+        r = self.client.get(reverse('cobranzas:historial_turnos'), {'metodos': 'cuenta_operador'})
+        t = r.context['turnos'][0]
+        self.assertEqual((t.total_cta, t.total_gral), (D('1000'), D('1000')))
+        self.assertEqual(self.client.get(reverse('cobranzas:historial_cierres'), {'metodos': 'cuenta_operador'}).status_code, 200)
+        self.assertContains(self.client.get(reverse('cobranzas:gestion_cobros')), 'cobroOperadores')

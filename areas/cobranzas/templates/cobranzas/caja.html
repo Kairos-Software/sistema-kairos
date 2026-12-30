@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-4">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -242,6 +242,7 @@
                         <div class="caja-total-row"><span>Débito</span><strong id="turnoTotDebito">$ 0,00</strong></div>
                         <div class="caja-total-row"><span>Crédito</span><strong id="turnoTotCredito">$ 0,00</strong></div>
                         <div class="caja-total-row"><span>QR</span><strong id="turnoTotQR">$ 0,00</strong></div>
+                        <div class="caja-total-row" title="Boletas personales de operarios: se descuentan del sueldo"><span>A cuenta de operadores</span><strong id="turnoTotCuentaOperador">$ 0,00</strong></div>
                     </div>
                 </div>
 
@@ -350,6 +351,13 @@
                     </button>
                 </div>
             </div>
+            <label class="caja-descontar" id="retiroDescontarWrap">
+                <input type="checkbox" id="retiroDescontar">
+                <span><strong>Se descuenta del sueldo</strong> del usuario / operador elegido
+                    (se llevó esa plata como adelanto). Para una <em>boleta personal</em> pagada por
+                    PagoFácil, RapiPago o Western Union, cargala en <a href="{% url 'cobranzas:gestion_cobros' %}">Nuevo cobro</a>
+                    con el medio de pago <strong>"A cuenta del operador"</strong>.</span>
+            </label>
             {{ operadores|json_script:"cajaOperadores" }}
             <div class="caja-retiros-divider"><span>Movimientos del turno</span></div>
             <div id="listaRetiros" class="caja-retiros-lista"></div>
@@ -431,7 +439,7 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'cobranzas/js/caja.js' %}?v=20261230-1"></script>
+<script src="{% static 'cobranzas/js/caja.js' %}?v=20261230-2"></script>
 <script>
     window.cajaUrls = {
         estado:              "{% url 'cobranzas:caja_estado' %}",

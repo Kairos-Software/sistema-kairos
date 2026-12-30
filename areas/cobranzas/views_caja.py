@@ -102,6 +102,7 @@ def _resumen_turno(turno):
             'fecha':  timezone.localtime(r.fecha).strftime('%d/%m/%Y %H:%M'),
             'operador_id': r.operador_efectivo.pk if r.operador_efectivo else None,
             'operador':    r.operador_nombre,
+            'descontar_sueldo': r.descontar_sueldo,
         }
         for r in turno.retiros.filter(activo=True).select_related('operador', 'registrado_por').order_by('fecha')
     ]
@@ -117,6 +118,7 @@ def _resumen_turno(turno):
         'total_debito':         float(turno.total_debito()),
         'total_credito':        float(turno.total_credito()),
         'total_qr':             float(turno.total_qr()),
+        'total_cuenta_operador': float(turno.total_cuenta_operador()),
         'total_retiros':        tot_ret,
         'total_ingresos':       tot_ing,
         'total_extracciones':   tot_ext,
@@ -418,6 +420,8 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
                 monto=monto,
                 registrado_por=request.user,
                 operador=operador,
+                # Solo un retiro puede ser adelanto de sueldo (un ingreso no).
+                descontar_sueldo=bool(data.get('descontar_sueldo')) and tipo == RetiroCaja.TIPO_RETIRO,
             )
 
         return JsonResponse({
@@ -428,6 +432,7 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
             'motivo':            retiro.motivo,
             'operador_id':       operador.pk,
             'operador':          retiro.operador_nombre,
+            'descontar_sueldo':  retiro.descontar_sueldo,
             'fecha':             timezone.localtime(retiro.fecha).strftime('%d/%m/%Y %H:%M'),
             'efectivo_esperado': float(turno.efectivo_esperado()),
             'total_retiros':     float(turno.total_retiros()),
@@ -472,6 +477,10 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
         retiro.motivo   = motivo
         retiro.monto    = monto
         retiro.operador = operador
+        if 'descontar_sueldo' in data:
+            retiro.descontar_sueldo = bool(data.get('descontar_sueldo'))
+        if tipo != RetiroCaja.TIPO_RETIRO:
+            retiro.descontar_sueldo = False
         retiro.save()
 
         return JsonResponse({
@@ -482,6 +491,7 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
             'motivo':            retiro.motivo,
             'operador_id':       retiro.operador_efectivo.pk if retiro.operador_efectivo else None,
             'operador':          retiro.operador_nombre,
+            'descontar_sueldo':  retiro.descontar_sueldo,
             'fecha':             timezone.localtime(retiro.fecha).strftime('%d/%m/%Y %H:%M'),
             'efectivo_esperado': float(turno.efectivo_esperado()),
             'total_retiros':     float(turno.total_retiros()),
@@ -593,6 +603,7 @@ class PrevisualizarCierreDiarioAjax(LoginRequiredMixin, View):
         tot_deb   = _sum_metodo(PagoCobro.METODO_DEBITO)
         tot_cre   = _sum_metodo(PagoCobro.METODO_CREDITO)
         tot_qr    = _sum_metodo(PagoCobro.METODO_QR)
+        tot_cta   = _sum_metodo(PagoCobro.METODO_CUENTA_OPERADOR)
         tot_ret   = float(
             RetiroCaja.objects.filter(turno_id__in=ids_turnos, activo=True, tipo=RetiroCaja.TIPO_RETIRO)
             .aggregate(t=Sum('monto'))['t'] or 0
@@ -607,7 +618,7 @@ class PrevisualizarCierreDiarioAjax(LoginRequiredMixin, View):
                 servicio__familia__iexact='EX',
             ).aggregate(t=Sum('monto_servicio'))['t'] or 0
         )
-        tot_general = tot_efe + tot_tra + tot_deb + tot_cre + tot_qr
+        tot_general = tot_efe + tot_tra + tot_deb + tot_cre + tot_qr + tot_cta
 
         monto_inicial_dia = float(turnos.first().monto_inicial)
         efectivo_esperado_dia = float(efectivo_esperado_periodo(turnos))
@@ -654,6 +665,7 @@ class PrevisualizarCierreDiarioAjax(LoginRequiredMixin, View):
             'total_debito':       tot_deb,
             'total_credito':      tot_cre,
             'total_qr':           tot_qr,
+            'total_cuenta_operador': tot_cta,
             'total_retiros':      tot_ret,
             'total_ingresos':     tot_ing,
             'total_extracciones': tot_ext,
@@ -754,6 +766,7 @@ class EjecutarCierreDiarioAjax(LoginRequiredMixin, View):
         tot_deb  = _sum_metodo(PagoCobro.METODO_DEBITO)
         tot_cre  = _sum_metodo(PagoCobro.METODO_CREDITO)
         tot_qr   = _sum_metodo(PagoCobro.METODO_QR)
+        tot_cta  = _sum_metodo(PagoCobro.METODO_CUENTA_OPERADOR)
         tot_ret  = Decimal(
             RetiroCaja.objects.filter(turno_id__in=ids_turnos, activo=True, tipo=RetiroCaja.TIPO_RETIRO)
             .aggregate(t=Sum('monto'))['t'] or 0
@@ -768,7 +781,7 @@ class EjecutarCierreDiarioAjax(LoginRequiredMixin, View):
                 servicio__familia__iexact='EX',
             ).aggregate(t=Sum('monto_servicio'))['t'] or 0
         )
-        tot_general = tot_efe + tot_tra + tot_deb + tot_cre + tot_qr
+        tot_general = tot_efe + tot_tra + tot_deb + tot_cre + tot_qr + tot_cta
 
         ef_esperado = efectivo_esperado_periodo(turnos.order_by('fecha_apertura'))
         diferencia  = efectivo_fisico - ef_esperado
@@ -784,6 +797,7 @@ class EjecutarCierreDiarioAjax(LoginRequiredMixin, View):
                 total_debito        = tot_deb,
                 total_credito       = tot_cre,
                 total_qr            = tot_qr,
+                total_cuenta_operador = tot_cta,
                 total_retiros       = tot_ret,
                 total_ingresos      = tot_ing,
                 total_extracciones  = tot_ext,
@@ -811,6 +825,14 @@ class EjecutarCierreDiarioAjax(LoginRequiredMixin, View):
 # ─────────────────────────────────────────────────────────────
 # HISTORIAL DE TURNOS (con filtros avanzados)
 # ─────────────────────────────────────────────────────────────
+
+def _subq_metodo(metodo):
+    """Suma por turno de los pagos de un método (cobros cerrados)."""
+    return Subquery(
+        PagoCobro.objects.filter(cobro__turno=OuterRef('pk'), cobro__estado=Cobro.ESTADO_CERRADO, metodo=metodo)
+        .values('cobro__turno').annotate(s=Sum('monto')).values('s')[:1]
+    )
+
 
 class HistorialTurnosView(LoginRequiredMixin, View):
     def get(self, request):
@@ -905,6 +927,7 @@ class HistorialTurnosView(LoginRequiredMixin, View):
             total_deb=Coalesce(subq_deb, Value(0, output_field=DecimalField())),
             total_cre=Coalesce(subq_cre, Value(0, output_field=DecimalField())),
             total_qr=Coalesce(subq_qr, Value(0, output_field=DecimalField())),
+            total_cta=Coalesce(_subq_metodo(PagoCobro.METODO_CUENTA_OPERADOR), Value(0, output_field=DecimalField())),
             total_pf=Coalesce(subq_pf, Value(0, output_field=DecimalField())),
             total_rp=Coalesce(subq_rp, Value(0, output_field=DecimalField())),
             total_wu=Coalesce(subq_wu, Value(0, output_field=DecimalField())),
@@ -929,8 +952,9 @@ class HistorialTurnosView(LoginRequiredMixin, View):
             total_ing=Coalesce(_subq_mov(RetiroCaja.TIPO_INGRESO), cero),
             total_ext=Coalesce(subq_ext, cero),
         ).annotate(
-            total_gral=F('total_efe') + F('total_tra') + F('total_deb') + F('total_cre') + F('total_qr'),
-            total_otros_medios=F('total_tra') + F('total_deb') + F('total_cre') + F('total_qr'),
+            total_gral=(F('total_efe') + F('total_tra') + F('total_deb') + F('total_cre') + F('total_qr')
+                        + F('total_cta')),
+            total_otros_medios=F('total_tra') + F('total_deb') + F('total_cre') + F('total_qr') + F('total_cta'),
         )
 
         # Filtrar por métodos: si se seleccionaron, el turno debe tener algún monto > 0 en esos métodos
@@ -947,6 +971,8 @@ class HistorialTurnosView(LoginRequiredMixin, View):
                     q_metodos |= Q(total_cre__gt=0)
                 elif met == PagoCobro.METODO_QR:
                     q_metodos |= Q(total_qr__gt=0)
+                elif met == PagoCobro.METODO_CUENTA_OPERADOR:
+                    q_metodos |= Q(total_cta__gt=0)
             qs = qs.filter(q_metodos)
 
         # Filtrar por canales
@@ -1091,6 +1117,7 @@ def export_turnos_csv(request):
         total_deb=Coalesce(subq_deb, Value(0, output_field=DecimalField())),
         total_cre=Coalesce(subq_cre, Value(0, output_field=DecimalField())),
         total_qr=Coalesce(subq_qr, Value(0, output_field=DecimalField())),
+        total_cta=Coalesce(_subq_metodo(PagoCobro.METODO_CUENTA_OPERADOR), Value(0, output_field=DecimalField())),
         total_pf=Coalesce(subq_pf, Value(0, output_field=DecimalField())),
         total_rp=Coalesce(subq_rp, Value(0, output_field=DecimalField())),
         total_wu=Coalesce(subq_wu, Value(0, output_field=DecimalField())),
@@ -1110,6 +1137,8 @@ def export_turnos_csv(request):
                 q_metodos |= Q(total_cre__gt=0)
             elif met == PagoCobro.METODO_QR:
                 q_metodos |= Q(total_qr__gt=0)
+            elif met == PagoCobro.METODO_CUENTA_OPERADOR:
+                q_metodos |= Q(total_cta__gt=0)
         qs = qs.filter(q_metodos)
 
     if canales:
@@ -1133,7 +1162,7 @@ def export_turnos_csv(request):
     writer.writerow([
         'Número', 'Cajero', 'Fecha apertura', 'Fecha cierre', 'Estado',
         'Fondo inicial', 'Total efectivo', 'Total transferencia', 'Total débito',
-        'Total crédito', 'Total QR', 'Total retiros', 'Total ingresos', 'Total extracciones',
+        'Total crédito', 'Total QR', 'A cuenta de operadores', 'Total retiros', 'Total ingresos', 'Total extracciones',
         'Total general', 'Total PagoFácil', 'Total Rapipago', 'Total Western Union',
         'Total Otro canal', 'Efectivo declarado', 'Diferencia', 'Cierre diario ID'
     ])
@@ -1151,6 +1180,7 @@ def export_turnos_csv(request):
             float(getattr(t, 'total_deb', 0)),
             float(getattr(t, 'total_cre', 0)),
             float(getattr(t, 'total_qr', 0)),
+            float(getattr(t, 'total_cta', 0)),
             float(t.total_retiros()),
             float(t.total_ingresos()),
             float(t.total_extracciones()),
@@ -1215,13 +1245,75 @@ def _fin_de_mes(d):
     return siguiente - timedelta(days=1)
 
 
+def _filtrar_periodo(qs, campo, f):
+    """Filtra un campo fecha-hora por los filtros de período del historial:
+    desde / hasta (días), mes (solo ese mes) o mes + mes_hasta (de un mes a
+    otro) y año. Se pueden combinar."""
+    if f['desde']:
+        qs = qs.filter(**{f'{campo}__date__gte': f['desde']})
+    if f['hasta']:
+        qs = qs.filter(**{f'{campo}__date__lte': f['hasta']})
+    mes_desde, mes_hasta = _mes(f['mes']), _mes(f['mes_hasta'])
+    if mes_desde and not mes_hasta:
+        mes_hasta = mes_desde
+    if mes_desde:
+        qs = qs.filter(**{f'{campo}__date__gte': mes_desde})
+    if mes_hasta:
+        qs = qs.filter(**{f'{campo}__date__lte': _fin_de_mes(mes_hasta)})
+    anio = entero(f['anio'])
+    if anio and 2000 <= anio <= 2100:
+        qs = qs.filter(**{f'{campo}__year': anio})
+    return qs
+
+
+def descuentos_sueldo(f):
+    """Lo que hay que descontarle del sueldo a cada operador en el período:
+    boletas personales pagadas "A cuenta del operador" y retiros marcados
+    "se descuenta del sueldo". Devuelve (por_operador, detalle)."""
+    operador = entero(f.get('operador'))
+    boletas = (PagoCobro.objects
+               .filter(metodo=PagoCobro.METODO_CUENTA_OPERADOR, cobro__estado=Cobro.ESTADO_CERRADO)
+               .select_related('operador', 'cobro').prefetch_related('cobro__items__servicio'))
+    boletas = _filtrar_periodo(boletas, 'cobro__fecha_cierre', f)
+    adelantos = (RetiroCaja.objects
+                 .filter(activo=True, tipo=RetiroCaja.TIPO_RETIRO, descontar_sueldo=True)
+                 .select_related('operador', 'registrado_por', 'turno'))
+    adelantos = _filtrar_periodo(adelantos, 'fecha', f)
+    if operador:
+        boletas = boletas.filter(operador_id=operador)
+        adelantos = adelantos.filter(Q(operador_id=operador) | Q(operador__isnull=True, registrado_por_id=operador))
+
+    detalle, por_operador = [], {}
+
+    def sumar(usuario, campo, monto):
+        clave = usuario.pk if usuario else None
+        d = por_operador.setdefault(clave, {
+            'id': clave, 'nombre': (usuario.get_full_name() or usuario.username) if usuario else 'Sin usuario',
+            'boletas': Decimal('0'), 'adelantos': Decimal('0'), 'total': Decimal('0'), 'cant': 0})
+        d[campo] += monto
+        d['total'] += monto
+        d['cant'] += 1
+        return d['nombre']
+
+    for p in boletas:
+        items = list(p.cobro.items.all())
+        texto_boleta = ', '.join(f'{i.servicio.codigo} {i.servicio.descripcion}'.strip() for i in items)[:120]
+        canales = ', '.join(sorted({i.get_canal_display() for i in items}))
+        nombre = sumar(p.operador, 'boletas', p.monto)
+        detalle.append({'fecha': p.cobro.fecha_cierre, 'tipo': 'Boleta personal', 'operador': nombre,
+                        'detalle': f'{texto_boleta} ({canales}) · cobro #{p.cobro_id}', 'monto': p.monto})
+    for r in adelantos:
+        nombre = sumar(r.operador_efectivo, 'adelantos', r.monto)
+        detalle.append({'fecha': r.fecha, 'tipo': 'Adelanto de caja', 'operador': nombre,
+                        'detalle': f'{r.motivo} · turno #{r.turno.numero}', 'monto': r.monto})
+    detalle.sort(key=lambda x: x['fecha'], reverse=True)
+    return sorted(por_operador.values(), key=lambda x: -x['total']), detalle
+
+
 def _qs_movimientos(f):
     qs = RetiroCaja.objects.all()
 
-    if f['desde']:
-        qs = qs.filter(fecha__date__gte=f['desde'])
-    if f['hasta']:
-        qs = qs.filter(fecha__date__lte=f['hasta'])
+    qs = _filtrar_periodo(qs, 'fecha', f)
 
     if f['tipo'] in (RetiroCaja.TIPO_RETIRO, RetiroCaja.TIPO_INGRESO):
         qs = qs.filter(tipo=f['tipo'])
@@ -1241,17 +1333,6 @@ def _qs_movimientos(f):
         # Los movimientos viejos sin operador cuentan para quien los registró.
         qs = qs.filter(Q(operador_id=operador) | Q(operador__isnull=True, registrado_por_id=operador))
 
-    # Período por meses: "mes" solo = ese mes; "mes" y "mes_hasta" = de un mes a otro.
-    mes_desde, mes_hasta = _mes(f['mes']), _mes(f['mes_hasta'])
-    if mes_desde and not mes_hasta:
-        mes_hasta = mes_desde
-    if mes_desde:
-        qs = qs.filter(fecha__date__gte=mes_desde)
-    if mes_hasta:
-        qs = qs.filter(fecha__date__lte=_fin_de_mes(mes_hasta))
-    anio = entero(f['anio'])
-    if anio and 2000 <= anio <= 2100:
-        qs = qs.filter(fecha__year=anio)
     if f['motivo']:
         qs = qs.filter(motivo__icontains=f['motivo'])
 
@@ -1305,6 +1386,7 @@ class HistorialMovimientosView(LoginRequiredMixin, View):
                                  'retiros': fila['retiros'] or 0, 'ingresos': fila['ingresos'] or 0})
         por_operador.sort(key=lambda x: -(x['retiros'] + x['ingresos']))
         anios = [d.year for d in RetiroCaja.objects.dates('fecha', 'year', order='DESC')]
+        descuentos = descuentos_sueldo(f)
 
         ctx = dict(f)
         ctx.update({
@@ -1322,6 +1404,9 @@ class HistorialMovimientosView(LoginRequiredMixin, View):
             'por_operador':       por_operador,
             'anios':              anios,
             'atajos_periodo':     _atajos_periodo(),
+            'descuentos_por_operador': descuentos[0],
+            'descuentos_detalle':      descuentos[1][:300],
+            'descuentos_total':        sum((d['total'] for d in descuentos[0]), Decimal('0')),
         })
         return render(request, 'cobranzas/historial_movimientos.html', ctx)
 
@@ -1356,7 +1441,7 @@ def export_movimientos_csv(request):
     response['Content-Disposition'] = 'attachment; filename="movimientos_caja.csv"'
     writer = csv.writer(response, delimiter=';')
     writer.writerow([
-        'ID', 'Fecha', 'Tipo', 'Usuario / operador', 'Motivo', 'Monto', 'Turno',
+        'ID', 'Fecha', 'Tipo', 'Usuario / operador', 'Se descuenta del sueldo', 'Motivo', 'Monto', 'Turno',
         'Cajero del turno', 'Registrado por', 'Cierre diario', 'Estado',
     ])
     for r in qs:
@@ -1365,6 +1450,7 @@ def export_movimientos_csv(request):
             timezone.localtime(r.fecha).strftime('%Y-%m-%d %H:%M:%S'),
             r.get_tipo_display(),
             r.operador_nombre,
+            'Sí' if r.descontar_sueldo else '',
             r.motivo,
             float(r.monto),
             r.turno.numero if r.turno_id else '',
@@ -1440,6 +1526,8 @@ class HistorialCierresDiariosView(LoginRequiredMixin, View):
                     q_metodos |= Q(total_credito__gt=0)
                 elif met == PagoCobro.METODO_QR:
                     q_metodos |= Q(total_qr__gt=0)
+                elif met == PagoCobro.METODO_CUENTA_OPERADOR:
+                    q_metodos |= Q(total_cuenta_operador__gt=0)
             qs = qs.filter(q_metodos)
 
         qs = qs.order_by('-fecha', '-pk')

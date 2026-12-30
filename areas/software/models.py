@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 from core.models import Usuario, Cliente
 
 
@@ -54,13 +55,13 @@ class VPS(models.Model):
         if not self.fecha_vencimiento:
             return False
         from datetime import date
-        return date.today() > self.fecha_vencimiento
+        return timezone.localdate() > self.fecha_vencimiento
 
     def proxima_a_vencer(self, dias=30):
         if not self.fecha_vencimiento:
             return False
         from datetime import date, timedelta
-        return date.today() <= self.fecha_vencimiento <= date.today() + timedelta(days=dias)
+        return timezone.localdate() <= self.fecha_vencimiento <= timezone.localdate() + timedelta(days=dias)
 
 
 # ─────────────────────────────────────────────────────────────

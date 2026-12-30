@@ -70,7 +70,15 @@ const METODOS_PAGO = {
     debito:        'Débito',
     credito:       'Crédito',
     qr:            'QR',
+    cuenta_operador: 'A cuenta del operador',
 };
+
+// Boleta personal de un operario pagada sin poner la plata en la caja: se le
+// descuenta del sueldo. Lista de operarios: gestion_cobros.html (json_script).
+const OPERADORES = (() => {
+    try { return JSON.parse(document.getElementById('cobroOperadores')?.textContent || '[]'); } catch { return []; }
+})();
+const escOp = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
 // ════════════════════════════════════════════════════════════
 // HELPERS
@@ -1060,6 +1068,11 @@ function renderPagos() {
                     `<option value="${val}" ${p.metodo === val ? 'selected' : ''}>${lbl}</option>`
                 ).join('')}
             </select>
+            ${p.metodo === 'cuenta_operador' ? `
+            <select class="cobro-select cobro-pago-operador" data-pago-id="${p.id}" aria-label="Operador al que se le descuenta">
+                <option value="">Elegí operador…</option>
+                ${OPERADORES.map(o => `<option value="${o.id}" ${p.operador === o.id ? 'selected' : ''}>${escOp(o.nombre)}</option>`).join('')}
+            </select>` : ''}
             <div class="cobro-pago-monto-wrap">
                 <span class="cobro-pago-signo">$</span>
                 <input type="number" class="cobro-input-monto cobro-pago-monto"
@@ -1076,7 +1089,18 @@ function renderPagos() {
     listaPagos.querySelectorAll('.cobro-pago-metodo').forEach(sel => {
         sel.addEventListener('change', () => {
             const p = estado.pagos.find(x => x.id === parseInt(sel.dataset.pagoId));
-            if (p) p.metodo = sel.value;
+            if (p) {
+                p.metodo = sel.value;
+                if (p.metodo !== 'cuenta_operador') p.operador = null;
+                renderPagos();   // muestra / oculta el selector de operador
+            }
+        });
+    });
+
+    listaPagos.querySelectorAll('.cobro-pago-operador').forEach(sel => {
+        sel.addEventListener('change', () => {
+            const p = estado.pagos.find(x => x.id === parseInt(sel.dataset.pagoId));
+            if (p) p.operador = parseInt(sel.value) || null;
         });
     });
 
@@ -1166,6 +1190,13 @@ document.getElementById('btnConfirmarCobro').addEventListener('click', async () 
         return;
     }
 
+    const sinOperador = estado.pagos.find(p => p.monto > 0 && p.metodo === 'cuenta_operador' && !p.operador);
+    if (sinOperador) {
+        mostrarError('Elegí a qué operador se le descuenta la boleta del sueldo.');
+        listaPagos.querySelector(`.cobro-pago-operador[data-pago-id="${sinOperador.id}"]`)?.focus();
+        return;
+    }
+
     // Payload — solo datos necesarios para el backend, sin campos internos (_id, _modo, etc.)
     const payload = {
         items: estado.items.map(i => ({
@@ -1179,6 +1210,7 @@ document.getElementById('btnConfirmarCobro').addEventListener('click', async () 
         pagos: estado.pagos.filter(p => p.monto > 0).map(p => ({
             metodo: p.metodo,
             monto:  p.monto,
+            ...(p.metodo === 'cuenta_operador' ? { operador: p.operador } : {}),
         })),
         // El backend lo suma al adicional de un ítem (nunca a la factura).
         redondeo: r2(estado.redondeo),

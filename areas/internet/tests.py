@@ -741,3 +741,21 @@ class PaginacionYPanelTests(Base):
         r = self.client.get(reverse('internet:index'))
         self.assertEqual(r.status_code, 200)
         self.assertEqual([m['total'] for m in r.context['altas_meses']], [0, 0, 0, 0, 0, 1])
+
+
+class HoraArgentinaTests(TestCase):
+    """A las 23:30 de Argentina (02:30 UTC del día siguiente) "hoy" sigue siendo
+    el día argentino: un cargo que vence hoy todavía no está vencido."""
+
+    def test_hoy_es_el_dia_argentino_aunque_en_utc_ya_sea_manana(self):
+        from datetime import date, datetime, timezone as dt_tz
+        from unittest import mock
+        from django.conf import settings
+        from django.utils import timezone
+        from .models import Cargo
+        self.assertEqual(settings.TIME_ZONE, 'America/Argentina/Buenos_Aires')
+        ahora_utc = datetime(2026, 12, 30, 2, 30, tzinfo=dt_tz.utc)   # 29/12 23:30 en Argentina
+        with mock.patch('django.utils.timezone.now', return_value=ahora_utc):
+            self.assertEqual(timezone.localdate(), date(2026, 12, 29))
+            cargo = Cargo(monto=D('100'), pagado=D('0'), fecha_vencimiento=date(2026, 12, 29))
+            self.assertEqual(cargo.estado, 'pendiente')

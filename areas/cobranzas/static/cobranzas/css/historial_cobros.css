@@ -642,4 +642,4 @@
         flex-direction: column;
         align-items: flex-start;
     }
-}
+}.hist-metodo-cuenta_operador { background: light-dark(#fdf2f8, #3a1730); color: light-dark(#9d174d, #f0a6cf); border: 1px solid light-dark(#fbcfe8, #6b2a52); }

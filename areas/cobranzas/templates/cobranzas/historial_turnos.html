@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-1">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-4">
 <link rel="stylesheet" href="{% static 'cobranzas/css/historial_turnos.css' %}?v=20261230-3">
 <style>
 .hist-nota-canales {
@@ -90,6 +90,7 @@
                 <label><input type="checkbox" name="metodos" value="debito" {% if 'debito' in metodos_seleccionados %}checked{% endif %}> Débito</label>
                 <label><input type="checkbox" name="metodos" value="credito" {% if 'credito' in metodos_seleccionados %}checked{% endif %}> Crédito</label>
                 <label><input type="checkbox" name="metodos" value="qr" {% if 'qr' in metodos_seleccionados %}checked{% endif %}> QR</label>
+                <label><input type="checkbox" name="metodos" value="cuenta_operador" {% if 'cuenta_operador' in metodos_seleccionados %}checked{% endif %}> A cuenta del operador</label>
             </div>
         </div>
         <div style="flex:1;">
@@ -223,6 +224,7 @@
                                 <dt>Débito</dt><dd>${{ t.total_deb|floatformat:2 }}</dd>
                                 <dt>Crédito</dt><dd>${{ t.total_cre|floatformat:2 }}</dd>
                                 <dt>QR</dt><dd>${{ t.total_qr|floatformat:2 }}</dd>
+                                {% if t.total_cta %}<dt>A cuenta de operadores</dt><dd>${{ t.total_cta|floatformat:2 }}</dd>{% endif %}
                             </dl>
                         </div>
                         <div class="detalle-grupo">

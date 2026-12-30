@@ -307,7 +307,7 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
         if not self.fecha_nacimiento:
             return None
         from datetime import date
-        hoy  = date.today()
+        hoy  = timezone.localdate()
         edad = hoy.year - self.fecha_nacimiento.year
         if (hoy.month, hoy.day) < (self.fecha_nacimiento.month, self.fecha_nacimiento.day):
             edad -= 1
@@ -318,7 +318,7 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
         if not self.fecha_ingreso:
             return None
         from datetime import date
-        fin         = self.fecha_egreso or date.today()
+        fin         = self.fecha_egreso or timezone.localdate()
         meses_total = (fin.year  - self.fecha_ingreso.year)  * 12 + \
                       (fin.month - self.fecha_ingreso.month)
         años  = meses_total // 12
@@ -440,7 +440,7 @@ class UsuarioExperienciaLaboral(models.Model):
 
     def get_duracion(self):
         from datetime import date
-        fin   = self.fecha_fin or date.today()
+        fin   = self.fecha_fin or timezone.localdate()
         meses = (fin.year - self.fecha_inicio.year) * 12 + (fin.month - self.fecha_inicio.month)
         años  = meses // 12
         resto = meses  % 12
@@ -515,7 +515,7 @@ class UsuarioCapacitacion(models.Model):
         if not self.vencimiento_cert:
             return None
         from datetime import date
-        return date.today() <= self.vencimiento_cert
+        return timezone.localdate() <= self.vencimiento_cert
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -557,13 +557,13 @@ class UsuarioDocumento(models.Model):
         if not self.vencimiento:
             return False
         from datetime import date
-        return date.today() > self.vencimiento
+        return timezone.localdate() > self.vencimiento
 
     def proxima_a_vencer(self, dias=30):
         if not self.vencimiento:
             return False
         from datetime import date, timedelta
-        return date.today() <= self.vencimiento <= date.today() + timedelta(days=dias)
+        return timezone.localdate() <= self.vencimiento <= timezone.localdate() + timedelta(days=dias)
 
 
 # ══════════════════════════════════════════════════════════════════

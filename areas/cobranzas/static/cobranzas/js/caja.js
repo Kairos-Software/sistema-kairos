@@ -76,6 +76,8 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('turnoTotDebito').textContent              = fmt(t.total_debito);
         document.getElementById('turnoTotCredito').textContent             = fmt(t.total_credito);
         document.getElementById('turnoTotQR').textContent                  = fmt(t.total_qr);
+        const elCta = document.getElementById('turnoTotCuentaOperador');
+        if (elCta) elCta.textContent = fmt(t.total_cuenta_operador || 0);
         document.getElementById('turnoTotRetiros').textContent             = fmt(t.total_retiros);
         document.getElementById('turnoTotIngresos').textContent            = fmt(t.total_ingresos);
         document.getElementById('turnoTotExtracciones').textContent        = fmt(t.total_extracciones);
@@ -156,6 +158,8 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             const btnRegistrar = document.getElementById('btnRegistrarRetiro');
             btnRegistrar.textContent = movTipoActual === 'ingreso' ? '+ Registrar ingreso' : '+ Registrar retiro';
+            const wrapDesc = document.getElementById('retiroDescontarWrap');
+            if (wrapDesc) wrapDesc.hidden = movTipoActual === 'ingreso';
         });
     });
 
@@ -197,6 +201,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         </div>
                         <select class="caja-input-text caja-retiro-edit-operador" aria-label="Usuario / operador">${opcionesOperador(r.operador_id)}</select>
                         <input type="text" class="caja-input-text caja-retiro-edit-motivo" value="${escAttr(r.motivo)}" maxlength="200" placeholder="Motivo">
+                        <label class="caja-descontar caja-descontar-mini"><input type="checkbox" class="caja-retiro-edit-descontar" ${r.descontar_sueldo ? 'checked' : ''}> Se descuenta del sueldo</label>
                         <div class="caja-input-wrap caja-retiro-edit-monto-wrap">
                             <span class="caja-signo">$</span>
                             <input type="number" class="caja-input caja-retiro-edit-monto" value="${r.monto}" min="0.01" step="0.01">
@@ -214,6 +219,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return `
             <div class="caja-retiro-item ${esIngreso ? 'caja-mov-ingreso' : 'caja-mov-retiro'}" data-id="${r.id}">
                 <span class="caja-mov-tipo-pill">${esIngreso ? 'Ingreso' : 'Retiro'}</span>
+                ${r.descontar_sueldo ? '<span class="caja-mov-descuento" title="Se descuenta del sueldo del operador">A descontar</span>' : ''}
                 <div class="caja-retiro-info">
                     <span class="caja-retiro-motivo">${escAttr(r.motivo)}</span>
                     <span class="caja-retiro-fecha">${r.fecha}${r.operador ? ` · <i class="bi bi-person" aria-hidden="true"></i> ${escAttr(r.operador)}` : ''}</span>
@@ -236,11 +242,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (monto <= 0) { errEl.textContent = 'El monto debe ser mayor a cero.'; errEl.style.display = ''; return; }
 
         const operador = document.getElementById('retiroOperador')?.value || '';
-        const data = await ajax(URLS.retiro, { tipo: movTipoActual, motivo, monto, operador });
+        const chkDesc = document.getElementById('retiroDescontar');
+        const descontar_sueldo = movTipoActual === 'retiro' && !!chkDesc?.checked;
+        const data = await ajax(URLS.retiro, { tipo: movTipoActual, motivo, monto, operador, descontar_sueldo });
         if (data.success) {
             retirosPorId[data.retiro_id] = { id: data.retiro_id, tipo: data.tipo, motivo: data.motivo, monto: data.monto,
-                                             fecha: data.fecha, operador_id: data.operador_id, operador: data.operador };
+                                             fecha: data.fecha, operador_id: data.operador_id, operador: data.operador,
+                                             descontar_sueldo: data.descontar_sueldo };
             renderizarRetiros();
+            if (chkDesc) chkDesc.checked = false;
             document.getElementById('retiroMotivo').value = '';
             document.getElementById('retiroMonto').value  = '';
 
@@ -293,11 +303,13 @@ document.addEventListener('DOMContentLoaded', function () {
             if (monto <= 0) { errEl.textContent = 'El monto debe ser mayor a cero.'; errEl.style.display = ''; return; }
 
             const operador = item.querySelector('.caja-retiro-edit-operador')?.value || '';
-            const data = await ajax(URLS.retiro, { id, tipo, motivo, monto, operador }, 'PUT');
+            const descontar_sueldo = tipo === 'retiro' && !!item.querySelector('.caja-retiro-edit-descontar')?.checked;
+            const data = await ajax(URLS.retiro, { id, tipo, motivo, monto, operador, descontar_sueldo }, 'PUT');
             if (data.success) {
                 editandoId = null;
                 retirosPorId[id] = { id, tipo: data.tipo, motivo: data.motivo, monto: data.monto, fecha: data.fecha,
-                                     operador_id: data.operador_id, operador: data.operador };
+                                     operador_id: data.operador_id, operador: data.operador,
+                                     descontar_sueldo: data.descontar_sueldo };
                 renderizarRetiros();
                 turnoActual.total_retiros     = data.total_retiros;
                 turnoActual.total_ingresos    = data.total_ingresos;
@@ -492,6 +504,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         <div class="caja-total-row"><span>Débito</span><strong>${fmt(data.total_debito)}</strong></div>
                         <div class="caja-total-row"><span>Crédito</span><strong>${fmt(data.total_credito)}</strong></div>
                         <div class="caja-total-row"><span>QR</span><strong>${fmt(data.total_qr)}</strong></div>
+                        ${data.total_cuenta_operador ? `<div class="caja-total-row"><span>A cuenta de operadores</span><strong>${fmt(data.total_cuenta_operador)}</strong></div>` : ''}
                     </div>
                 </div>
 

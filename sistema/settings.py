@@ -119,7 +119,8 @@ AUTH_PASSWORD_VALIDATORS = []
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
 
 LANGUAGE_CODE = os.environ.get('LANGUAGE_CODE', 'en-us')
-TIME_ZONE = os.environ.get('TIME_ZONE', 'UTC')
+# Hora argentina en todo el sistema (Cobranzas, Internet, etc.), aunque el servidor esté en UTC.
+TIME_ZONE = os.environ.get('TIME_ZONE', 'America/Argentina/Buenos_Aires')
 USE_I18N = True
 USE_TZ = True
 

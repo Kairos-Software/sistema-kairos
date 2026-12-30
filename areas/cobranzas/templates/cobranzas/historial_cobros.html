@@ -5,8 +5,8 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/gestion_cobros.css' %}?v=20261230-1">
-<link rel="stylesheet" href="{% static 'cobranzas/css/historial_cobros.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/gestion_cobros.css' %}?v=20261230-2">
+<link rel="stylesheet" href="{% static 'cobranzas/css/historial_cobros.css' %}?v=20261230-1">
 <style>
 /* ── Modal edición ── */
 .edit-items-lista { display:flex; flex-direction:column; gap:.6rem; }
@@ -325,7 +325,7 @@
                     <div class="hist-metodos">
                         {% for pago in cobro.pagos.all %}
                         <span class="hist-metodo-pill hist-metodo-{{ pago.metodo }}">
-                            {{ pago.get_metodo_display }}: ${{ pago.monto|floatformat:2 }}
+                            {{ pago.get_metodo_display }}{% if pago.operador_id %} ({{ pago.operador_nombre }}){% endif %}: ${{ pago.monto|floatformat:2 }}
                         </span>
                         {% endfor %}
                     </div>
@@ -337,7 +337,7 @@
                         <button class="btn-accion btn-editar hist-btn-detalle"
                                 data-id="{{ cobro.pk }}"
                                 data-items="{% for item in cobro.items.all %}{{ item.servicio.codigo }}|{{ item.servicio.descripcion }}|{{ item.monto_servicio|unlocalize }}|{{ item.monto_adicional|unlocalize }}|{{ item.canal }}|{{ item.cantidad }}|{{ item.monto_redondeo|unlocalize }}{% if not forloop.last %};;{% endif %}{% endfor %}"
-                                data-pagos="{% for pago in cobro.pagos.all %}{{ pago.get_metodo_display }}|{{ pago.monto|unlocalize }}{% if not forloop.last %};;{% endif %}{% endfor %}"
+                                data-pagos="{% for pago in cobro.pagos.all %}{{ pago.get_metodo_display }}{% if pago.operador_id %} ({{ pago.operador_nombre }}){% endif %}|{{ pago.monto|unlocalize }}{% if not forloop.last %};;{% endif %}{% endfor %}"
                                 data-obs="{{ cobro.observaciones }}">
                             Ver detalle
                         </button>
