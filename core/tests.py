@@ -161,3 +161,97 @@ class ModoOscuroTests(TestCase):
             self.assertContains(r, "localStorage.getItem('kairos-modo')", msg_prefix=nombre)
             self.assertContains(r, 'class="gk-modo-btn" data-modo-toggle', msg_prefix=nombre)          # barra de escritorio
             self.assertContains(r, 'class="gk-modo-btn gk-modo-btn--movil" data-modo-toggle', msg_prefix=nombre)  # menú del celular
+
+
+class ConsultaPublicaTests(TestCase):
+    """Consultá tu cuenta: el cliente se identifica con DNI, N.º de cliente
+    (GK / CRKI), familia o apellido y nombre; sin el DNI completo se verifica
+    con los últimos 3 números del DNI."""
+
+    def setUp(self):
+        from unittest import mock
+        from django.core.cache import cache
+        from .models import Cliente, GrupoFamiliar
+        cache.clear()
+        parche = mock.patch('core.views_publico.time.sleep')
+        parche.start()
+        self.addCleanup(parche.stop)
+        self.familia = GrupoFamiliar.objects.create(apellido_referencia='López', direccion_referencia='Mitre 450')
+        self.juan = Cliente.objects.create(nombre='Juan Carlos', apellido='Pérez', dni='30.111.222',
+                                           grupo_familiar=self.familia, unidad_habitacional='Casa A')
+        self.maria = Cliente.objects.create(nombre='María', apellido='López', dni='28999555',
+                                            grupo_familiar=self.familia, unidad_habitacional='Casa B')
+        self.familia.refresh_from_db()
+        self.url = reverse('core:consulta')
+
+    def _post(self, dato, verificacion='', **extra):
+        return self.client.post(self.url, {'dato': dato, 'verificacion': verificacion, **extra})
+
+    def test_identificar(self):
+        from .consulta_publica import identificar
+        casos = {
+            '30.111.222': ('dni', '30111222'), ' 30111222 ': ('dni', '30111222'),
+            'gk000123aa': ('cliente', 'GK-000123-AA'), 'GK-000123-AA': ('cliente', 'GK-000123-AA'),
+            'CRKI45': ('internet', 45), 'crki-000045': ('internet', 45), 'CRKI 45': ('internet', 45),
+            'INT-000045': ('internet', 45), 'FAM12': ('familia', 12), 'Familia-000012': ('familia', 12),
+            'Pérez Juan': ('nombre', 'perez juan'), 'Familia López': ('nombre', 'lopez'),
+            '': (None, ''), '12': (None, ''), 'ab': (None, ''),
+        }
+        for dato, esperado in casos.items():
+            self.assertEqual(identificar(dato), esperado, dato)
+
+    def test_familia_tiene_numero(self):
+        self.assertEqual(self.familia.codigo, f'FAM-{self.familia.pk:06d}')
+
+    def test_dni_alcanza_solo(self):
+        r = self._post('30111222')
+        self.assertEqual(r.context['modo'], 'resultado')
+        self.assertEqual([f['cliente'] for f in r.context['fichas']], [self.juan])
+        self.assertEqual(r['Cache-Control'], 'no-store')
+        self.assertContains(r, 'Juan Carlos Pérez')
+
+    def test_numero_de_cliente_pide_verificar_con_el_dni(self):
+        r = self._post(self.juan.codigo)
+        self.assertEqual(r.context['modo'], 'verificar')
+        self.assertNotIn('fichas', r.context)
+        r = self._post(self.juan.codigo, '999')
+        self.assertEqual(r.context['modo'], 'verificar')
+        self.assertContains(r, 'No encontramos una cuenta con esos datos')
+        r = self._post(self.juan.codigo.lower().replace('-', ''), '222')
+        self.assertEqual([f['cliente'] for f in r.context['fichas']], [self.juan])
+
+    def test_apellido_y_nombre_completo_en_cualquier_orden_y_sin_acentos(self):
+        for dato in ('Perez Juan Carlos', 'juan carlos pérez', 'PÉREZ, Juan Carlos'):
+            r = self._post(dato, '222')
+            self.assertEqual([f['cliente'] for f in r.context['fichas']], [self.juan], dato)
+        # Un nombre incompleto no alcanza
+        r = self._post('Pérez Juan', '222')
+        self.assertNotIn('fichas', r.context)
+
+    def test_familia_por_apellido_o_numero_muestra_a_todos(self):
+        for dato in ('Familia López', 'lopez', self.familia.codigo, 'FAM' + str(self.familia.pk)):
+            r = self._post(dato, '555')        # DNI de María
+            self.assertEqual(r.context['modo'], 'resultado', dato)
+            self.assertEqual({f['cliente'] for f in r.context['fichas']}, {self.juan, self.maria})
+            self.assertEqual(r.context['familia']['codigo'], self.familia.codigo)
+        r = self._post('Familia López', '000')
+        self.assertNotIn('fichas', r.context)
+
+    def test_tope_de_intentos_fallidos_por_ip(self):
+        from .consulta_publica import MAX_FALLIDOS
+        for _ in range(MAX_FALLIDOS):
+            self._post('40000000')
+        r = self._post('30111222')
+        self.assertEqual(r.status_code, 429)
+        self.assertNotIn('fichas', r.context)
+
+    def test_honeypot(self):
+        r = self._post('30111222', empresa='bot')
+        self.assertEqual(r.status_code, 400)
+        self.assertNotIn('fichas', r.context)
+
+    def test_home_ofrece_la_consulta(self):
+        r = self.client.get(reverse('core:landing'))
+        self.assertContains(r, 'name="dato"')
+        self.assertContains(r, 'name="verificacion"')
+        self.assertContains(r, 'CRKI')

@@ -4,11 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Grupo Kairos{% endblock %}</title>
-    <meta name="description" content="{% block description %}Grupo Kairos — servicios de cobranzas, software e internet. Consultá tu cuenta con tu DNI o número de cliente.{% endblock %}">
+    <meta name="description" content="{% block description %}Grupo Kairos — cobranzas, internet, software y asistencia técnica. Consultá tu estado de cuenta, tu último pago y tus equipos con tu DNI, tu número de cliente o tu familia.{% endblock %}">
     {% block head_extra %}{% endblock %}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="{% static 'core/css/publico.css' %}?v=20261227-1">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'core/css/publico.css' %}?v=20261230-2">
 </head>
 <body>
 
@@ -32,8 +33,11 @@
             {% for a in nav_areas %}
             <a href="{% url 'core:area' a.slug %}" class="pu-link {% if nav_activo == a.slug %}is-active{% endif %}">{{ a.nombre }}</a>
             {% endfor %}
-            <a href="{% url 'core:consulta' %}" class="pu-link {% if nav_activo == 'consulta' %}is-active{% endif %}">Consultá tu cuenta</a>
-            <a href="{% url 'core:login' %}" class="pu-btn pu-btn--ghost pu-btn--sm pu-nav__login">Iniciar sesión</a>
+            <a href="{% url 'core:login' %}" class="pu-link pu-nav__login">Acceso staff</a>
+            <a href="{% url 'core:consulta' %}" class="pu-btn pu-btn--orange pu-btn--sm pu-nav__cta {% if nav_activo == 'consulta' %}is-active{% endif %}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2.2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                Consultá tu cuenta
+            </a>
         </nav>
     </div>
 </header>
@@ -45,8 +49,8 @@
 <footer class="pu-foot">
     <div class="pu-foot__inner">
         <div class="pu-foot__col pu-foot__brand">
-            <span class="pu-brand__name">Grupo Kairos</span>
-            <p>Servicios que simplifican tu vida.</p>
+            <span class="pu-brand"><span class="pu-brand__mark">GK</span><span class="pu-brand__name">Grupo Kairos</span></span>
+            <p>Servicios que simplifican tu vida. Cobranzas, Internet, Software y Asistencia técnica con un mismo equipo.</p>
         </div>
         <div class="pu-foot__col">
             <p class="pu-foot__lbl">Áreas</p>
@@ -57,6 +61,7 @@
         <div class="pu-foot__col">
             <p class="pu-foot__lbl">Clientes</p>
             <a href="{% url 'core:consulta' %}">Consultá tu cuenta</a>
+            <a href="{% url 'core:landing' %}#identificarte">Cómo te identificás</a>
             <a href="{% url 'core:login' %}">Acceso staff</a>
         </div>
         <div class="pu-foot__col">
@@ -68,6 +73,6 @@
     <div class="pu-foot__legal">© {% now "Y" %} Grupo Kairos · Todos los derechos reservados</div>
 </footer>
 
-<script src="{% static 'core/js/publico.js' %}?v=20260906-1"></script>
+<script src="{% static 'core/js/publico.js' %}?v=20261230-1"></script>
 </body>
 </html>

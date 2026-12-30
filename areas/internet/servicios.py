@@ -276,3 +276,59 @@ def resumen_publico(cliente):
             'estado_display': ab.get_estado_display(),
         })
     return items
+
+
+def portal_cliente(cliente):
+    """
+    Cuenta online de Internet para la consulta pública: un bloque por abonado
+    con el portal habilitado. Estado de cuenta, último pago, equipos, reclamos
+    y visitas. Nunca credenciales, IP, MAC ni datos técnicos.
+    """
+    from .models import Equipo, OrdenTrabajo, Ticket
+    hoy = timezone.localdate()
+    bloques = []
+    abonados = (Abonado.objects.filter(cliente=cliente, portal_habilitado=True)
+                .select_related('plan').order_by('estado', 'numero'))
+    for ab in abonados:
+        activo = ab.estado != Abonado.ESTADO_BAJA
+        s = saldo(ab) if activo else CERO
+        pendientes = list(ab.cargos.filter(anulado=False, pagado__lt=models_F('monto'))
+                          .order_by('fecha_vencimiento')[:6]) if activo else []
+        # El próximo que todavía no venció (lo vencido se muestra aparte, como deuda).
+        proximo = next((c for c in pendientes if c.fecha_vencimiento >= hoy), None)
+        ultimo = ab.pagos.order_by('-fecha', '-id').first()
+        equipos = ab.equipos.exclude(estado=Equipo.ESTADO_BAJA).order_by('tipo')
+        bloques.append({
+            'numero': ab.numero,
+            'nombre': f'Internet {ab.plan.nombre}',
+            'velocidad': ab.plan.velocidad_display,
+            'tecnologia': ab.plan.get_tecnologia_display(),
+            'domicilio': ab.domicilio(),
+            'estado': ab.estado,
+            'estado_display': ab.get_estado_display(),
+            'abono': _pesos(ab.precio_mensual),
+            'saldo': s,
+            'saldo_texto': ('Cuenta al día' if s == 0 else
+                            f'Saldo pendiente {_pesos(s)}' if s > 0 else f'Saldo a favor {_pesos(-s)}'),
+            'deuda_vencida': deuda_vencida(ab, hoy) if activo else CERO,
+            'proximo_vencimiento': ({'fecha': proximo.fecha_vencimiento, 'monto': _pesos(proximo.pendiente),
+                                     'concepto': proximo.concepto} if proximo else None),
+            'cargos_pendientes': [{'concepto': c.concepto, 'vence': c.fecha_vencimiento,
+                                   'pendiente': _pesos(c.pendiente), 'estado': c.estado,
+                                   'estado_display': c.estado_display} for c in pendientes],
+            'ultimo_pago': ({'fecha': ultimo.fecha, 'monto': _pesos(ultimo.monto), 'monto_num': ultimo.monto,
+                             'medio': ultimo.get_medio_display()} if ultimo else None),
+            'pagos': [{'fecha': p.fecha, 'monto': _pesos(p.monto), 'medio': p.get_medio_display()}
+                      for p in ab.pagos.order_by('-fecha', '-id')[:4]],
+            'equipos': [{'tipo': e.get_tipo_display(), 'modelo': f'{e.marca} {e.modelo}'.strip(),
+                         'estado': e.estado, 'estado_display': e.get_estado_display()} for e in equipos],
+            'reclamos': [{'numero': t.numero, 'asunto': t.asunto, 'categoria': t.get_categoria_display(),
+                          'estado': t.estado, 'estado_display': t.get_estado_display(),
+                          'fecha': timezone.localtime(t.fecha_apertura).date()}
+                         for t in ab.tickets.filter(estado__in=Ticket.ESTADOS_ABIERTOS).order_by('-fecha_apertura')[:5]],
+            'visitas': [{'numero': o.numero, 'tipo': o.get_tipo_display(), 'estado': o.estado,
+                         'estado_display': o.get_estado_display(),
+                         'fecha': timezone.localtime(o.fecha_programada) if o.fecha_programada else None}
+                        for o in ab.ordenes.filter(estado__in=OrdenTrabajo.ESTADOS_ABIERTOS)[:5]],
+        })
+    return bloques

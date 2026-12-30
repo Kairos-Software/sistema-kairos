@@ -6,79 +6,304 @@
 
 {% block content %}
 
-<section class="pu-section pu-consulta">
-    <div class="pu-wrap pu-consulta__wrap">
+{% if modo == 'resultado' %}
+{# ═════════════════════════ RESULTADO ═════════════════════════ #}
+<section class="pu-section pu-cq">
+    <div class="pu-hero__fx pu-hero__fx--suave" aria-hidden="true"></div>
+    <div class="pu-wrap">
 
-    {% if consultado %}
+        <p class="pu-label">Tu cuenta</p>
 
-        <p class="pu-label">Cuenta encontrada</p>
-        <h1 class="pu-h1">{{ cliente.get_nombre_display }}</h1>
-        <div class="pu-cq-meta">
-            <span class="pu-cq-code">{{ cliente.codigo }}</span>
-            <span class="pu-badge pu-badge--{{ cliente.estado }}">{{ cliente.get_estado_display }}</span>
+        {% if familia %}
+        <div class="pu-panel pu-cq-familia">
+            <span class="pu-cq-familia__ico" aria-hidden="true">{% include 'core/publico/_icono_area.html' with slug='asistencia' %}</span>
+            <div class="pu-cq-familia__txt">
+                <h1 class="pu-cq-familia__title">{{ familia.nombre }}</h1>
+                <p>
+                    <span class="pu-code">{{ familia.codigo }}</span>
+                    · {{ familia.miembros }} integrante{{ familia.miembros|pluralize }}
+                    {% if familia.direccion %}· {{ familia.direccion }}{% endif %}
+                </p>
+            </div>
+            {% if fichas|length > 1 %}
+            <nav class="pu-cq-indice" aria-label="Integrantes">
+                {% for f in fichas %}
+                <a href="#cliente-{{ f.codigo }}">{{ f.nombre }}{% if f.unidad %} · {{ f.unidad }}{% endif %}</a>
+                {% endfor %}
+            </nav>
+            {% endif %}
         </div>
+        {% endif %}
 
-        {% if grupos %}
-        <div class="pu-cq-areas">
-            {% for area_nombre, servicios in grupos %}
-            <section class="pu-cq-area">
-                <h2 class="pu-cq-area__title">{{ area_nombre }}<span>{{ servicios|length }}</span></h2>
-                <ul>
-                    {% for s in servicios %}
-                    <li class="pu-cq-svc">
-                        <div class="pu-cq-svc__top">
-                            <span class="pu-cq-svc__name">{{ s.nombre }}</span>
-                            <span class="pu-badge pu-badge--{{ s.estado }}">{{ s.estado_display }}</span>
+        {% for f in fichas %}
+        <article class="pu-cq-ficha" id="cliente-{{ f.codigo }}">
+
+            <header class="pu-cq-head">
+                <span class="pu-avatar" aria-hidden="true">{{ f.nombre|first|upper }}</span>
+                <div class="pu-cq-head__txt">
+                    {% if forloop.first and not familia %}
+                    <h1 class="pu-cq-head__name">{{ f.nombre }}</h1>
+                    {% else %}
+                    <h2 class="pu-cq-head__name">{{ f.nombre }}</h2>
+                    {% endif %}
+                    <div class="pu-cq-head__meta">
+                        <span class="pu-badge pu-badge--{{ f.estado }}">{{ f.estado_display }}</span>
+                        {% if f.familia %}<span>{{ f.familia }}{% if f.unidad %} · {{ f.unidad }}{% endif %}</span>{% endif %}
+                    </div>
+                </div>
+                <ul class="pu-cq-ids">
+                    {% for etiqueta, valor in f.identificaciones %}
+                    <li><span>{{ etiqueta }}</span><b>{{ valor }}</b></li>
+                    {% endfor %}
+                </ul>
+            </header>
+
+            {# ── KPIs ─────────────────────────────────────────── #}
+            <div class="pu-kpis">
+                <div class="pu-kpi {% if f.resumen.al_dia %}pu-kpi--ok{% elif f.resumen.deuda_vencida > 0 %}pu-kpi--mal{% else %}pu-kpi--aviso{% endif %}">
+                    <span class="pu-kpi__lbl">Estado de cuenta</span>
+                    {% if f.resumen.al_dia %}
+                    <b class="pu-kpi__val">Al día</b>
+                    <span class="pu-kpi__sub">No tenés saldo pendiente</span>
+                    {% else %}
+                    <b class="pu-kpi__val">{{ f.resumen.saldo_display }}</b>
+                    <span class="pu-kpi__sub">{% if f.resumen.deuda_vencida > 0 %}Vencido: {{ f.resumen.deuda_vencida_display }}{% else %}Saldo pendiente{% endif %}</span>
+                    {% endif %}
+                </div>
+                <div class="pu-kpi">
+                    <span class="pu-kpi__lbl">Último pago</span>
+                    {% if f.resumen.ultimo_pago %}
+                    <b class="pu-kpi__val">{{ f.resumen.ultimo_pago.monto }}</b>
+                    <span class="pu-kpi__sub">{{ f.resumen.ultimo_pago.fecha|date:'d/m/Y' }} · {{ f.resumen.ultimo_pago.medio }}</span>
+                    {% else %}
+                    <b class="pu-kpi__val pu-kpi__val--chico">Sin pagos</b>
+                    <span class="pu-kpi__sub">Todavía no registramos pagos</span>
+                    {% endif %}
+                </div>
+                <div class="pu-kpi">
+                    <span class="pu-kpi__lbl">Próximo vencimiento</span>
+                    {% if f.resumen.proximo_vencimiento %}
+                    <b class="pu-kpi__val">{{ f.resumen.proximo_vencimiento.fecha|date:'d/m/Y' }}</b>
+                    <span class="pu-kpi__sub">{{ f.resumen.proximo_vencimiento.monto }} · {{ f.resumen.proximo_vencimiento.concepto }}</span>
+                    {% else %}
+                    <b class="pu-kpi__val pu-kpi__val--chico">Nada pendiente</b>
+                    <span class="pu-kpi__sub">No hay vencimientos</span>
+                    {% endif %}
+                </div>
+                <div class="pu-kpi">
+                    <span class="pu-kpi__lbl">Servicios activos</span>
+                    <b class="pu-kpi__val">{{ f.resumen.servicios_activos }}</b>
+                    <span class="pu-kpi__sub">En todas las áreas</span>
+                </div>
+                <div class="pu-kpi">
+                    <span class="pu-kpi__lbl">Equipos en el taller</span>
+                    <b class="pu-kpi__val">{% if f.asistencia %}{{ f.resumen.equipos_taller }}{% else %}—{% endif %}</b>
+                    <span class="pu-kpi__sub">Asistencia técnica</span>
+                </div>
+            </div>
+
+            {# ── INTERNET ─────────────────────────────────────── #}
+            {% for a in f.internet %}
+            <section class="pu-panel pu-cq-sec pu-cq-sec--internet">
+                <header class="pu-cq-sec__head">
+                    <span class="pu-cq-sec__ico" aria-hidden="true">{% include 'core/publico/_icono_area.html' with slug='internet' %}</span>
+                    <div class="pu-cq-sec__tit">
+                        <p class="pu-cq-sec__area">Internet · N.º {{ a.numero }}</p>
+                        <h3>{{ a.nombre }}</h3>
+                    </div>
+                    <span class="pu-badge pu-badge--{{ a.estado }}">{{ a.estado_display }}</span>
+                </header>
+
+                <dl class="pu-datos">
+                    <div><dt>Velocidad</dt><dd>{{ a.velocidad }}</dd></div>
+                    <div><dt>Tecnología</dt><dd>{{ a.tecnologia }}</dd></div>
+                    <div><dt>Abono mensual</dt><dd class="pu-nowrap">{{ a.abono }}</dd></div>
+                    <div class="pu-datos__ancho"><dt>Domicilio</dt><dd>{{ a.domicilio }}</dd></div>
+                </dl>
+
+                <p class="pu-saldo {% if a.saldo > 0 %}pu-saldo--debe{% elif a.saldo < 0 %}pu-saldo--favor{% else %}pu-saldo--ok{% endif %}">
+                    <b>{{ a.saldo_texto }}</b>
+                    {% if a.proximo_vencimiento %}<span>Vence el {{ a.proximo_vencimiento.fecha|date:'d/m/Y' }} · {{ a.proximo_vencimiento.monto }}</span>{% endif %}
+                </p>
+
+                <div class="pu-cq-blocks">
+                    {% if a.cargos_pendientes %}
+                    <div class="pu-cq-block pu-cq-block--ancho">
+                        <h4>Cargos pendientes</h4>
+                        <div class="pu-tabla-wrap">
+                            <table class="pu-tabla">
+                                <thead><tr><th>Concepto</th><th>Vence</th><th class="pu-num">Pendiente</th><th>Estado</th></tr></thead>
+                                <tbody>
+                                {% for c in a.cargos_pendientes %}
+                                <tr>
+                                    <td>{{ c.concepto }}</td>
+                                    <td class="pu-nowrap">{{ c.vence|date:'d/m/Y' }}</td>
+                                    <td class="pu-num">{{ c.pendiente }}</td>
+                                    <td><span class="pu-badge pu-badge--{{ c.estado }}">{{ c.estado_display }}</span></td>
+                                </tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
                         </div>
-                        {% if s.descripcion %}<p class="pu-cq-svc__desc">{{ s.descripcion }}</p>{% endif %}
-                        {% if s.identificador %}<p class="pu-cq-svc__id">N.º {{ s.identificador }}</p>{% endif %}
+                    </div>
+                    {% endif %}
+
+                    {% if a.pagos %}
+                    <div class="pu-cq-block">
+                        <h4>Últimos pagos</h4>
+                        <ul class="pu-lista">
+                            {% for p in a.pagos %}
+                            <li><span>{{ p.fecha|date:'d/m/Y' }} · {{ p.medio }}</span><b class="pu-nowrap">{{ p.monto }}</b></li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    {% if a.equipos %}
+                    <div class="pu-cq-block">
+                        <h4>Equipos en comodato</h4>
+                        <ul class="pu-lista">
+                            {% for e in a.equipos %}
+                            <li><span><b>{{ e.tipo }}</b> {{ e.modelo }}</span><span class="pu-badge pu-badge--{{ e.estado }}">{{ e.estado_display }}</span></li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    {% if a.reclamos %}
+                    <div class="pu-cq-block">
+                        <h4>Reclamos abiertos</h4>
+                        <ul class="pu-lista">
+                            {% for t in a.reclamos %}
+                            <li><span><b>{{ t.asunto }}</b><small>{{ t.numero }} · {{ t.categoria }} · {{ t.fecha|date:'d/m/Y' }}</small></span><span class="pu-badge pu-badge--{{ t.estado }}">{{ t.estado_display }}</span></li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    {% if a.visitas %}
+                    <div class="pu-cq-block">
+                        <h4>Visitas técnicas</h4>
+                        <ul class="pu-lista">
+                            {% for o in a.visitas %}
+                            <li><span><b>{{ o.tipo }}</b><small>{{ o.numero }} · {% if o.fecha %}{{ o.fecha|date:'d/m/Y H:i' }}{% else %}A coordinar{% endif %}</small></span><span class="pu-badge pu-badge--{{ o.estado }}">{{ o.estado_display }}</span></li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+            {% endfor %}
+
+            {# ── ASISTENCIA TÉCNICA ───────────────────────────── #}
+            {% if f.asistencia %}
+            <section class="pu-panel pu-cq-sec pu-cq-sec--asistencia">
+                <header class="pu-cq-sec__head">
+                    <span class="pu-cq-sec__ico" aria-hidden="true">{% include 'core/publico/_icono_area.html' with slug='asistencia' %}</span>
+                    <div class="pu-cq-sec__tit">
+                        <p class="pu-cq-sec__area">Asistencia técnica</p>
+                        <h3>Equipos en el taller</h3>
+                    </div>
+                </header>
+                <ul class="pu-lista">
+                    {% for e in f.asistencia.equipos %}
+                    <li>
+                        <span><b>{{ e.equipo }}</b><small>{{ e.numero }} · Ingresó el {{ e.ingreso|date:'d/m/Y' }}{% if e.falla %} · {{ e.falla }}{% endif %}{% if e.presupuesto %} · Presupuesto {{ e.presupuesto }}{% endif %}</small></span>
+                        {% if e.listo_para_retirar %}<span class="pu-badge pu-badge--activo">Listo para retirar</span>{% else %}<span class="pu-badge pu-badge--{{ e.estado }}">{{ e.estado_display }}</span>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+            </section>
+            {% else %}
+            <section class="pu-cq-pronto">
+                <span class="pu-cq-sec__ico" aria-hidden="true">{% include 'core/publico/_icono_area.html' with slug='asistencia' %}</span>
+                <p><b>Equipos en el taller</b> <span class="pu-badge pu-badge--pronto">Próximamente</span><br>
+                Cuando dejes un equipo en Asistencia técnica vas a ver acá en qué estado está: ingresado, en diagnóstico, presupuestado o listo para retirar.</p>
+            </section>
+            {% endif %}
+
+            {# ── OTROS SERVICIOS ──────────────────────────────── #}
+            {% for g in f.servicios %}
+            <section class="pu-panel pu-cq-sec">
+                <header class="pu-cq-sec__head">
+                    <span class="pu-cq-sec__ico" aria-hidden="true">{% include 'core/publico/_icono_area.html' with slug=g.clave %}</span>
+                    <div class="pu-cq-sec__tit">
+                        <p class="pu-cq-sec__area">Servicios contratados</p>
+                        <h3>{{ g.nombre }}</h3>
+                    </div>
+                </header>
+                <ul class="pu-lista">
+                    {% for s in g.items %}
+                    <li>
+                        <span><b>{{ s.nombre }}</b>{% if s.descripcion or s.identificador or s.monto %}<small>{% if s.identificador %}N.º {{ s.identificador }}{% endif %}{% if s.identificador and s.descripcion %} · {% endif %}{{ s.descripcion }}{% if s.monto %} · {{ s.monto }}{% endif %}</small>{% endif %}</span>
+                        <span class="pu-badge pu-badge--{{ s.estado }}">{{ s.estado_display }}</span>
                     </li>
                     {% endfor %}
                 </ul>
             </section>
             {% endfor %}
+
+            {% if f.vacia %}
+            <p class="pu-destacado">
+                Todavía no tenés servicios cargados en tu cuenta. Si creés que es un
+                error, escribinos a <a href="mailto:{{ contacto.email }}">{{ contacto.email }}</a>.
+            </p>
+            {% endif %}
+        </article>
+        {% endfor %}
+
+        <div class="pu-cq-fin">
+            <a href="{% url 'core:consulta' %}" class="pu-btn pu-btn--ghost pu-btn--lg">Consultar otra cuenta</a>
+            <p>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 10.5V8a3.5 3.5 0 1 1 7 0v2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                Por seguridad, cerrá esta página cuando termines.
+            </p>
         </div>
-        {% else %}
-        <p class="pu-destacado">
-            Todavía no tenés servicios cargados en tu cuenta. Si creés que es un
-            error, escribinos a <a href="mailto:{{ contacto.email }}">{{ contacto.email }}</a>.
-        </p>
-        {% endif %}
-
-        <a href="{% url 'core:consulta' %}" class="pu-btn pu-btn--ghost pu-btn--block">Consultar otra cuenta</a>
-
-    {% else %}
-
-        <p class="pu-label">Portal de clientes</p>
-        <h1 class="pu-h1">Consultá tu cuenta</h1>
-        <p class="pu-consulta__lead">
-            Ingresá tu DNI o tu número de cliente para ver los servicios que tenés
-            contratados y su estado. Sin usuario ni contraseña.
-        </p>
-
-        {% if error %}<p class="pu-alert" role="alert">{{ error }}</p>{% endif %}
-
-        <form method="post" class="pu-form" autocomplete="off">
-            {% csrf_token %}
-            <div class="pu-hp" aria-hidden="true">
-                <label>Empresa <input type="text" name="empresa" tabindex="-1" autocomplete="off"></label>
-            </div>
-            <label class="pu-field">
-                <span>DNI o número de cliente</span>
-                <input type="text" name="dato" value="{{ dato|default:'' }}"
-                       placeholder="Ej: 30111222 · o · GK-000000-AA" required autofocus>
-            </label>
-            <button type="submit" class="pu-btn pu-btn--orange pu-btn--block">Consultar</button>
-        </form>
-
-        <p class="pu-consulta__hint">
-            El número de cliente figura en tu comprobante o contrato, con el
-            formato <code>GK-000000-AA</code>.
-        </p>
-
-    {% endif %}
-
     </div>
 </section>
+
+{% else %}
+{# ═════════════════════════ FORMULARIO ═════════════════════════ #}
+<section class="pu-hero pu-hero--consulta">
+    <div class="pu-hero__fx" aria-hidden="true"></div>
+    <div class="pu-wrap pu-hero__grid">
+        <div class="pu-panel pu-hero__panel" id="consultar">
+            <div class="pu-panel__head">
+                <span class="pu-panel__ico" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/>
+                        <path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                </span>
+                <div>
+                    <h1 class="pu-panel__title">Consultá tu cuenta</h1>
+                    <p class="pu-panel__sub">Estado de cuenta, último pago, servicios y equipos.</p>
+                </div>
+            </div>
+            {% include 'core/publico/_form_consulta.html' with form_id='cf-consulta' foco=True %}
+        </div>
+
+        <div class="pu-cq-ayuda">
+            <p class="pu-label">¿Con qué dato consulto?</p>
+            <h2 class="pu-h2">Usá el que tengas a mano</h2>
+            <ul class="pu-cq-ayuda__lista">
+                {% for i in identificadores %}
+                <li>
+                    <b>{{ i.nombre }}</b>
+                    <code>{{ i.ejemplo }}</code>
+                    <span>{{ i.areas }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+            <p class="pu-nota">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                </svg>
+                Con el DNI ves tu cuenta directo. Con cualquier otro dato te pedimos los últimos {{ verificacion_largo }} números del DNI del titular.
+            </p>
+        </div>
+    </div>
+</section>
+{% endif %}
 
 {% endblock %}

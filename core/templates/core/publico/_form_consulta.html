@@ -1,0 +1,66 @@
+{# Formulario "Consultá tu cuenta". Se usa en la portada y en /consulta/. #}
+<form method="post" action="{% url 'core:consulta' %}" class="pu-cform{% if modo == 'verificar' %} is-verificar{% endif %}" autocomplete="off" novalidate>
+    {% csrf_token %}
+    <div class="pu-hp" aria-hidden="true">
+        <label>Empresa <input type="text" name="empresa" tabindex="-1" autocomplete="off"></label>
+    </div>
+
+    <label class="pu-field">
+        <span class="pu-field__lbl">DNI, N.º de cliente, familia o apellido y nombre</span>
+        <span class="pu-field__box">
+            <svg class="pu-field__ico" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.6"/>
+                <circle cx="9" cy="11" r="2.2" stroke="currentColor" stroke-width="1.6"/>
+                <path d="M5.8 16.2c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h4M14.5 13.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <input type="text" name="dato" value="{{ dato|default:'' }}" maxlength="80" required
+                   placeholder="Ej: 30111222 · CRKI-000045 · Familia López"
+                   class="pu-cform__dato" aria-describedby="{{ form_id|default:'cf' }}-detecta"
+                   {% if foco and modo != 'verificar' %}autofocus{% endif %}>
+        </span>
+        <span class="pu-cform__detecta" id="{{ form_id|default:'cf' }}-detecta" aria-live="polite">{% if tipo_nombre %}Detectamos: {{ tipo_nombre }}{% endif %}</span>
+    </label>
+
+    <div class="pu-cform__verif">
+        {% if modo == 'verificar' %}
+        <p class="pu-cform__aviso">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Detectamos {{ tipo_nombre }}. Para proteger tu cuenta, confirmá los últimos {{ verificacion_largo }} números del DNI del titular{% if tipo == 'familia' or tipo == 'nombre' %} (o de algún integrante de la familia){% endif %}.</span>
+        </p>
+        {% endif %}
+        <label class="pu-field">
+            <span class="pu-field__lbl">Últimos {{ verificacion_largo }} números del DNI del titular</span>
+            <span class="pu-field__box pu-field__box--pin">
+                <svg class="pu-field__ico" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="5" y="10.5" width="14" height="9.5" rx="2" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M8.5 10.5V8a3.5 3.5 0 1 1 7 0v2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                <input type="text" name="verificacion" inputmode="numeric" pattern="\d{3}" maxlength="{{ verificacion_largo }}"
+                       autocomplete="off" placeholder="•••" class="pu-cform__pin"
+                       {% if modo == 'verificar' %}autofocus required{% endif %}>
+            </span>
+            <span class="pu-field__help">Solo si no consultás con el DNI. Si es una familia, sirve el DNI de cualquier integrante.</span>
+        </label>
+    </div>
+
+    {% if error %}<p class="pu-alert" role="alert">{{ error }}</p>{% endif %}
+
+    <button type="submit" class="pu-btn pu-btn--orange pu-btn--lg pu-btn--block" {% if bloqueado %}disabled data-bloqueado{% endif %}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/>
+            <path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        Consultar
+    </button>
+
+    <p class="pu-cform__seguro">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="5" y="10.5" width="14" height="9.5" rx="2" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M8.5 10.5V8a3.5 3.5 0 1 1 7 0v2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        Sin usuario ni contraseña. No mostramos claves ni datos técnicos.
+    </p>
+</form>

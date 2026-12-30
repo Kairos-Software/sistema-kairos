@@ -1,37 +1,206 @@
 {% extends 'core/publico/base_publico.html' %}
 {% load static %}
 
-{% block title %}Grupo Kairos — Servicios que simplifican tu vida{% endblock %}
+{% block title %}Grupo Kairos — Portal de clientes: tu cuenta, tus equipos y tus servicios{% endblock %}
 
 {% block content %}
 
+{# ── HERO + CONSULTA ─────────────────────────────────────────── #}
 <section class="pu-hero">
-    <div class="pu-wrap pu-hero__inner">
-        <p class="pu-eyebrow">Servicios que simplifican tu vida</p>
-        <h1 class="pu-hero__title">Tecnología para tu <span>negocio</span> y tu <span>casa</span></h1>
-        <p class="pu-hero__lead">
-            Cobranzas, software e internet gestionados de punta a punta por un
-            mismo equipo. Vos te ocupás de lo tuyo; lo técnico corre por nuestra cuenta.
-        </p>
-        <div class="pu-hero__cta">
-            <a href="{% url 'core:consulta' %}" class="pu-btn pu-btn--orange pu-btn--lg">Consultá tu cuenta</a>
-            <a href="#areas" class="pu-btn pu-btn--ghost pu-btn--lg">Ver las áreas</a>
+    <div class="pu-hero__fx" aria-hidden="true"></div>
+    <div class="pu-wrap pu-hero__grid pu-hero__grid--home">
+        <div class="pu-hero__texto">
+            <p class="pu-eyebrow"><span class="pu-dot"></span> Portal de clientes · Grupo Kairos</p>
+            <h1 class="pu-hero__title">Tu cuenta, tus equipos y tus servicios. <span class="pu-grad">En un solo lugar.</span></h1>
+            <p class="pu-hero__lead">
+                Con un solo dato ves tu <b>estado de cuenta</b>, tu <b>último pago</b>, los
+                <b>servicios que tenés contratados</b> y los <b>equipos que dejaste en el taller</b>,
+                de todas nuestras áreas: Cobranzas, Internet, Software y Asistencia técnica.
+            </p>
         </div>
-        <ul class="pu-stats">
-            <li><b>11</b><span>servicios</span></li>
-            <li><b>24/7</b><span>soporte</span></li>
-            <li><b>+500</b><span>clientes</span></li>
-        </ul>
+
+        <div class="pu-hero__extra">
+            <ul class="pu-hero__checks">
+                <li>Sin usuario ni contraseña</li>
+                <li>Al instante, las 24 horas</li>
+                <li>Tus datos protegidos</li>
+            </ul>
+            <ul class="pu-stats">
+                <li><b>11</b><span>servicios</span></li>
+                <li><b>24/7</b><span>soporte</span></li>
+                <li><b>+500</b><span>clientes</span></li>
+            </ul>
+        </div>
+
+        <div class="pu-panel pu-hero__panel" id="consultar">
+            <div class="pu-panel__head">
+                <span class="pu-panel__ico" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/>
+                        <path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                </span>
+                <div>
+                    <h2 class="pu-panel__title">Consultá tu cuenta</h2>
+                    <p class="pu-panel__sub">Ingresá el dato con el que te conocemos.</p>
+                </div>
+            </div>
+            {% include 'core/publico/_form_consulta.html' with form_id='cf-home' %}
+            <div class="pu-ids">
+                <p class="pu-ids__lbl">Podés usar</p>
+                <ul>
+                    {% for i in identificadores %}
+                    <li class="pu-chip" title="{{ i.areas }}"><b>{{ i.nombre }}</b><span>{{ i.ejemplo }}</span></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
     </div>
 </section>
 
+{# ── QUÉ PODÉS CONSULTAR ──────────────────────────────────────── #}
+<section class="pu-section" id="que-consultar">
+    <div class="pu-wrap">
+        <p class="pu-label">Qué podés consultar</p>
+        <h2 class="pu-h2">Todo lo tuyo, a la vista</h2>
+        <p class="pu-section__lead">Una sola consulta junta la información de todas las áreas donde sos cliente.</p>
+
+        <div class="pu-info-grid">
+            <article class="pu-info">
+                <span class="pu-info__ico pu-info__ico--orange" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21V3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 8h6M9 12h6M9 16h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                </span>
+                <h3>Estado de cuenta</h3>
+                <p>Si estás al día, cuánto debés y qué está vencido.</p>
+            </article>
+            <article class="pu-info">
+                <span class="pu-info__ico pu-info__ico--green" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 9.5v.01M17.5 14.5v.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+                </span>
+                <h3>Último pago y vencimientos</h3>
+                <p>Cuándo pagaste por última vez, cuánto y cuál es tu próximo vencimiento.</p>
+            </article>
+            <article class="pu-info">
+                <span class="pu-info__ico pu-info__ico--cyan" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="4" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="1.6"/><path d="M17.5 14v7M14 17.5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                </span>
+                <h3>Servicios contratados</h3>
+                <p>Lo que tenés en cada área, con su estado: activo, suspendido o de baja.</p>
+            </article>
+            <article class="pu-info pu-info--pronto">
+                <span class="pu-badge pu-badge--pronto">Próximamente</span>
+                <span class="pu-info__ico pu-info__ico--orange" aria-hidden="true">
+                    {% include 'core/publico/_icono_area.html' with slug='asistencia' %}
+                </span>
+                <h3>Equipos en el taller</h3>
+                <p>Seguí el estado de tu PC, celular o equipo en Asistencia técnica: ingresado, en diagnóstico, presupuestado o listo para retirar.</p>
+            </article>
+            <article class="pu-info">
+                <span class="pu-info__ico pu-info__ico--cyan" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H8l-4 3V5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 9.5h8M8 12.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                </span>
+                <h3>Reclamos y visitas técnicas</h3>
+                <p>Tus reclamos de Internet abiertos y las visitas que tenés programadas.</p>
+            </article>
+            <article class="pu-info">
+                <span class="pu-info__ico pu-info__ico--green" aria-hidden="true">
+                    {% include 'core/publico/_icono_area.html' with slug='internet' %}
+                </span>
+                <h3>Equipos en comodato</h3>
+                <p>El router, la ONU o la antena que te instalamos, con su estado.</p>
+            </article>
+        </div>
+    </div>
+</section>
+
+{# ── CÓMO TE IDENTIFICÁS ─────────────────────────────────────── #}
+<section class="pu-section pu-section--alt" id="identificarte">
+    <div class="pu-wrap">
+        <p class="pu-label">Cómo te identificás</p>
+        <h2 class="pu-h2">Una sola cuenta para todas las áreas</h2>
+        <p class="pu-section__lead">
+            Todas nuestras áreas comparten tu misma cuenta de cliente. Cada una te da
+            además su propio número: usá el que tengas a mano.
+        </p>
+
+        <div class="pu-idgrid">
+            <article class="pu-idcard pu-idcard--internet">
+                <header>
+                    <span class="pu-idcard__ico" aria-hidden="true">{% include 'core/publico/_icono_area.html' with slug='internet' %}</span>
+                    <h3>Internet</h3>
+                </header>
+                <ul>
+                    <li><b>CRKI + N.º de cliente</b><code>CRKI-000045</code></li>
+                    <li><b>DNI del titular</b><code>30111222</code></li>
+                </ul>
+            </article>
+            <article class="pu-idcard pu-idcard--asistencia">
+                <header>
+                    <span class="pu-idcard__ico" aria-hidden="true">{% include 'core/publico/_icono_area.html' with slug='asistencia' %}</span>
+                    <h3>Asistencia técnica</h3>
+                </header>
+                <ul>
+                    <li><b>Familia</b><code>Familia López</code></li>
+                    <li><b>N.º de familia</b><code>FAM-000012</code></li>
+                    <li><b>DNI o apellido y nombre completo</b><code>Pérez Juan Carlos</code></li>
+                </ul>
+            </article>
+            <article class="pu-idcard pu-idcard--cobranzas">
+                <header>
+                    <span class="pu-idcard__ico" aria-hidden="true">{% include 'core/publico/_icono_area.html' with slug='cobranzas' %}</span>
+                    <h3>Cobranzas y Software</h3>
+                </header>
+                <ul>
+                    <li><b>DNI del titular</b><code>30111222</code></li>
+                    <li><b>N.º de cliente Kairos</b><code>GK-000123-AA</code></li>
+                </ul>
+            </article>
+        </div>
+
+        <p class="pu-nota">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            </svg>
+            Si consultás con cualquier dato que no sea el DNI, te pedimos los últimos {{ verificacion_largo }} números del DNI del titular para proteger tu cuenta.
+        </p>
+    </div>
+</section>
+
+{# ── CÓMO FUNCIONA ───────────────────────────────────────────── #}
+<section class="pu-section">
+    <div class="pu-wrap">
+        <p class="pu-label">Cómo funciona</p>
+        <h2 class="pu-h2">Tres pasos y listo</h2>
+        <ol class="pu-steps">
+            <li>
+                <span class="pu-steps__n">01</span>
+                <h3>Ingresá tu dato</h3>
+                <p>DNI, N.º de cliente, familia o tu apellido y nombre completo.</p>
+            </li>
+            <li>
+                <span class="pu-steps__n">02</span>
+                <h3>Confirmá si hace falta</h3>
+                <p>Si no usaste el DNI, te pedimos sus últimos {{ verificacion_largo }} números.</p>
+            </li>
+            <li>
+                <span class="pu-steps__n">03</span>
+                <h3>Mirá todo</h3>
+                <p>Estado de cuenta, pagos, servicios y equipos, de todas las áreas.</p>
+            </li>
+        </ol>
+        <div class="pu-center">
+            <a href="#consultar" class="pu-btn pu-btn--orange pu-btn--lg">Consultar ahora</a>
+        </div>
+    </div>
+</section>
+
+{# ── ÁREAS ───────────────────────────────────────────────────── #}
 <section class="pu-section pu-section--alt" id="areas">
     <div class="pu-wrap">
         <p class="pu-label">Áreas</p>
         <h2 class="pu-h2">Elegí un área para conocerla</h2>
         <p class="pu-section__lead">
-            Tres de nuestras once áreas ya están integradas a este sistema, con
-            cuenta online para cada cliente.
+            Estas áreas ya están integradas al sistema y tienen cuenta online para cada cliente.
         </p>
 
         <div class="pu-areas">
@@ -47,15 +216,22 @@
                 </span>
             </a>
             {% endfor %}
+            <div class="pu-area-card pu-area-card--asistencia pu-area-card--pronto">
+                <span class="pu-badge pu-badge--pronto">Próximamente</span>
+                <span class="pu-area-card__icon">{% include 'core/publico/_icono_area.html' with slug='asistencia' %}</span>
+                <h3>Asistencia técnica</h3>
+                <p>Reparación de PC, celulares y equipos: seguí el estado de tu equipo en el taller.</p>
+            </div>
         </div>
 
         <p class="pu-otros">
             <b>Además ofrecemos</b>
-            {% for s in otros_servicios %}{{ s }}{% if not forloop.last %} · {% endif %}{% endfor %}
+            {% for s in otros_servicios %}<span>{{ s }}</span>{% endfor %}
         </p>
     </div>
 </section>
 
+{# ── POR QUÉ KAIROS ──────────────────────────────────────────── #}
 <section class="pu-section">
     <div class="pu-wrap">
         <p class="pu-label">Por qué Kairos</p>
@@ -78,16 +254,6 @@
                 <p>Hablás con alguien que conoce tu caso, no con un call center genérico.</p>
             </div>
         </div>
-    </div>
-</section>
-
-<section class="pu-cta">
-    <div class="pu-wrap pu-cta__inner">
-        <div>
-            <h2 class="pu-h2">¿Ya sos cliente?</h2>
-            <p>Consultá los servicios que tenés contratados con tu DNI o tu número de cliente. Sin usuario ni contraseña.</p>
-        </div>
-        <a href="{% url 'core:consulta' %}" class="pu-btn pu-btn--orange pu-btn--lg">Consultá tu cuenta</a>
     </div>
 </section>
 

@@ -1,12 +1,11 @@
 import time
 
-from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import render
 from django.views import View
 from django.views.generic import TemplateView
 
-from .models import Cliente
+from . import consulta_publica as cp
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -136,6 +135,8 @@ class HomeView(TemplateView):
         ctx = super().get_context_data(**kwargs)
         ctx.update(_nav('inicio'))
         ctx['otros_servicios'] = OTROS_SERVICIOS
+        ctx['identificadores'] = cp.IDENTIFICADORES
+        ctx['verificacion_largo'] = cp.VERIFICACION_LARGO
         return ctx
 
 
@@ -150,75 +151,68 @@ class AreaView(View):
 
 
 class ConsultaClienteView(View):
+    """Consultá tu cuenta: DNI, N.º de cliente (GK / CRKI), familia o nombre."""
     template_name = 'core/publico/consulta.html'
 
-    def _ctx(self, extra=None):
+    def _render(self, request, extra=None, status=200):
         ctx = _nav('consulta')
+        ctx['identificadores'] = cp.IDENTIFICADORES
+        ctx['verificacion_largo'] = cp.VERIFICACION_LARGO
+        ctx.setdefault('modo', 'form')
         if extra:
             ctx.update(extra)
-        return ctx
+        resp = render(request, self.template_name, ctx, status=status)
+        resp['Cache-Control'] = 'no-store'
+        return resp
 
     def get(self, request):
-        return render(request, self.template_name, self._ctx())
+        return self._render(request, {'dato': request.GET.get('dato', '').strip()[:80]})
 
     def post(self, request):
-        # Anti-fuerza-bruta mínimo: honeypot + pequeña demora.
+        # Honeypot: los bots completan el campo oculto.
         if request.POST.get('empresa', '').strip():
-            return render(request, self.template_name,
-                          self._ctx({'error': 'No pudimos procesar la consulta.'}))
+            return self._render(request, {'error': 'No pudimos procesar la consulta.'}, status=400)
+
+        ip = cp.ip_de(request)
+        dato = request.POST.get('dato', '').strip()[:80]
+        verificacion = cp.solo_digitos(request.POST.get('verificacion', ''))[:cp.VERIFICACION_LARGO]
+        base = {'dato': dato}
+        try:
+            cp.controlar_tope(ip)
+        except cp.ConsultaBloqueada:
+            return self._render(request, {**base, 'error': 'Hiciste demasiadas consultas sin éxito. '
+                                          'Esperá unos minutos y volvé a intentar.', 'bloqueado': True},
+                                status=429)
         time.sleep(0.4)
 
-        dato = request.POST.get('dato', '').strip()
+        tipo, valor = cp.identificar(dato)
+        if tipo is None:
+            return self._render(request, {**base, 'error': 'Ingresá tu DNI, tu número de cliente '
+                                          '(GK o CRKI), tu familia o tu apellido y nombre completo.'})
+        base.update({'tipo': tipo, 'tipo_nombre': cp.TIPOS_NOMBRE[tipo],
+                     'pide_verificacion': cp.pide_verificacion(tipo)})
 
-        if not dato:
-            return render(request, self.template_name, self._ctx({
-                'dato': dato,
-                'error': 'Ingresá tu DNI o tu número de cliente.',
-            }))
+        if base['pide_verificacion'] and len(verificacion) != cp.VERIFICACION_LARGO:
+            return self._render(request, {**base, 'modo': 'verificar',
+                                          'error': '' if not verificacion else
+                                          f'Ingresá los últimos {cp.VERIFICACION_LARGO} números del DNI.'})
 
-        cliente = (
-            Cliente.objects
-            .filter(Q(dni__iexact=dato) | Q(codigo__iexact=dato))
-            .prefetch_related('servicios_contratados')
-            .first()
-        )
+        clientes, familia = cp.buscar(tipo, valor, verificacion)
+        if not clientes:
+            cp.registrar_fallido(ip)
+            return self._render(request, {**base, 'modo': 'verificar' if base['pide_verificacion'] else 'form',
+                                          'error': 'No encontramos una cuenta con esos datos. '
+                                                   'Revisalos y volvé a intentar.'})
 
-        if cliente is None:
-            return render(request, self.template_name, self._ctx({
-                'dato': dato,
-                'error': 'No encontramos una cuenta con ese dato. '
-                         'Revisá tu DNI o tu número de cliente.',
-            }))
-
-        grupos = {}
-        for s in cliente.servicios_contratados.all():
-            grupos.setdefault(s.get_area_display(), []).append({
-                'nombre': s.nombre,
-                'descripcion': s.descripcion,
-                'identificador': s.identificador,
-                'estado': s.estado,
-                'estado_display': s.get_estado_display(),
-            })
-
-        from areas.software.models import Instalacion
-        for inst in Instalacion.objects.filter(cliente=cliente).select_related('servicio'):
-            grupos.setdefault('Software', []).append({
-                'nombre': inst.servicio.nombre,
-                'descripcion': inst.descripcion,
-                'identificador': inst.dominio,
-                'estado': inst.estado,
-                'estado_display': inst.get_estado_display(),
-            })
-
-        # Internet: plan, velocidad, saldo y próximo vencimiento (solo si el
-        # abonado tiene el portal habilitado). Nunca se muestran credenciales
-        # ni datos técnicos.
-        from areas.internet.servicios import resumen_publico
-        for item in resumen_publico(cliente):
-            grupos.setdefault('Internet', []).append(item)
-
-        return render(request, self.template_name, self._ctx({
-            'cliente': cliente,
-            'grupos': sorted(grupos.items()),
+        fichas = [cp.ficha_cliente(c) for c in clientes]
+        return self._render(request, {
+            **base,
+            'modo': 'resultado',
+            'fichas': fichas,
+            'familia': ({'nombre': familia.get_nombre_display(), 'codigo': familia.codigo,
+                         'direccion': familia.direccion_referencia, 'miembros': len(fichas)}
+                        if familia else None),
+            # Compatibilidad con la plantilla anterior.
             'consultado': True,
-        }))
+            'cliente': clientes[0],
+        })

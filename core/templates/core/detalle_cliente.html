@@ -259,6 +259,7 @@
             {% if cliente.grupo_familiar %}
             <div class="field-grid">
                 <div class="field-item field-wide"><span class="fi-label">Grupo</span><span class="fi-value"><strong>{{ cliente.grupo_familiar }}</strong></span></div>
+                <div class="field-item"><span class="fi-label">N.º de familia</span><span class="fi-value"><strong>{{ cliente.grupo_familiar.codigo|default:'—' }}</strong></span></div>
                 <div class="field-item"><span class="fi-label">Unidad habitacional</span><span class="fi-value">{{ cliente.unidad_habitacional|default:'—' }}</span></div>
                 <div class="field-item field-wide"><span class="fi-label">Dirección de referencia</span><span class="fi-value">{{ cliente.grupo_familiar.direccion_referencia|default:'—' }}</span></div>
             </div>

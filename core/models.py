@@ -622,6 +622,9 @@ class GrupoFamiliar(models.Model):
     Ej: "Familia López — Terreno Av. San Martín 450"
     Dentro del grupo cada cliente tiene su propia unidad (Casa A, Depto 3B, etc.)
     """
+    codigo               = models.CharField('N.º de familia', max_length=15, unique=True, null=True,
+                               blank=True, editable=False,
+                               help_text='Generado automáticamente. Formato: FAM-000000')
     apellido_referencia  = models.CharField(max_length=100,
                                help_text='Apellido o nombre de referencia. Ej: López, Rodríguez')
     direccion_referencia = models.CharField(max_length=300, blank=True,
@@ -641,6 +644,13 @@ class GrupoFamiliar(models.Model):
 
     def get_nombre_display(self):
         return f"Familia {self.apellido_referencia}"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        # Número legible a partir del id (el id ya es único: sin carreras).
+        if not self.codigo and self.pk:
+            self.codigo = f'FAM-{self.pk:06d}'
+            type(self).objects.filter(pk=self.pk).update(codigo=self.codigo)
 
 
 # ══════════════════════════════════════════════════════════════════

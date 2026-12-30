@@ -176,7 +176,7 @@ class AbonadoFormTests(Base):
                              self.form_abonado(cobrar_instalacion='1', crear_orden='1'))
         ab = Abonado.objects.get()
         self.assertRedirects(r, reverse('internet:abonado_detalle', args=[ab.pk]))
-        self.assertEqual(ab.numero, f'INT-{ab.pk:06d}')
+        self.assertEqual(ab.numero, f'CRKI-{ab.pk:06d}')
         self.assertEqual(ab.mac, 'AA:BB:CC:DD:EE:FF')
         self.assertEqual(ab.creado_por, self.staff)
         self.assertTrue(ab.eventos.filter(tipo='alta').exists())
@@ -679,6 +679,38 @@ class ConsultaPublicaTests(Base):
         self.assertContains(r, ab.numero)
         for sensible in ('ClaveSuperSecreta', 'ana.pppoe', '100.64.0.9'):
             self.assertNotContains(r, sensible)
+
+    def test_cuenta_completa_por_numero_crki(self):
+        self.client.logout()
+        from django.core.cache import cache
+        cache.clear()
+        ab = self.crear_abonado()
+        Cargo.objects.create(abonado=ab, concepto='Abono enero', monto=D('20000'), fecha_vencimiento=date(2027, 1, 10))
+        Pago.objects.create(abonado=ab, fecha=date(2026, 12, 12), monto=D('5000'), medio='transferencia')
+        servicios.imputar_pagos(ab)
+        Equipo.objects.create(tipo='onu', marca='Huawei', modelo='HG8145', numero_serie='SN-SECRETO-1',
+                              mac='AA:BB:CC:00:11:22', estado=Equipo.ESTADO_COMODATO, abonado=ab)
+        Ticket.objects.create(abonado=ab, asunto='Se corta de noche', categoria='intermitencia')
+        self.assertTrue(ab.numero.startswith('CRKI-'))
+        corto = 'crki' + str(ab.pk)                       # CRKI-000001 también se escribe crki1
+        r = self.client.post(reverse('core:consulta'), {'dato': corto, 'verificacion': '222'})
+        self.assertEqual(r.context['modo'], 'resultado')
+        f = r.context['fichas'][0]
+        self.assertEqual(f['resumen']['saldo'], D('15000'))
+        self.assertEqual(f['resumen']['ultimo_pago']['fecha'], date(2026, 12, 12))
+        self.assertEqual(f['resumen']['proximo_vencimiento']['fecha'], date(2027, 1, 10))
+        self.assertIn(('Internet', ab.numero), f['identificaciones'])
+        a = f['internet'][0]
+        self.assertEqual([e['modelo'] for e in a['equipos']], ['Huawei HG8145'])
+        self.assertEqual([t['asunto'] for t in a['reclamos']], ['Se corta de noche'])
+        self.assertContains(r, 'Saldo pendiente $ 15.000,00')
+        self.assertContains(r, 'Se corta de noche')
+        for sensible in ('SN-SECRETO-1', 'AA:BB:CC:00:11:22'):
+            self.assertNotContains(r, sensible)
+        # Sin verificar no muestra nada
+        r = self.client.post(reverse('core:consulta'), {'dato': ab.numero})
+        self.assertEqual(r.context['modo'], 'verificar')
+        self.assertNotContains(r, 'Se corta de noche')
 
     def test_portal_deshabilitado_no_aparece(self):
         self.client.logout()

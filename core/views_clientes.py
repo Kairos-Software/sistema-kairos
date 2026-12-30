@@ -355,7 +355,7 @@ class GrupoFamiliarAjax(LoginRequiredMixin, View):
             )
         return JsonResponse({
             'grupos': [
-                {'id': g.pk, 'label': str(g), 'apellido': g.apellido_referencia}
+                {'id': g.pk, 'label': f'{g} ({g.codigo})' if g.codigo else str(g), 'apellido': g.apellido_referencia}
                 for g in qs[:20]
             ]
         })

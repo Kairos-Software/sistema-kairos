@@ -33,6 +33,10 @@ validar_mac = RegexValidator(
 )
 
 
+# N.º de cliente de Internet: CRKI-000123 (el cliente lo usa para consultar su cuenta).
+PREFIJO_ABONADO = 'CRKI'
+
+
 def _numerar(instancia, prefijo):
     """Número legible a partir del id (sin carreras: el id ya es único)."""
     if not instancia.numero and instancia.pk:
@@ -245,7 +249,7 @@ class Abonado(models.Model):
         if self.mac:
             self.mac = self.mac.upper().replace('-', ':')
         super().save(*args, **kwargs)
-        _numerar(self, 'INT')
+        _numerar(self, PREFIJO_ABONADO)
 
     # ── Helpers ──────────────────────────────────────────────────
     @property
