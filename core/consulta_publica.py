@@ -9,7 +9,8 @@ número al cliente:
     DNI del titular ............ 30111222 / 30.111.222       (todas las áreas)
     N.º de cliente ............. GK-000123-AA                (ficha general)
     N.º de cliente de Internet . CRKI-000045 / CRKI45        (Internet)
-    N.º de familia ............. FAM-000012 / FAM12          (asistencia técnica, familias)
+    Familia (Servicio técnico) . FAMILIALOPEZ / FAMILIALOPEZ2 / Familia López
+    N.º de grupo familiar ...... FAM-000012 / FAM12          (varios clientes en un mismo terreno)
     Apellido y nombre completo . Pérez Juan / Juan Pérez
     Apellido de la familia ..... Familia López / López
 
@@ -21,7 +22,7 @@ además verificar con los últimos 3 números del DNI del titular (o de algún
 integrante, si es una familia). Nunca se dice cuál de los dos datos falló, y
 cada IP tiene un tope de consultas fallidas.
 
-Agregar un área nueva (por ejemplo Asistencia técnica / taller) es sumar una
+Agregar un área nueva es sumar una
 función a `SECCIONES` que reciba el cliente y devuelva su bloque.
 """
 import re
@@ -49,7 +50,7 @@ TIPOS_NOMBRE = {
     TIPO_DNI: 'DNI',
     TIPO_CLIENTE: 'N.º de cliente',
     TIPO_INTERNET: 'N.º de cliente de Internet',
-    TIPO_FAMILIA: 'N.º de familia',
+    TIPO_FAMILIA: 'Familia',
     TIPO_NOMBRE: 'Apellido y nombre o familia',
 }
 
@@ -58,8 +59,8 @@ IDENTIFICADORES = [
     {'clave': TIPO_DNI, 'nombre': 'DNI del titular', 'ejemplo': '30111222', 'areas': 'Todas las áreas'},
     {'clave': TIPO_INTERNET, 'nombre': 'N.º de cliente de Internet', 'ejemplo': 'CRKI-000045',
      'areas': 'Internet'},
-    {'clave': TIPO_FAMILIA, 'nombre': 'Familia o N.º de familia', 'ejemplo': 'Familia López · FAM-000012',
-     'areas': 'Asistencia técnica'},
+    {'clave': TIPO_FAMILIA, 'nombre': 'Familia', 'ejemplo': 'FAMILIALOPEZ · FAMILIALOPEZ2',
+     'areas': 'Servicio técnico'},
     {'clave': TIPO_NOMBRE, 'nombre': 'Apellido y nombre completo', 'ejemplo': 'Pérez Juan Carlos',
      'areas': 'Todas las áreas'},
     {'clave': TIPO_CLIENTE, 'nombre': 'N.º de cliente Kairos', 'ejemplo': 'GK-000123-AA',
@@ -70,6 +71,8 @@ _RE_DNI = re.compile(r'^\d{6,9}$')
 _RE_GK = re.compile(r'^GK-?(\d{1,6})-?([A-Z]{2})$')
 _RE_CRKI = re.compile(r'^(?:CRKI|INT)-?(\d{1,9})$')
 _RE_FAM = re.compile(r'^FAM(?:ILIA)?-?(\d{1,9})$')
+# Familia de Servicio técnico: FAMILIA + apellido (+ número si hay más de una).
+_RE_FAMILIA = re.compile(r'^FAMILIA([A-Z]+)(\d*)$')
 
 
 class ConsultaBloqueada(Exception):
@@ -107,6 +110,9 @@ def identificar(dato):
     m = _RE_FAM.match(compacto)
     if m:
         return TIPO_FAMILIA, int(m.group(1))
+    sin_signos = re.sub(r'[^A-Z0-9]', '', normalizar_texto(crudo).upper())
+    if _RE_FAMILIA.match(sin_signos):
+        return TIPO_FAMILIA, sin_signos
     texto = normalizar_texto(crudo)
     if texto.startswith('familia '):
         texto = texto[len('familia '):]
@@ -172,9 +178,11 @@ def buscar(tipo, valor, verificacion=''):
         from areas.internet.models import PREFIJO_ABONADO
         numeros = [f'{PREFIJO_ABONADO}-{valor:06d}', f'INT-{valor:06d}']
         candidatos = list(Cliente.objects.filter(abonados_internet__numero__in=numeros).distinct())
-    elif tipo == TIPO_FAMILIA:
+    elif tipo == TIPO_FAMILIA and isinstance(valor, int):
         grupo = GrupoFamiliar.objects.filter(codigo=f'FAM-{valor:06d}').first()
         return _familia_verificada([grupo.pk] if grupo else [], verificacion)
+    elif tipo == TIPO_FAMILIA:
+        return _familia_tecnico(valor, verificacion)
     elif tipo == TIPO_NOMBRE:
         candidatos = list(Cliente.objects.filter(pk__in=_por_nombre(valor)))
         verificados = [c for c in candidatos if _dni_termina(c, verificacion)]
@@ -186,6 +194,29 @@ def buscar(tipo, valor, verificacion=''):
         return [], None
 
     return [c for c in candidatos if _dni_termina(c, verificacion)], None
+
+
+def _familia_tecnico(codigo, verificacion):
+    """
+    FAMILIALOPEZ2 → ese cliente. Si escribió FAMILIALOPEZ y hay varias
+    (FAMILIALOPEZ, FAMILIALOPEZ2…), el DNI del titular dice cuál es. Si no hay
+    ninguna ficha, se prueba con el apellido de un grupo familiar.
+    """
+    from areas.tecnico.models import FichaTecnica
+    m = _RE_FAMILIA.match(codigo)
+    base = f'FAMILIA{m.group(1)}'
+    if m.group(2):          # con número: esa familia y ninguna otra
+        candidatas = FichaTecnica.objects.filter(familia=codigo)
+    else:                   # sin número: cualquiera de las FAMILIALOPEZ, FAMILIALOPEZ2…
+        candidatas = FichaTecnica.objects.filter(familia__regex=rf'^{base}[0-9]*$')
+    clientes = [f.cliente for f in candidatas.select_related('cliente').order_by('familia')
+                if _dni_termina(f.cliente, verificacion)]
+    if clientes:
+        return clientes, None
+    apellido = m.group(1).lower()
+    grupos = [g.pk for g in GrupoFamiliar.objects.only('pk', 'apellido_referencia')
+              if normalizar_texto(g.apellido_referencia).replace(' ', '') == apellido]
+    return _familia_verificada(grupos, verificacion)
 
 
 def _familia_verificada(grupo_ids, verificacion):
@@ -269,14 +300,9 @@ def _servicios_contratados(cliente):
 
 
 def _seccion_asistencia(cliente):
-    """
-    Asistencia técnica / taller: equipos que el cliente dejó para revisar.
-    El área todavía no está armada; cuando exista, esta función devuelve
-    {'clave': 'asistencia', 'nombre': 'Asistencia técnica', 'equipos': [...]}
-    con cada equipo: {'equipo', 'falla', 'ingreso', 'estado', 'estado_display',
-    'numero', 'presupuesto', 'listo_para_retirar'}.
-    """
-    return None
+    """Servicio técnico: equipos en el taller, saldo y último pago."""
+    from areas.tecnico.servicios import resumen_publico
+    return resumen_publico(cliente)
 
 
 SECCIONES = [_seccion_internet, _seccion_asistencia]
@@ -304,8 +330,12 @@ def ficha_cliente(cliente):
     asistencia = secciones.get('asistencia')
 
     saldo = sum((a['saldo'] for a in internet if a['saldo'] > 0), CERO)
+    if asistencia and asistencia['saldo'] > 0:
+        saldo += asistencia['saldo']
     vencida = sum((a['deuda_vencida'] for a in internet), CERO)
     pagos = [a['ultimo_pago'] for a in internet if a['ultimo_pago']]
+    if asistencia and asistencia['ultimo_pago']:
+        pagos.append(asistencia['ultimo_pago'])
     ultimo_pago = max(pagos, key=lambda p: p['fecha']) if pagos else None
     vencimientos = [a['proximo_vencimiento'] for a in internet if a['proximo_vencimiento']]
     proximo = min(vencimientos, key=lambda v: v['fecha']) if vencimientos else None
@@ -315,8 +345,10 @@ def ficha_cliente(cliente):
 
     identificaciones = [('N.º de cliente', cliente.codigo)]
     identificaciones += [('Internet', a['numero']) for a in internet if a['numero']]
+    if asistencia and asistencia['familia']:
+        identificaciones.append(('Familia', asistencia['familia']))
     if cliente.grupo_familiar_id and cliente.grupo_familiar.codigo:
-        identificaciones.append(('Familia', cliente.grupo_familiar.codigo))
+        identificaciones.append(('Grupo familiar', cliente.grupo_familiar.codigo))
 
     return {
         'cliente': cliente,
@@ -336,10 +368,10 @@ def ficha_cliente(cliente):
             'ultimo_pago': ultimo_pago,
             'proximo_vencimiento': proximo,
             'servicios_activos': activos,
-            'equipos_taller': len(asistencia['equipos']) if asistencia else 0,
+            'equipos_taller': asistencia['en_taller'] if asistencia else 0,
         },
         'internet': internet,
         'asistencia': asistencia,
         'servicios': servicios,
-        'vacia': not (internet or servicios or asistencia),
+        'vacia': not (internet or servicios or (asistencia and asistencia['equipos'])),
     }

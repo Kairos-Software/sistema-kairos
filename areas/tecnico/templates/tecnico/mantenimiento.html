@@ -1,0 +1,14 @@
+{% extends 'tecnico/base_tecnico.html' %}
+{% load tecnico_tags %}
+{% block title %}Mantenimiento · Servicio técnico{% endblock %}
+{% block tecnico_content %}
+<header class="st-head"><div><div class="st-kicker">Servicio técnico</div>
+<h1>Mantenimiento</h1><div class="st-muted">Agenda de mantenimiento preventivo.</div></div>
+<div class="st-row"><a class="st-btn" href="{% url 'tecnico:equipos' %}">Ver equipos</a></div></header>
+<div class="st-kpis"><div class="st-kpi"><span>Activos</span><strong>{{ kpis.activos }}</strong></div>
+<div class="st-kpi bad"><span>Vencidos</span><strong>{{ kpis.vencidos }}</strong></div>
+<div class="st-kpi"><span>Próximos 7 días</span><strong>{{ kpis.semana }}</strong></div>
+<div class="st-kpi"><span>Próximos 30 días</span><strong>{{ kpis.mes }}</strong></div>
+<div class="st-kpi"><span>Remotos</span><strong>{{ kpis.remotos }}</strong></div></div>
+<nav class="st-row" aria-label="Filtrar planes"><a class="st-btn {% if vista == 'vencidos' %}primary{% endif %}" href="?ver=vencidos">Vencidos</a><a class="st-btn {% if vista == 'proximos' %}primary{% endif %}" href="?ver=proximos">Próximos y vencidos</a><a class="st-btn {% if vista == 'todos' %}primary{% endif %}" href="?ver=todos">Todos los activos</a><a class="st-btn {% if vista == 'inactivos' %}primary{% endif %}" href="?ver=inactivos">Inactivos</a></nav>{% include 'tecnico/_lista_planes.html' with lista=pagina editar=False %}{% include "core/_paginacion.html" with pagina=pagina etiqueta="planes" %}
+{% endblock %}

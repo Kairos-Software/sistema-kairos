@@ -98,7 +98,7 @@
                 <div class="pu-kpi">
                     <span class="pu-kpi__lbl">Equipos en el taller</span>
                     <b class="pu-kpi__val">{% if f.asistencia %}{{ f.resumen.equipos_taller }}{% else %}—{% endif %}</b>
-                    <span class="pu-kpi__sub">Asistencia técnica</span>
+                    <span class="pu-kpi__sub">Servicio técnico</span>
                 </div>
             </div>
 
@@ -195,30 +195,36 @@
             </section>
             {% endfor %}
 
-            {# ── ASISTENCIA TÉCNICA ───────────────────────────── #}
+            {# ── SERVICIO TÉCNICO ─────────────────────────────── #}
             {% if f.asistencia %}
             <section class="pu-panel pu-cq-sec pu-cq-sec--asistencia">
                 <header class="pu-cq-sec__head">
                     <span class="pu-cq-sec__ico" aria-hidden="true">{% include 'core/publico/_icono_area.html' with slug='asistencia' %}</span>
                     <div class="pu-cq-sec__tit">
-                        <p class="pu-cq-sec__area">Asistencia técnica</p>
+                        <p class="pu-cq-sec__area">Servicio técnico{% if f.asistencia.familia %} · {{ f.asistencia.familia }}{% endif %}</p>
                         <h3>Equipos en el taller</h3>
                     </div>
+                    {% if f.asistencia.saldo > 0 %}<span class="pu-badge pu-badge--vencido">Saldo {{ f.asistencia.saldo_display }}</span>
+                    {% else %}<span class="pu-badge pu-badge--activo">Cuenta al día</span>{% endif %}
                 </header>
+                {% if f.asistencia.equipos %}
                 <ul class="pu-lista">
                     {% for e in f.asistencia.equipos %}
                     <li>
-                        <span><b>{{ e.equipo }}</b><small>{{ e.numero }} · Ingresó el {{ e.ingreso|date:'d/m/Y' }}{% if e.falla %} · {{ e.falla }}{% endif %}{% if e.presupuesto %} · Presupuesto {{ e.presupuesto }}{% endif %}</small></span>
+                        <span><b>{{ e.equipo }}</b><small>{{ e.numero }} · Ingresó el {{ e.ingreso|date:'d/m/Y' }}{% if e.falla %} · {{ e.falla }}{% endif %}{% if e.presupuesto %} · Presupuesto {{ e.presupuesto }}{% endif %}{% if e.saldo %} · Falta pagar {{ e.saldo }}{% endif %}{% if e.fecha_prometida and e.estado != 'entregado' and e.estado != 'listo' %} · Estimado para el {{ e.fecha_prometida|date:'d/m/Y' }}{% endif %}{% if e.garantia_hasta %} · Garantía hasta el {{ e.garantia_hasta|date:'d/m/Y' }}{% endif %}</small>{% if e.observaciones %}<small class="pu-cq-obs">{{ e.observaciones }}</small>{% endif %}</span>
                         {% if e.listo_para_retirar %}<span class="pu-badge pu-badge--activo">Listo para retirar</span>{% else %}<span class="pu-badge pu-badge--{{ e.estado }}">{{ e.estado_display }}</span>{% endif %}
                     </li>
                     {% endfor %}
                 </ul>
+                {% else %}
+                <p class="pu-cq-vacio">No tenés equipos en el taller en este momento.</p>
+                {% endif %}
             </section>
             {% else %}
             <section class="pu-cq-pronto">
                 <span class="pu-cq-sec__ico" aria-hidden="true">{% include 'core/publico/_icono_area.html' with slug='asistencia' %}</span>
-                <p><b>Equipos en el taller</b> <span class="pu-badge pu-badge--pronto">Próximamente</span><br>
-                Cuando dejes un equipo en Asistencia técnica vas a ver acá en qué estado está: ingresado, en diagnóstico, presupuestado o listo para retirar.</p>
+                <p><b>Equipos en el taller</b><br>
+                Cuando dejes un equipo en Servicio técnico vas a ver acá en qué estado está: ingresado, en diagnóstico, presupuestado o listo para retirar.</p>
             </section>
             {% endif %}
 

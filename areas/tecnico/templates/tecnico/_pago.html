@@ -1,0 +1,4 @@
+{% load tecnico_tags %}
+<label>Monto ($)<input name="monto" type="number" step="0.01" min="0" required></label>
+<label>Medio de pago<select name="medio" >{% for key,label in medios %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+<label>Referencia<input name="referencia" type="text" ></label>

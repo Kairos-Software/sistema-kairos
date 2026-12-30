@@ -1,0 +1,27 @@
+{% load tecnico_tags %}
+<div class="st-grid">{% for p in lista %}
+<article class="st-box"><h3>{{ p.nombre }}</h3>
+<a href="{% url 'tecnico:equipo' p.equipo_id %}">{{ p.equipo }}</a>
+{% if not editar %}<small>{{ p.equipo.cliente.get_nombre_display }} · {{ p.equipo.cliente.ficha_tecnica.familia }}</small>{% endif %}
+{% if p.remoto %}<span class="st-chip">Remoto</span>{% endif %}{% if not p.activo %}<span class="st-chip">Inactivo</span>{% endif %}
+{% include 'tecnico/_accesos_remotos.html' with e=p.equipo compacto=True %}
+<p>{{ p.tareas|linebreaksbr }}</p>
+<b class="{% if p.vencido %}bad{% endif %}">Próxima · {{ p.proxima_fecha|date:"d/m/Y" }}
+{% if not editar %} · {% if p.dias < 0 %}Vencido hace {{ p.dias|stringformat:"d"|slice:"1:" }} días{% elif p.dias == 0 %}Hoy{% else %}En {{ p.dias }} días{% endif %}{% endif %}</b>
+<small>Última · {{ p.ultima_fecha|date:"d/m/Y"|default:"Sin registro" }}</small>
+<p>{{ p.frecuencia_dias }} días {% for k,n in frecuencias %}{% if k == p.frecuencia_dias %}· {{ n }}{% endif %}{% endfor %}
+<span class="money">{{ p.precio|pesos }}</span></p>
+<div class="st-row">{% if puede_ordenes and p.activo %}<form data-post="{% url 'tecnico:plan_generar' %}" >
+<input type="hidden" name="id" value="{{ p.pk }}">
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Generar orden</button>
+</form>{% endif %}
+{% if editar and puede_equipos %}
+<button class="st-btn" data-bs-toggle="modal" data-bs-target="#plan" data-id="{{ p.pk }}" data-equipo_id="{{ p.equipo_id }}" data-nombre="{{ p.nombre }}" data-tareas="{{ p.tareas }}" data-frecuencia_dias="{{ p.frecuencia_dias }}" data-proxima_fecha="{{ p.proxima_fecha|date:'Y-m-d' }}" data-precio="{{ p.precio|default_if_none:''|stringformat:'s' }}" data-remoto="{{ p.remoto|yesno:'true,false' }}" data-activo="{{ p.activo|yesno:'true,false' }}">Editar</button>
+<form data-post="{% url 'tecnico:plan_eliminar' %}" data-confirm="¿Eliminar este plan? Si tiene historial, se va a desactivar.">
+<input type="hidden" name="id" value="{{ p.pk }}">
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Eliminar</button>
+</form>
+{% endif %}</div></article>
+{% empty %}<p>Sin planes para mostrar.</p>{% endfor %}</div>

@@ -459,7 +459,7 @@ a.pu-area-card:hover { transform: translateY(-4px); border-color: color-mix(in s
 .pu-area-card--cobranzas { --c: var(--green); }
 .pu-area-card--software  { --c: #b58cff; }
 .pu-area-card--internet  { --c: var(--cyan); }
-.pu-area-card--asistencia { --c: var(--orange-2); }
+.pu-area-card--asistencia, .pu-area-card--tecnico { --c: #2dd4bf; }
 .pu-area-card--pronto { border-style: dashed; }
 .pu-area-card__icon {
     display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; margin-bottom: 0.4rem;
@@ -509,6 +509,7 @@ a.pu-area-card:hover { transform: translateY(-4px); border-color: color-mix(in s
 .pu-area-hero--cobranzas { --c: var(--green); }
 .pu-area-hero--software  { --c: #b58cff; }
 .pu-area-hero--internet  { --c: var(--cyan); }
+.pu-area-hero--tecnico   { --c: #2dd4bf; }
 .pu-area-hero__head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .pu-area-hero__head .pu-hero__title { margin: 1rem 0; flex: 1 1 18rem; }
 .pu-area-hero__icon {
@@ -720,6 +721,8 @@ a.pu-area-card:hover { transform: translateY(-4px); border-color: color-mix(in s
 }
 .pu-cq-pronto .pu-cq-sec__ico { color: var(--orange-2); background: var(--orange-s); }
 .pu-cq-pronto b { color: var(--text); font-weight: 600; margin-right: 0.3rem; }
+.pu-cq-obs { display: block; margin-top: 0.25rem; color: var(--text) !important; font-style: italic; }
+.pu-cq-vacio { color: var(--muted); font-size: 0.9rem; }
 
 .pu-cq-fin { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1.6rem; border-top: 1px solid var(--line); }
 .pu-cq-fin p { display: flex; align-items: center; gap: 0.4rem; color: var(--muted-2); font-size: 0.85rem; }

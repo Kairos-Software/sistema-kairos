@@ -33,7 +33,44 @@ def _telefono_a_dict(t):
         'es_titular':   t.es_titular,
         'descripcion':  t.descripcion,
         'tiene_whatsapp': t.tiene_whatsapp,
+        'uso':          t.uso,
+        'uso_display':  t.get_uso_display(),
     }
+
+
+def _telefonos_del_post(request, cliente_existente=None):
+    """Teléfonos del formulario del cliente (listas paralelas). Si el formulario
+    no manda el uso (personal / laboral), se conserva el que tenía ese número.
+    Devuelve (lista, error)."""
+    numeros   = request.POST.getlist('tel_numero[]')
+    tipos     = request.POST.getlist('tel_tipo[]')
+    descs     = request.POST.getlist('tel_desc[]')
+    titulares = request.POST.getlist('tel_titular[]')
+    whatsapps = request.POST.getlist('tel_whatsapp[]')
+    usos      = request.POST.getlist('tel_uso[]')
+    previos = {}
+    if cliente_existente is not None:
+        previos = {t.numero.strip(): t.uso for t in cliente_existente.telefonos.all()}
+    salida = []
+    for i, numero in enumerate(numeros):
+        numero = numero.strip()
+        if not numero:
+            continue
+        uso = usos[i] if i < len(usos) and usos[i] in dict(ClienteTelefono.USO_CHOICES)             else previos.get(numero, ClienteTelefono.USO_PERSONAL)
+        titular = (titulares[i] == '1') if i < len(titulares) else False
+        salida.append({
+            'numero': numero,
+            'tipo': tipos[i] if i < len(tipos) and tipos[i] in ('movil', 'fijo') else 'movil',
+            'descripcion': (descs[i] if i < len(descs) else '')[:100],
+            'es_titular': titular and uso == ClienteTelefono.USO_PERSONAL,
+            'tiene_whatsapp': (whatsapps[i] == '1') if i < len(whatsapps) else False,
+            'uso': uso,
+        })
+    for uso, maximo in ClienteTelefono.MAX_POR_USO.items():
+        if sum(1 for t in salida if t['uso'] == uso) > maximo:
+            nombre = dict(ClienteTelefono.USO_CHOICES)[uso].lower()
+            return salida, f'Se permiten hasta {maximo} teléfonos {nombre}es por cliente.'
+    return salida, None
 
 
 def _servicio_contratado_a_dict(s):
@@ -247,6 +284,9 @@ class ClienteCrearEditarAjax(LoginRequiredMixin, View):
             old_photo = None
 
         if form.is_valid():
+            telefonos, error_tel = _telefonos_del_post(request, form.instance if pk else None)
+            if error_tel:
+                return JsonResponse({'success': False, 'errors': {'telefonos': [error_tel]}}, status=400)
             cliente = form.save(commit=False)
             if not pk:
                 cliente.creado_por = request.user
@@ -258,28 +298,12 @@ class ClienteCrearEditarAjax(LoginRequiredMixin, View):
             cliente.save()
 
             # Guardar teléfonos enviados desde el formulario (listas paralelas)
-            numeros   = request.POST.getlist('tel_numero[]')
-            tipos     = request.POST.getlist('tel_tipo[]')
-            descs     = request.POST.getlist('tel_desc[]')
-            titulares = request.POST.getlist('tel_titular[]')
-            whatsapps = request.POST.getlist('tel_whatsapp[]')
-
-            if numeros:
+            if request.POST.getlist('tel_numero[]'):
                 # En edición: reemplazar todos los teléfonos
                 if pk:
                     cliente.telefonos.all().delete()
-                for i, numero in enumerate(numeros):
-                    numero = numero.strip()
-                    if not numero:
-                        continue
-                    ClienteTelefono.objects.create(
-                        cliente       = cliente,
-                        numero        = numero,
-                        tipo          = tipos[i] if i < len(tipos) else 'movil',
-                        descripcion   = descs[i] if i < len(descs) else '',
-                        es_titular    = (titulares[i] == '1') if i < len(titulares) else False,
-                        tiene_whatsapp= (whatsapps[i] == '1') if i < len(whatsapps) else False,
-                    )
+                for datos in telefonos:
+                    ClienteTelefono.objects.create(cliente=cliente, **datos)
 
             return JsonResponse({'success': True, 'cliente': _cliente_a_dict(cliente)})
 
@@ -324,11 +348,15 @@ class ClienteTelefonoAjax(LoginRequiredMixin, View):
 
         cliente  = get_object_or_404(Cliente, pk=pk)
         tel_pk   = request.POST.get('telefono_pk')
+        datos    = request.POST.copy()
         if tel_pk:
             tel  = get_object_or_404(ClienteTelefono, pk=tel_pk, cliente=cliente)
-            form = FormularioClienteTelefono(request.POST, instance=tel)
+            datos.setdefault('uso', tel.uso)
+            form = FormularioClienteTelefono(datos, instance=tel)
         else:
-            form = FormularioClienteTelefono(request.POST)
+            datos.setdefault('uso', ClienteTelefono.USO_PERSONAL)
+            # Con el cliente ya asignado, la validación controla el máximo por uso.
+            form = FormularioClienteTelefono(datos, instance=ClienteTelefono(cliente=cliente))
 
         if form.is_valid():
             tel = form.save(commit=False)

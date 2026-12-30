@@ -1,0 +1,3 @@
+{% load tecnico_tags %}
+<a href="tel:{{ t.numero|solo_digitos }}">{{ t.numero }}</a>
+{% if t.tiene_whatsapp %}<a href="https://wa.me/{{ t.numero|solo_digitos }}" target="_blank" rel="noopener" class="good" aria-label="WhatsApp de {{ t.numero }}"><i class="bi bi-whatsapp"></i></a>{% endif %}

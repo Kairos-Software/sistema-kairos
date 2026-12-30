@@ -74,9 +74,10 @@ class FormularioClienteBase(forms.ModelForm):
 class FormularioClienteTelefono(forms.ModelForm):
     class Meta:
         model = ClienteTelefono
-        fields = ['numero', 'tipo', 'es_titular', 'descripcion', 'tiene_whatsapp']
+        fields = ['numero', 'tipo', 'uso', 'es_titular', 'descripcion', 'tiene_whatsapp']
         widgets = {
             'tipo':        forms.Select(attrs={'class': 'form-select form-select-sm'}),
+            'uso':         forms.Select(attrs={'class': 'form-select form-select-sm'}),
             'numero':      forms.TextInput(attrs={'class': 'form-control form-control-sm',
                                'placeholder': 'Ej: +54 9 11 1234-5678'}),
             'descripcion': forms.TextInput(attrs={'class': 'form-control form-control-sm',

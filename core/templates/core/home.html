@@ -4,7 +4,7 @@
 {% block title %}Inicio{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'core/css/home.css' %}?v=20261229-2">
+<link rel="stylesheet" href="{% static 'core/css/home.css' %}?v=20261230-1">
 {% endblock %}
 
 {% block content %}
@@ -138,6 +138,36 @@
                     <a href="{% url 'internet:facturacion' %}"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i>Facturación</a>
                 </nav>
             </article>
+            <article class="gk-area gk-area--tecnico">
+                <a class="gk-area__principal" href="{% url 'tecnico:index' %}">
+                    <div class="gk-area__visual" aria-hidden="true">
+                        <svg viewBox="0 0 160 110" class="gk-emblema">
+                            <path d="M12 30 H44 V52 H72 M148 80 H116 V58 H90" fill="none" stroke="#134e4a" stroke-width="2" stroke-linecap="round"/>
+                            <circle class="em-nodo" cx="12" cy="30" r="3" fill="#2dd4bf"/>
+                            <circle class="em-nodo em-nodo--b" cx="148" cy="80" r="3" fill="#2dd4bf"/>
+                            <rect x="52" y="28" width="56" height="60" rx="9" fill="#0b1c18" stroke="#2dd4bf" stroke-width="1.6"/>
+                            <rect x="60" y="36" width="40" height="36" rx="4" fill="#0f766e" opacity=".55"/>
+                            <circle cx="80" cy="80" r="3" fill="#5eead4"/>
+                            <path class="em-linea" d="M66 56 l8 8 l18 -18" fill="none" stroke="#5eead4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M112 22 a9 9 0 0 0 -11 11 l-12 12 4 4 12 -12 a9 9 0 0 0 11 -11 l-5 5 -5 -2 -2 -5 z" fill="#14b8a6"/>
+                            <circle class="em-pulso" cx="126" cy="18" r="3.5" fill="#fbbf24"/>
+                        </svg>
+                        <span class="gk-area__icono"><i class="bi bi-tools"></i></span>
+                    </div>
+                    <div class="gk-area__cuerpo">
+                        <span class="gk-area__tag">Taller</span>
+                        <h3>Servicio técnico</h3>
+                        <p>Recepción de equipos, órdenes de servicio, presupuestos, repuestos, cuenta corriente y mantenimiento.</p>
+                    </div>
+                    <span class="gk-area__entrar">Entrar a Servicio técnico <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+                </a>
+                <nav class="gk-area__accesos" aria-label="Accesos directos de Servicio técnico">
+                    <a href="{% url 'tecnico:orden_nueva' %}"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>Recibir equipo</a>
+                    <a href="{% url 'tecnico:ordenes' %}"><i class="bi bi-clipboard-check" aria-hidden="true"></i>Órdenes</a>
+                    <a href="{% url 'tecnico:clientes' %}"><i class="bi bi-people" aria-hidden="true"></i>Familias</a>
+                    <a href="{% url 'tecnico:stock' %}"><i class="bi bi-box-seam" aria-hidden="true"></i>Stock</a>
+                </nav>
+            </article>
         </div>
     </section>
 
@@ -156,7 +186,7 @@
                 <span class="gk-modulo__icono"><i class="bi bi-people" aria-hidden="true"></i></span>
                 <span class="gk-modulo__texto">
                     <strong>Clientes</strong>
-                    <small>Ficha única de cada cliente. La usan Cobranzas, Software e Internet.</small>
+                    <small>Ficha única de cada cliente. La usan Cobranzas, Software, Internet y Servicio técnico.</small>
                 </span>
                 <i class="bi bi-chevron-right gk-modulo__flecha" aria-hidden="true"></i>
             </a>
@@ -184,15 +214,16 @@
         <div class="gk-flujo" aria-label="Cómo se conecta todo">
             <div class="gk-flujo__texto">
                 <strong>Cómo se conecta todo</strong>
-                <span>Cargás al cliente una sola vez y cada área le suma lo suyo: cobros, servicios de software o el abono de internet.</span>
+                <span>Cargás al cliente una sola vez y cada área le suma lo suyo: cobros, servicios de software, el abono de internet o los equipos que deja en el taller.</span>
             </div>
             <div class="gk-flujo__diagrama" aria-hidden="true">
                 <span class="gk-nodo gk-nodo--clientes"><i class="bi bi-people"></i>Clientes</span>
-                <span class="gk-flujo__ramas"><i></i><i></i><i></i></span>
+                <span class="gk-flujo__ramas"><i></i><i></i><i></i><i></i></span>
                 <span class="gk-flujo__destinos">
                     <span class="gk-nodo gk-nodo--cobranzas"><i class="bi bi-cash-coin"></i>Cobranzas</span>
                     <span class="gk-nodo gk-nodo--software"><i class="bi bi-code-slash"></i>Software</span>
                     <span class="gk-nodo gk-nodo--internet"><i class="bi bi-wifi"></i>Internet</span>
+                    <span class="gk-nodo gk-nodo--tecnico"><i class="bi bi-tools"></i>Servicio técnico</span>
                 </span>
             </div>
         </div>

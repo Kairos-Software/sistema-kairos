@@ -1,0 +1,12 @@
+{% load tecnico_tags %}
+<div class="st-scroll" tabindex="0"><table><thead><tr><th scope="col">N.º</th><th scope="col">Ingreso</th><th scope="col">Cliente</th><th scope="col">Equipo</th><th scope="col">Falla</th><th scope="col">Técnico</th><th scope="col">Estado</th><th scope="col">Prometida</th><th scope="col">Total</th></tr></thead>
+<tbody>{% for o in lista %}<tr><td><a class="st-tag" href="{% url 'tecnico:orden_detalle' o.pk %}">{{ o.numero }}</a><small>{{ o.get_tipo_servicio_display }}</small></td>
+<td>{{ o.fecha_ingreso|date:'d/m/Y' }}</td>
+<td>{{ o.cliente.get_nombre_display }}<small>{{ o.cliente.ficha_tecnica.familia }}</small></td>
+<td>{{ o.equipo }}<small>{{ o.equipo.identificacion }}</small></td>
+<td>{{ o.falla_reportada|truncatechars:75 }}</td>
+<td>{{ o.tecnico|default:"Sin asignar" }}</td>
+<td>{% include 'tecnico/_estado.html' %}</td>
+<td><span class="{% if o.atrasada %}bad{% endif %}">{{ o.fecha_prometida|date:'d/m/Y'|default:"—" }}</span></td>
+<td>{% with total=o.total %}{% if total > 0 %}<span class="money">{{ total|pesos }}</span>{% endif %}{% endwith %}</td></tr>
+{% empty %}<tr><td colspan="9">Sin registros para mostrar.</td></tr>{% endfor %}</tbody></table></div>

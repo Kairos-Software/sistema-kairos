@@ -1,0 +1,6 @@
+{% load tecnico_tags %}
+{% if puede_stock %}
+<div class="st-row" data-id="{{ a.pk }}" data-nombre="{{ a.nombre }}" data-costo="{{ a.costo|stringformat:'s' }}" data-stock="{{ a.stock|stringformat:'s' }}"
+{% if detalle %}data-json="articleData"{% else %}
+data-codigo="{{ a.codigo|default:'' }}" data-tipo="{{ a.tipo }}" data-categoria="{{ a.categoria }}" data-marca="{{ a.marca }}" data-compatible_con="{{ a.compatible_con }}" data-stock_minimo="{{ a.stock_minimo|stringformat:'s' }}" data-precio_venta="{{ a.precio_venta|stringformat:'s' }}" data-ubicacion="{{ a.ubicacion }}" data-proveedor="{{ a.proveedor }}" data-activo="{{ a.activo|yesno:'true,false' }}"{% endif %}>
+<button type="button" class="st-btn" data-bs-toggle="modal" data-bs-target="#entry">Entrada</button><button type="button" class="st-btn" data-bs-toggle="modal" data-bs-target="#adjust">Ajuste</button><button type="button" class="st-btn" data-bs-toggle="modal" data-bs-target="#article">Editar</button></div>{% endif %}

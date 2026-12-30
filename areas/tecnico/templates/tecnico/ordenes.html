@@ -1,0 +1,20 @@
+{% extends 'tecnico/base_tecnico.html' %}
+{% load tecnico_tags %}
+{% block title %}Órdenes · Servicio técnico{% endblock %}
+{% block tecnico_content %}
+<header class="st-head"><div><div class="st-kicker">Servicio técnico</div>
+<h1>Órdenes</h1><div class="st-muted">Buscá por orden, cliente, equipo o falla.</div></div>
+<div class="st-row">{% if puede_ordenes %}<a class="st-btn primary big" href="{% url 'tecnico:orden_nueva' %}"><i class="bi bi-plus-lg"></i> Recibir equipo</a>{% endif %}</div></header>
+<form class="st-box" data-filters>
+<div class="st-row"><label class="st-choice"><input type="radio" name="estado" value="abiertas" {% if filtros.estado == 'abiertas' %}checked{% endif %}>Abiertas {{ abiertas_total }}</label>
+<label class="st-choice"><input type="radio" name="estado" value="atrasadas" {% if filtros.estado == 'atrasadas' %}checked{% endif %}>Atrasadas</label>
+{% for k,n,count in estados %}<label class="st-choice"><input type="radio" name="estado" value="{{ k }}" {% if filtros.estado ==  k %}checked{% endif %}>{{ n }} · {{ count }}</label>{% endfor %}<label class="st-choice"><input type="radio" name="estado" value="todas" {% if filtros.estado == 'todas' %}checked{% endif %}>Todas</label></div>
+<div class="st-grid">
+<label>Técnico<select name="tecnico"><option value="">Todos</option>{% for t in tecnicos %}<option value="{{ t.pk }}" {% if filtros.tecnico == t.pk %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+<label>Tipo de equipo<select name="tipo_equipo"><option value="">Todos</option>{% for k,n in tipos_equipo %}<option value="{{ k }}" {% if filtros.tipo_equipo == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+<label>Ingreso desde<input name="desde" type="date" value="{{ filtros.desde }}"></label>
+<label>Hasta<input name="hasta" type="date" value="{{ filtros.hasta }}"></label>
+<label>Buscar órdenes<input name="q" type="search" value="{{ filtros.q }}"></label>
+<div class="st-row"><button class="st-btn primary">Buscar</button><a class="st-btn" href="{% url 'tecnico:ordenes' %}">Limpiar</a></div></div>
+</form>{% include 'tecnico/_ordenes.html' with lista=pagina %}{% include 'core/_paginacion.html' with pagina=pagina etiqueta='órdenes' %}
+{% endblock %}

@@ -15,7 +15,7 @@
             <p class="pu-hero__lead">
                 Con un solo dato ves tu <b>estado de cuenta</b>, tu <b>último pago</b>, los
                 <b>servicios que tenés contratados</b> y los <b>equipos que dejaste en el taller</b>,
-                de todas nuestras áreas: Cobranzas, Internet, Software y Asistencia técnica.
+                de todas nuestras áreas: Cobranzas, Internet, Software y Servicio técnico.
             </p>
         </div>
 
@@ -87,13 +87,12 @@
                 <h3>Servicios contratados</h3>
                 <p>Lo que tenés en cada área, con su estado: activo, suspendido o de baja.</p>
             </article>
-            <article class="pu-info pu-info--pronto">
-                <span class="pu-badge pu-badge--pronto">Próximamente</span>
+            <article class="pu-info">
                 <span class="pu-info__ico pu-info__ico--orange" aria-hidden="true">
                     {% include 'core/publico/_icono_area.html' with slug='asistencia' %}
                 </span>
                 <h3>Equipos en el taller</h3>
-                <p>Seguí el estado de tu PC, celular o equipo en Asistencia técnica: ingresado, en diagnóstico, presupuestado o listo para retirar.</p>
+                <p>Seguí tu celular, PC o impresora en el taller: ingresado, en diagnóstico, presupuestado o listo para retirar, y cuánto falta pagar.</p>
             </article>
             <article class="pu-info">
                 <span class="pu-info__ico pu-info__ico--cyan" aria-hidden="true">
@@ -137,11 +136,11 @@
             <article class="pu-idcard pu-idcard--asistencia">
                 <header>
                     <span class="pu-idcard__ico" aria-hidden="true">{% include 'core/publico/_icono_area.html' with slug='asistencia' %}</span>
-                    <h3>Asistencia técnica</h3>
+                    <h3>Servicio técnico</h3>
                 </header>
                 <ul>
-                    <li><b>Familia</b><code>Familia López</code></li>
-                    <li><b>N.º de familia</b><code>FAM-000012</code></li>
+                    <li><b>Familia</b><code>FAMILIALOPEZ</code></li>
+                    <li><b>Si hay más de una, con su número</b><code>FAMILIALOPEZ2</code></li>
                     <li><b>DNI o apellido y nombre completo</b><code>Pérez Juan Carlos</code></li>
                 </ul>
             </article>
@@ -216,12 +215,6 @@
                 </span>
             </a>
             {% endfor %}
-            <div class="pu-area-card pu-area-card--asistencia pu-area-card--pronto">
-                <span class="pu-badge pu-badge--pronto">Próximamente</span>
-                <span class="pu-area-card__icon">{% include 'core/publico/_icono_area.html' with slug='asistencia' %}</span>
-                <h3>Asistencia técnica</h3>
-                <p>Reparación de PC, celulares y equipos: seguí el estado de tu equipo en el taller.</p>
-            </div>
         </div>
 
         <p class="pu-otros">

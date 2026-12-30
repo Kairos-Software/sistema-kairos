@@ -194,7 +194,8 @@ class ConsultaPublicaTests(TestCase):
             'gk000123aa': ('cliente', 'GK-000123-AA'), 'GK-000123-AA': ('cliente', 'GK-000123-AA'),
             'CRKI45': ('internet', 45), 'crki-000045': ('internet', 45), 'CRKI 45': ('internet', 45),
             'INT-000045': ('internet', 45), 'FAM12': ('familia', 12), 'Familia-000012': ('familia', 12),
-            'Pérez Juan': ('nombre', 'perez juan'), 'Familia López': ('nombre', 'lopez'),
+            'Pérez Juan': ('nombre', 'perez juan'), 'Familia López': ('familia', 'FAMILIALOPEZ'),
+            'FAMILIALOPEZ2': ('familia', 'FAMILIALOPEZ2'), 'lopez': ('nombre', 'lopez'),
             '': (None, ''), '12': (None, ''), 'ab': (None, ''),
         }
         for dato, esperado in casos.items():

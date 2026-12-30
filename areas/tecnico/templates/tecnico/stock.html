@@ -1,0 +1,30 @@
+{% extends 'tecnico/base_tecnico.html' %}
+{% load tecnico_tags %}
+{% block title %}Repuestos e insumos · Servicio técnico{% endblock %}
+{% block tecnico_content %}
+<header class="st-head"><div><div class="st-kicker">Servicio técnico</div>
+<h1>Repuestos e insumos</h1><div class="st-muted">Inventario, precios y movimientos de stock.</div></div>
+<div class="st-row">{% if puede_stock %}<button type="button" class="st-btn primary" data-bs-toggle="modal" data-bs-target="#article">Nuevo artículo</button>{% endif %}</div></header>
+<div class="st-kpis"><a href="?" class="st-kpi"><span>Artículos</span><strong>{{ kpis.articulos }}</strong></a>
+<a href="?tipo=repuesto" class="st-kpi"><span>Repuestos</span><strong>{{ kpis.repuestos }}</strong></a>
+<a href="?tipo=insumo" class="st-kpi"><span>Insumos</span><strong>{{ kpis.insumos }}</strong></a>
+<a href="?bajo=1" class="st-kpi bad"><span>Stock bajo</span><strong>{{ kpis.bajo_stock }}</strong></a>
+<div class="st-kpi"><span>Valor al costo</span><strong>{{ kpis.valor }}</strong></div></div>
+<form class="st-box st-grid"><label>Tipo<select name="tipo"><option value="">Todos</option>{% for k,n in tipos %}<option value="{{ k }}" {% if filtros.tipo == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+<label class="st-check"><input type="checkbox" name="bajo" value="1" {% if filtros.bajo %}checked{% endif %}> Solo stock bajo</label>
+<label class="st-check"><input type="checkbox" name="inactivos" value="1" {% if filtros.inactivos %}checked{% endif %}> Ver inactivos</label>
+<label>Buscar artículos<input name="q" type="search" value="{{ filtros.q }}"></label>
+<div class="st-row"><button class="st-btn primary">Buscar</button><a class="st-btn" href="{% url 'tecnico:stock' %}">Limpiar</a></div></form>
+<div class="st-scroll" tabindex="0"><table><thead><tr><th scope="col">Código</th><th scope="col">Artículo</th><th scope="col">Tipo</th><th scope="col">Stock</th><th scope="col">Mínimo</th><th scope="col">Costo</th><th scope="col">Precio de venta</th><th scope="col">Ubicación</th><th scope="col">Acciones</th></tr></thead>
+<tbody>{% for a in pagina %}<tr><td>{{ a.codigo|default:"—" }}</td>
+<td><a href="{% url 'tecnico:articulo' a.pk %}">{{ a.nombre }}</a>{% if not a.activo %} · Inactivo{% endif %}<small>{{ a.categoria }} {{ a.marca }} · {{ a.compatible_con }}</small></td>
+<td>{{ a.get_tipo_display }}</td>
+<td><b class="{% if a.bajo_stock %}bad{% endif %}">{{ a.stock|cantidad }} {% if a.bajo_stock %}<span class="st-chip bad">Bajo</span>{% endif %}</b></td>
+<td>{{ a.stock_minimo|cantidad }}</td>
+<td><span class="money">{{ a.costo|pesos }}</span></td>
+<td><span class="money">{{ a.precio_venta|pesos }}</span></td>
+<td>{{ a.ubicacion }}</td>
+<td>{% include 'tecnico/_acciones_stock.html' with detalle=False %}</td></tr>
+{% empty %}<tr><td colspan="9">Sin registros para mostrar.</td></tr>{% endfor %}</tbody></table></div>{% include 'core/_paginacion.html' with pagina=pagina etiqueta='artículos' %}
+{% endblock %}
+{% block tecnico_modales %}{% include 'tecnico/_modales_stock.html' with detalle=False %}{% endblock %}

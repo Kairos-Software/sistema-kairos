@@ -1,0 +1,90 @@
+{% extends 'tecnico/base_tecnico.html' %}
+{% load tecnico_tags %}
+{% block title %}{{ ficha.familia }} · Servicio técnico{% endblock %}
+{% block tecnico_content %}
+<header class="st-head"><div><div class="st-kicker">Servicio técnico</div>
+<h1><span class="st-mono">{{ ficha.familia }}</span></h1><div class="st-muted">{{ cliente.get_nombre_display }} · DNI {{ cliente.dni|default:"—" }} · N.º {{ cliente.codigo }} {% if cliente.grupo_familiar %} · {{ cliente.grupo_familiar }}{% endif %}</div></div>
+<div class="st-row"><a class="st-btn" href="{% url 'core:cliente_detalle' cliente.pk %}">Ficha completa en Clientes</a>
+{% if puede_ordenes %}<a class="st-btn primary" href="{% url 'tecnico:orden_nueva' %}?cliente={{ cliente.pk }}">Recibir equipo</a>{% endif %}
+{% if puede_cuenta %}<a class="st-btn" href="#payment">Registrar pago</a>{% endif %}</div></header>
+<div class="st-kpis"><a href="#cuenta" class="st-kpi {% if saldo > 0 %}bad{% else %}good{% endif %}"><span>Saldo</span><strong>{{ saldo_display }}</strong></a>
+<a href="#equipos" class="st-kpi"><span>Equipos</span><strong>{{ equipos|length }}</strong></a>
+<a href="#ordenes" class="st-kpi"><span>Órdenes abiertas</span><strong id="openOrders">—</strong></a>
+<a href="#planes" class="st-kpi"><span>Planes</span><strong>{{ planes|length }}</strong></a></div>
+<div class="st-grid"><section class="st-box"><h2>Contactos</h2>
+{% if puede_equipos %}<button type="button" class="st-btn" data-bs-toggle="modal" data-bs-target="#contacts">Editar</button>{% endif %}{% include 'tecnico/_contactos.html' %}
+</section>
+<section class="st-box"><h2>Observaciones internas</h2>
+{% if puede_equipos %}<form data-post="{% url 'tecnico:ficha_observaciones' cliente.pk %}" >
+<label>Notas de la ficha<textarea name="observaciones" rows="6" maxlength="5000">{{ ficha.observaciones }}</textarea></label>
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Guardar</button>
+</form>{% else %}{{ ficha.observaciones|linebreaksbr }}{% endif %}
+</section></div>
+<div class="st-head" id="equipos"><h2>Equipos</h2>{% if puede_equipos %}<button type="button" class="st-btn" data-bs-toggle="modal" data-bs-target="#device">Agregar equipo</button>{% endif %}</div>
+{% include 'tecnico/_equipos.html' with lista=equipos %}
+<h2 id="ordenes">Últimas órdenes</h2>{% include 'tecnico/_ordenes.html' with lista=ordenes %}
+<section id="cuenta"><div class="st-head"><h2>Cuenta corriente</h2><strong class="money fs-4 {% if saldo > 0 %}bad{% else %}good{% endif %}">{{ saldo_display }}</strong></div>
+<div class="st-scroll" tabindex="0"><table><thead><tr><th scope="col">Fecha</th><th scope="col">Concepto</th><th scope="col">Cargo</th><th scope="col">Pago</th><th scope="col">Medio</th><th scope="col">Acciones</th></tr></thead>
+<tbody>{% for m in movimientos.object_list %}<tr><td><span data-void="{{ m.anulado|yesno:'1,0' }}">{{ m.fecha|date:"d/m/Y" }}</span></td>
+<td>{{ m.concepto }} {% if m.orden_id %}<a href="{% url 'tecnico:orden_detalle' m.orden_id %}">{{ m.orden.numero }}</a>{% endif %}</td>
+<td>{% if m.tipo == 'cargo' %}<span class="money bad">{{ m.monto|pesos }}</span>{% endif %}</td>
+<td>{% if m.tipo == 'pago' %}<span class="money good">{{ m.monto|pesos }}</span>{% endif %}</td>
+<td>{{ m.get_medio_display }} {{ m.referencia }}</td>
+<td>{% if m.anulado %}Anulado · {{ m.motivo_anulacion }}{% elif puede_eliminar %}<button class="st-btn bad" data-bs-toggle="modal" data-bs-target="#void" data-id="{{ m.pk }}">Anular</button>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6">Sin registros para mostrar.</td></tr>{% endfor %}</tbody></table></div>
+{% include 'core/_paginacion.html' with pagina=movimientos etiqueta='movimientos' %}
+{% if puede_cuenta %}<div class="st-grid" id="payment">
+<section class="st-box"><h2>Registrar pago</h2>
+<form data-post="{% url 'tecnico:cuenta_pago' cliente.pk %}" >
+<div class="st-grid">{% include 'tecnico/_pago.html' %}<label>Fecha<input name="fecha" type="date" value="{{ hoy|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}"></label>
+<label>Orden opcional<select name="orden_id"><option value="">A cuenta</option>{% for o in ordenes_para_pago %}<option value="{{ o.pk }}">{{ o }}</option>{% endfor %}</select></label>
+<label>Concepto<input name="concepto" type="text" ></label></div>
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Registrar pago</button>
+</form>
+</section>
+<section class="st-box"><h2>Cargo / venta</h2>
+<form data-post="{% url 'tecnico:cuenta_cargo' cliente.pk %}" >
+{% include 'tecnico/_buscar_articulo.html' %}<div class="st-grid">
+<label>Concepto<input name="concepto" type="text" ></label>
+<label>Cantidad<input name="cantidad" type="number" step="0.01" min="0" value="1" required></label>
+<label>Monto ($)<input name="monto" type="number" step="0.01" min="0" ></label>
+<label>Fecha<input name="fecha" type="date" value="{{ hoy|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}"></label></div><small>Si elegís un artículo, dejá el monto vacío para calcularlo según la cantidad.</small>
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Registrar cargo</button>
+</form>
+</section>
+</div>{% endif %}</section>
+{% include 'tecnico/_planes.html' with fijo=False %}
+{% endblock %}
+{% block tecnico_modales %}{% if puede_equipos %}
+{{ personales_json|json_script:"personales" }}{{ laborales_json|json_script:"laborales" }}
+<div class="modal st" id="contacts" tabindex="-1" aria-labelledby="contactsTitle">
+<div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+<div class="st-head"><h2 id="contactsTitle">Editar contactos</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+<form data-post="{% url 'tecnico:contactos_guardar' cliente.pk %}" >
+{% include 'tecnico/_contactos_form.html' %}
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Guardar</button>
+</form>
+</div></div></div>
+<div class="modal st" id="device" tabindex="-1" aria-labelledby="deviceTitle">
+<div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+<div class="st-head"><h2 id="deviceTitle">Agregar equipo</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+<form data-post="{% url 'tecnico:equipo_guardar' %}" >
+<input type="hidden" name="cliente_id" value="{{ cliente.pk }}">{% include 'tecnico/_campos_equipo.html' with alta=True %}
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Guardar</button>
+</form>
+</div></div></div>
+{% include 'tecnico/_modal_plan.html' with fijo=False %}{% endif %}
+{% if puede_eliminar %}<div class="modal st" id="void" tabindex="-1" aria-labelledby="voidTitle">
+<div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+<div class="st-head"><h2 id="voidTitle">Anular movimiento</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+<form data-post="{% url 'tecnico:movimiento_anular' %}" >
+<input type="hidden" name="id" value=""><label>Motivo<input name="motivo" type="text" required maxlength="200"></label>
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Anular movimiento</button>
+</form>
+</div></div></div>{% endif %}{% endblock %}

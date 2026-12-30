@@ -1,0 +1,15 @@
+{% load tecnico_tags %}
+<form data-post="{% url 'tecnico:cliente_rapido' %}" id="newClient">
+<div class="st-grid">
+<label>Tipo<select name="tipo"><option value="persona">Persona</option><option value="empresa">Empresa</option></select></label>
+<div data-persona><label>Nombre<input name="nombre" type="text" required></label>
+<label>Apellido<input name="apellido" type="text" required></label></div>
+<div data-empresa hidden><label>Razón social<input name="razon_social" type="text" required></label></div>
+<label>DNI<input name="dni" type="text" ></label>
+<label>Correo electrónico<input name="email" type="email" ></label>
+<label>Calle<input name="calle" type="text" ></label>
+<label>Número<input name="numero" type="text" ></label>
+<label>Localidad<input name="localidad" type="text" ></label></div>{% include 'tecnico/_contactos_form.html' %}
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Crear cliente</button>
+</form>

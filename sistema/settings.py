@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'areas.cobranzas.apps.CobranzasConfig',
     'areas.software.apps.SoftwareConfig',
     'areas.internet.apps.InternetConfig',
+    'areas.tecnico.apps.TecnicoConfig',
 ]
 
 MIDDLEWARE = [
@@ -92,6 +93,25 @@ DATABASES = {
         'PORT': os.environ.get('DB_PORT', '5432'),
     }
 }
+
+# KairosRemote (kairosremote.grupokairosarg.com): base de otro sistema, solo
+# lectura. Servicio técnico la consulta para vincular cada equipo con el de su
+# mismo ID de conexión (areas/tecnico/kairosremote.py). Si no hay variables,
+# no se conecta y todo funciona igual. Nunca se migra ni se escribe en ella.
+if os.environ.get('KAIROSREMOTE_DB_NAME'):
+    DATABASES['kairosremote'] = {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.environ['KAIROSREMOTE_DB_NAME'],
+        'USER': os.environ.get('KAIROSREMOTE_DB_USER', ''),
+        'PASSWORD': os.environ.get('KAIROSREMOTE_DB_PASSWORD', ''),
+        'HOST': os.environ.get('KAIROSREMOTE_DB_HOST', '127.0.0.1'),
+        'PORT': os.environ.get('KAIROSREMOTE_DB_PORT', '5432'),
+        'CONN_MAX_AGE': 60,
+        'OPTIONS': {'connect_timeout': 3, 'options': '-c default_transaction_read_only=on -c statement_timeout=3000'},
+        'TEST': {'MIRROR': 'default'},
+    }
+
+DATABASE_ROUTERS = ['areas.tecnico.routers.SoloLecturaKairosRemote']
 
 # Password validation
 # https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators

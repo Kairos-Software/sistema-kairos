@@ -1,0 +1,2 @@
+{% load tecnico_tags %}
+<i aria-hidden="true" class="st-icon bi bi-{% if e.tipo == 'celular' %}phone{% elif e.tipo == 'tablet' %}tablet{% elif e.tipo == 'notebook' %}laptop{% elif e.es_impresora %}printer{% elif e.tipo == 'smartwatch' %}watch{% elif e.tipo == 'consola' %}controller{% elif e.tipo == 'red' %}router{% elif e.tipo == 'tv' %}tv{% else %}pc-display{% endif %}"></i>

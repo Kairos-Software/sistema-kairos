@@ -1,0 +1,105 @@
+{% extends 'tecnico/base_tecnico.html' %}
+{% load tecnico_tags %}
+{% block title %}{{ orden.numero }} · Servicio técnico{% endblock %}
+{% block tecnico_content %}
+<header class="st-head"><div><div class="st-kicker">Servicio técnico</div>
+<h1><span class="st-mono">{{ orden.numero }}</span></h1><div class="st-muted">{% include 'tecnico/_estado.html' with o=orden %} {{ orden.get_prioridad_display }} · {{ orden.get_tipo_servicio_display }} · {{ orden.fecha_ingreso|date:"d/m/Y H:i" }}
+{% if orden.remoto %} · Atención remota{% endif %}
+{% if orden.orden_origen %}<br>Garantía de la orden <a href="{% url 'tecnico:orden_detalle' orden.orden_origen_id %}">{{ orden.orden_origen.numero }}</a>{% endif %}
+{% if orden.garantia_hasta %}<br>{% if orden.en_garantia %}En garantía hasta{% else %}Garantía vencida el{% endif %} {{ orden.garantia_hasta|date:"d/m/Y" }}{% endif %}</div></div>
+<div class="st-row"><a class="st-btn" href="{% url 'tecnico:orden_imprimir' orden.pk %}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Imprimir</a>
+{% if puede_ordenes %}{% if siguientes %}<button type="button" class="st-btn primary" data-bs-toggle="modal" data-bs-target="#state">Cambiar estado</button>{% endif %}
+{% if orden.estado == 'entregado' %}<a class="st-btn" href="{% url 'tecnico:orden_nueva' %}?garantia={{ orden.pk }}">Reclamo de garantía</a>{% endif %}{% endif %}</div></header>
+<ol class="st-steps">{% for e in etapas %}<li class="{{ e.estado }}" {% if e.estado == 'actual' %}aria-current="step"{% endif %}>{{ e.nombre }}</li>{% endfor %}</ol>
+{% if orden.estado == 'espera_repuesto' or orden.estado == 'aprobado' or orden.estado == 'rechazado' %}<span class="st-chip {{ orden.estado }}">{{ orden.get_estado_display }}</span>{% endif %}
+{% for r in reclamos %}<p>Reclamo de garantía · <a href="{% url 'tecnico:orden_detalle' r.pk %}">{{ r.numero }}</a></p>{% endfor %}
+<div class="st-grid"><section class="st-box"><h2>Cliente</h2>
+<a href="{% url 'tecnico:cliente' orden.cliente_id %}"><span class="st-tag">{{ ficha.familia }}</span> {{ orden.cliente.get_nombre_display }}</a>
+<p>DNI {{ orden.cliente.dni|default:"—" }} · N.º {{ orden.cliente.codigo }}</p>
+{% include 'tecnico/_contactos.html' %}<p class="st-line">Saldo de cuenta corriente · <b class="money {% if saldo_cliente > 0 %}bad{% else %}good{% endif %}">{{ saldo_cliente_display }}</b></p>
+</section>
+<section class="st-box"><h2>Equipo</h2>
+<a href="{% url 'tecnico:equipo' orden.equipo_id %}">{{ orden.equipo }}</a>
+<small>{{ orden.equipo.identificacion }}{% if orden.equipo.numero_parte and orden.equipo.numero_serie %} · P/N {{ orden.equipo.numero_parte }}{% endif %} · {{ orden.equipo.color }} · {{ orden.equipo.sistema_operativo }}{% if orden.equipo.cartuchos %} · Cartuchos {{ orden.equipo.cartuchos }}{% endif %}</small>
+{% include 'tecnico/_accesos_remotos.html' with e=orden.equipo %}
+<h3>Falla reportada</h3>{{ orden.falla_reportada|linebreaksbr }}
+<p>Accesorios · {{ orden.accesorios|default:"—" }}<br>Estado físico · {{ orden.estado_fisico|default:"—"|linebreaksbr }}</p>
+{% if orden.contador_ingreso != None %}<p>Contador · {{ orden.contador_ingreso }}</p>{% endif %}
+{% if orden_json.tiene_clave %}Desbloqueo · <b id="secret">••••</b> {% if puede_credenciales %}<button class="st-btn" data-secret="{% url 'tecnico:orden_clave' orden.pk %}">Ver clave</button>{% endif %}{% endif %}
+{% if orden.entregado_a %}<p>Retiró {{ orden.entregado_a }} · {{ orden.fecha_entrega|date:"d/m/Y" }}</p>{% endif %}
+</section></div>
+<section class="st-box"><h2>Trabajo</h2>
+{% if puede_ordenes and orden.editable %}
+{{ orden_json|json_script:"orderData" }}
+<form data-post="{% url 'tecnico:orden_actualizar' orden.pk %}" data-fill="orderData">
+<div class="st-grid">
+<label>Diagnóstico<textarea name="diagnostico" rows="3" ></textarea></label>
+<label>Trabajo realizado<textarea name="trabajo_realizado" rows="3" ></textarea></label>
+<label>Observaciones para el cliente · lo ve el cliente en la consulta online<textarea name="observaciones_cliente" rows="3" ></textarea></label>
+<label>Notas internas<textarea name="notas_internas" rows="3" ></textarea></label></div>
+<div class="st-grid">{% include 'tecnico/_servicio.html' with recepcion=False %}<label>Accesorios<input name="accesorios" type="text" ></label>
+<label>Estado físico<textarea name="estado_fisico" rows="3" ></textarea></label>{% if puede_credenciales %}{% include 'tecnico/_clave.html' %}{% endif %}</div>
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Guardar trabajo</button>
+</form>
+{% else %}<p>{{ orden.tecnico|default:"Sin asignar" }} · Fecha prometida {{ orden.fecha_prometida|date:"d/m/Y"|default:"—" }} · Garantía {{ orden.garantia_dias }} días</p>
+<h3>Diagnóstico</h3>{{ orden.diagnostico|linebreaksbr }}<h3>Trabajo realizado</h3>{{ orden.trabajo_realizado|linebreaksbr }}
+<h3>Observaciones para el cliente</h3>{{ orden.observaciones_cliente|linebreaksbr }}<h3>Notas internas</h3>{{ orden.notas_internas|linebreaksbr }}{% endif %}
+</section>
+<section class="st-box"><h2>Presupuesto e ítems</h2>
+{% include 'tecnico/_items.html' with imprimir=False %}
+{% if puede_ordenes and orden.editable %}
+<form data-post="{% url 'tecnico:orden_item' orden.pk %}" id="item">
+<input type="hidden" name="accion" value="agregar"><div class="st-grid">
+<label>Tipo<select name="tipo" >{% for key,label in tipos_item %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+<div data-material>{% include 'tecnico/_buscar_articulo.html' %}</div>
+<label>Descripción<input name="descripcion" type="text" required></label>
+<label>Cantidad<input name="cantidad" type="number" step="0.01" min="0" value="1" required></label>
+<label>Precio unitario ($)<input name="precio_unitario" type="number" step="0.01" min="0" required></label></div>
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Agregar ítem</button>
+</form>{% endif %}
+<div class="st-row st-line"><div>Mano de obra <b class="money ">{{ mano_obra_display }}</b></div>
+<div>Materiales <b class="money ">{{ materiales_display }}</b></div>
+<div>Total <b class="money ">{{ total_display }}</b></div>
+<div>Pagado <b class="money good">{{ pagado_display }}</b></div>
+<div>Saldo <b class="money {% if orden.saldo > 0 %}bad{% else %}good{% endif %}">{{ saldo_display }}</b></div></div>
+{% if cargo %}Facturado en la cuenta corriente el {{ cargo.fecha|date:"d/m/Y" }}{% endif %}
+</section>
+<div class="st-grid"><section class="st-box"><h2>Pagos</h2>
+{% for m in pagos %}<div class="st-line {% if m.anulado %}void{% endif %}">{{ m.fecha|date:"d/m/Y" }} · <b class="money">{{ m.monto|pesos }}</b> · {{ m.get_medio_display }} {% if m.anulado %}· Anulado{% endif %}</div>{% empty %}<p>Sin pagos registrados.</p>{% endfor %}
+{% if puede_cuenta and orden.estado != 'cancelado' %}<form data-post="{% url 'tecnico:orden_pago' orden.pk %}" >
+<div class="st-grid">{% include 'tecnico/_pago.html' %}</div>
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Registrar pago</button>
+</form>{% endif %}
+</section>
+<section class="st-box"><h2>Historial</h2>
+{% if puede_ordenes %}<form data-post="{% url 'tecnico:orden_nota' orden.pk %}" >
+<label>Nota<textarea name="texto" rows="3" required maxlength="2000"></textarea></label>
+<label class="st-check"><input type="checkbox" name="visible" value="1" > Visible para el cliente</label>
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Agregar nota</button>
+</form>{% endif %}
+{% for e in eventos %}<div class="st-event"><strong>{{ e.get_tipo_display }}</strong> {% if e.visible_cliente %}<i class="bi bi-eye" aria-label="Visible para el cliente" role="img"></i>{% endif %}
+<div>{{ e.texto|linebreaksbr }}</div><small>{{ e.usuario|default:"Sistema" }} · {{ e.fecha|date:"d/m/Y H:i" }}</small></div>{% endfor %}
+</section></div>
+{% endblock %}
+{% block tecnico_modales %}{% if puede_ordenes and siguientes %}
+<div class="modal st" id="state" tabindex="-1" aria-labelledby="stateTitle">
+<div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+<div class="st-head"><h2 id="stateTitle">Cambiar estado</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+<form data-post="{% url 'tecnico:orden_estado' orden.pk %}" data-current="{{ orden.estado }}">
+<fieldset><legend>Elegí el destino</legend><div class="st-row">
+{% for k,n in siguientes %}{% if k != 'cancelado' or puede_eliminar %}<label class="st-choice big"><input type="radio" required name="estado" value="{{ k }}">{{ n }}</label>{% endif %}{% endfor %}</div></fieldset>
+<fieldset data-dest="aprobado"><label>Medio de aprobación<select name="medio_aprobacion" required><option value="">Elegí un medio</option>{% for key,label in medios_aprobacion %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label></fieldset>
+<fieldset data-dest="listo">{% if orden.estado == 'rechazado' %}<input type="hidden" name="resultado" value="rechazado">Devuelto sin reparar (presupuesto rechazado){% else %}<label>Resultado<select name="resultado" >{% for key,label in resultados %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>{% endif %}</fieldset>
+<fieldset data-dest="entregado"><label>Quién retira<input name="entregado_a" type="text" required value="{{ orden.cliente.get_nombre_display }}"></label>
+{% if puede_cuenta %}<label>Pago al retirar ($)<input name="pago" type="number" step="0.01" min="0" value="{% if orden.saldo > 0 %}{{ orden.saldo|stringformat:'s' }}{% else %}0{% endif %}"></label>
+<label>Medio de pago<select name="medio_pago" >{% for key,label in medios %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>{% endif %}</fieldset>
+<label><span data-note>Nota opcional</span><textarea name="nota" rows="3"></textarea></label>
+<label class="st-check"><input type="checkbox" name="visible" value="1" checked> Visible para el cliente</label>
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Confirmar cambio</button>
+</form>
+</div></div></div>{% endif %}{% endblock %}

@@ -81,6 +81,15 @@ PERMISOS_CHOICES = [
     ('gestionar_soporte_internet',     'Gestionar tickets y órdenes de trabajo'),
     ('gestionar_equipos_internet',     'Gestionar el inventario de equipos y comodatos'),
     ('gestionar_facturacion_internet', 'Registrar cargos y pagos, generar abonos'),
+
+    # ── Módulo: Servicio técnico ──────────────────────────────────────
+    ('ver_tecnico',               'Ver el área Servicio técnico (panel, órdenes, equipos, stock)'),
+    ('gestionar_ordenes_tecnico', 'Recibir equipos y gestionar órdenes de servicio'),
+    ('gestionar_equipos_tecnico', 'Cargar y editar fichas, contactos, equipos y mantenimientos'),
+    ('ver_credenciales_tecnico',  'Ver claves de desbloqueo y accesos de KairosRemote'),
+    ('gestionar_stock_tecnico',   'Gestionar repuestos, insumos y stock'),
+    ('gestionar_cuenta_tecnico',  'Registrar pagos y cargos de la cuenta corriente'),
+    ('eliminar_tecnico',          'Cancelar órdenes, anular movimientos y dar de baja equipos'),
 ]
 
 CODIGOS_PERMISOS = {codigo for codigo, _ in PERMISOS_CHOICES}
@@ -873,23 +882,40 @@ class ClienteTelefono(models.Model):
         ('movil', 'Móvil'),
         ('fijo',  'Fijo'),
     ]
+    # Hasta 3 personales (uno es el del titular; los otros dicen de quién son)
+    # y hasta 2 laborales.
+    USO_PERSONAL, USO_LABORAL = 'personal', 'laboral'
+    USO_CHOICES = [(USO_PERSONAL, 'Personal'), (USO_LABORAL, 'Laboral')]
+    MAX_POR_USO = {USO_PERSONAL: 3, USO_LABORAL: 2}
+
     cliente        = models.ForeignKey(Cliente, on_delete=models.CASCADE, related_name='telefonos')
     numero         = models.CharField(max_length=30)
     tipo           = models.CharField(max_length=5, choices=TIPO_CHOICES, default='movil')
+    uso            = models.CharField(max_length=8, choices=USO_CHOICES, default=USO_PERSONAL)
     es_titular     = models.BooleanField(default=False,
                          help_text='Número principal de este tipo. Solo uno por tipo por cliente.')
     descripcion    = models.CharField(max_length=100, blank=True,
-                         help_text='Ej: trabajo, esposa, emergencia')
+                         help_text='A quién pertenece (personal) o de dónde es (laboral). Ej: esposa María, Oficina')
     tiene_whatsapp = models.BooleanField(default=False)
 
     class Meta:
-        ordering        = ['-es_titular', 'tipo', 'id']
+        ordering        = ['-es_titular', 'uso', 'tipo', 'id']
         verbose_name    = 'Teléfono'
         verbose_name_plural = 'Teléfonos'
 
     def __str__(self):
         titular = ' (titular)' if self.es_titular else ''
         return f"{self.numero} [{self.get_tipo_display()}]{titular} — {self.cliente}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.es_titular and self.uso != self.USO_PERSONAL:
+            raise ValidationError({'es_titular': 'El número del titular tiene que ser personal.'})
+        if self.cliente_id:
+            otros = ClienteTelefono.objects.filter(cliente_id=self.cliente_id, uso=self.uso).exclude(pk=self.pk)
+            if otros.count() >= self.MAX_POR_USO[self.uso]:
+                raise ValidationError({'uso': f'Se permiten hasta {self.MAX_POR_USO[self.uso]} números '
+                                              f'{self.get_uso_display().lower()}es por cliente.'})
 
     def save(self, *args, **kwargs):
         # Si se marca como titular, desmarcar los otros del mismo tipo

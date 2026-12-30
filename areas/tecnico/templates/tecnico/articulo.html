@@ -1,0 +1,29 @@
+{% extends 'tecnico/base_tecnico.html' %}
+{% load tecnico_tags %}
+{% block title %}{{ articulo.nombre }} · Servicio técnico{% endblock %}
+{% block tecnico_content %}
+<header class="st-head"><div><div class="st-kicker">Servicio técnico</div>
+<h1>{{ articulo.nombre }}</h1><div class="st-muted">{{ articulo.codigo|default:"Sin código" }} · {{ articulo.get_tipo_display }} · {{ articulo.activo|yesno:"Activo,Inactivo" }}</div></div>
+<div class="st-row">{% include 'tecnico/_acciones_stock.html' with a=articulo detalle=True %}</div></header>
+{{ articulo_json|json_script:"articleData" }}
+<div class="st-kpis"><div class="st-kpi {% if articulo.bajo_stock %}bad{% else %}good{% endif %}"><span>Stock disponible {% if articulo.bajo_stock %}· Bajo{% endif %}</span><strong>{{ articulo.stock|cantidad }}</strong></div>
+<div class="st-kpi"><span>Mínimo</span><strong>{{ articulo.stock_minimo|cantidad }}</strong></div>
+<div class="st-kpi"><span>Costo</span><strong>{{ articulo.costo|pesos }}</strong></div>
+<div class="st-kpi"><span>Precio de venta</span><strong>{{ articulo.precio_venta|pesos }}</strong></div></div>
+<section class="st-box"><h2>Ficha del artículo</h2>
+{{ articulo.categoria }} · {{ articulo.marca }}<br>Compatible con {{ articulo.compatible_con|default:"—" }}<br>Ubicación · {{ articulo.ubicacion|default:"—" }}<br>Proveedor · {{ articulo.proveedor|default:"—" }}
+</section>
+<h2>Movimientos</h2><div class="st-scroll" tabindex="0"><table><thead><tr><th scope="col">Fecha</th><th scope="col">Tipo</th><th scope="col">Cantidad</th><th scope="col">Stock resultante</th><th scope="col">Motivo</th><th scope="col">Origen</th><th scope="col">Usuario</th></tr></thead>
+<tbody>{% for m in movimientos %}<tr><td>{{ m.fecha|date:"d/m/Y H:i" }}</td>
+<td>{{ m.get_tipo_display }}</td>
+<td><b class="{% if m.cantidad > 0 %}good{% else %}bad{% endif %}">{% if m.cantidad > 0 %}+{% endif %}{{ m.cantidad|cantidad }}</b></td>
+<td>{{ m.stock_resultante }}</td>
+<td>{{ m.motivo }}</td>
+<td>{% if m.orden_id %}<a href="{% url 'tecnico:orden_detalle' m.orden_id %}">{{ m.orden.numero }}</a>{% elif m.venta_id %}{{ m.venta.concepto }}{% endif %}</td>
+<td>{{ m.usuario|default:"Sistema" }}</td></tr>
+{% empty %}<tr><td colspan="7">Sin registros para mostrar.</td></tr>{% endfor %}</tbody></table></div>{% include 'core/_paginacion.html' with pagina=movimientos etiqueta='movimientos' %}
+<section class="st-box"><h2>Usado en</h2>
+{% for o in usado_en %}<div class="st-line"><a href="{% url 'tecnico:orden_detalle' o.pk %}">{{ o.numero }} · {{ o.equipo }}</a> · {{ o.cliente.get_nombre_display }}</div>{% empty %}Todavía no se usó en órdenes.{% endfor %}
+</section>
+{% endblock %}
+{% block tecnico_modales %}{% include 'tecnico/_modales_stock.html' with detalle=True %}{% endblock %}

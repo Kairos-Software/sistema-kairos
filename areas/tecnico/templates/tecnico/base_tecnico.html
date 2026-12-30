@@ -1,0 +1,45 @@
+{% extends 'core/base.html' %}
+{% load tecnico_tags static %}
+{% block main_class %}app-main app-main--area{% endblock %}
+{% block extra_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'tecnico/css/tecnico.css' %}?v=20261230-4">
+{% endblock %}
+{% block content %}
+<div class="tecnico-layout">
+<button type="button" class="area-sidebar-toggle" data-sidebar-toggle aria-controls="tecnicoSidebar" aria-expanded="false"><i class="bi bi-list"></i> Menú de Servicio técnico</button>
+<div class="area-sidebar-backdrop" data-sidebar-backdrop></div>
+<aside class="tecnico-sidebar" id="tecnicoSidebar" data-sidebar>
+<div class="sidebar-header"><i class="bi bi-tools"></i><div><h5>Servicio técnico</h5><span class="sidebar-version">Taller · v1.0</span></div></div>
+{% with un=request.resolver_match.url_name %}
+<nav class="sidebar-nav" aria-label="Servicio técnico">
+<div class="sidebar-grupo">Taller</div><ul>
+<li><a href="{% url 'tecnico:index' %}" {% if un == 'index' %}class="active" aria-current="page"{% endif %}><i class="bi bi-kanban" aria-hidden="true"></i><span>Panel</span></a></li>
+{% if puede_ordenes %}<li><a href="{% url 'tecnico:orden_nueva' %}" {% if un == 'orden_nueva' %}class="active" aria-current="page"{% endif %}><i class="bi bi-plus-square" aria-hidden="true"></i><span>Nueva orden</span></a></li>{% endif %}
+<li><a href="{% url 'tecnico:ordenes' %}" {% if un == 'orden_detalle' or un == 'ordenes' and request.GET.estado != 'listo' %}class="active" aria-current="page"{% endif %}><i class="bi bi-clipboard2-check" aria-hidden="true"></i><span>Órdenes</span><b>{{ nav_abiertas }}</b></a></li>
+<li><a href="{% url 'tecnico:ordenes' %}?estado=listo" {% if un == 'ordenes' and request.GET.estado == 'listo' %}class="active" aria-current="page"{% endif %}><i class="bi bi-bag-check" aria-hidden="true"></i><span>Para retirar</span><b class="ready">{{ nav_listas }}</b></a></li>
+</ul><div class="sidebar-grupo">Clientes y equipos</div><ul>
+<li><a href="{% url 'tecnico:clientes' %}" {% if un == 'cliente' or un == 'clientes' %}class="active" aria-current="page"{% endif %}><i class="bi bi-people" aria-hidden="true"></i><span>Clientes y familias</span></a></li>
+<li><a href="{% url 'tecnico:equipos' %}" {% if un == 'equipo' or un == 'equipos' %}class="active" aria-current="page"{% endif %}><i class="bi bi-cpu" aria-hidden="true"></i><span>Equipos</span></a></li>
+<li><a href="{% url 'tecnico:mantenimiento' %}" {% if un == 'mantenimiento' %}class="active" aria-current="page"{% endif %}><i class="bi bi-calendar2-check" aria-hidden="true"></i><span>Mantenimiento</span></a></li>
+</ul><div class="sidebar-grupo">Administración</div><ul>
+<li><a href="{% url 'tecnico:stock' %}" {% if un == 'stock' or un == 'articulo' %}class="active" aria-current="page"{% endif %}><i class="bi bi-boxes" aria-hidden="true"></i><span>Repuestos e insumos</span></a></li>
+<li><a href="{% url 'tecnico:cuentas' %}" {% if un == 'cuentas' %}class="active" aria-current="page"{% endif %}><i class="bi bi-wallet2" aria-hidden="true"></i><span>Cuenta corriente</span></a></li>
+</ul></nav>{% endwith %}
+{% include 'core/_otras_areas.html' with actual='tecnico' %}
+<div class="sidebar-footer"><i class="bi bi-person-circle"></i> {{ user.username }}</div>
+</aside>
+<div class="tecnico-main"><div class="st">{% block tecnico_content %}{% endblock %}</div></div>
+</div>
+{% for m in messages %}<span hidden data-django-mensaje="{{ m }}" data-tipo="{{ m.tags }}"></span>{% endfor %}
+<div class="st st-toasts" aria-live="polite"></div>
+<div class="modal st" id="stConfirm" tabindex="-1" aria-labelledby="stConfirmTitle">
+<div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+<div class="st-head"><h2 id="stConfirmTitle">Confirmá la operación</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+<p data-question></p><div class="st-row"><button class="st-btn" data-bs-dismiss="modal">Cancelar</button><button class="st-btn primary" data-ok>Confirmar</button></div>
+</div></div></div>
+{% block tecnico_modales %}{% endblock %}
+{% endblock %}
+{% block extra_js %}{{ block.super }}
+<script src="{% static 'tecnico/js/tecnico.js' %}?v=20261230-2"></script>
+{% block tecnico_js %}{% endblock %}
+{% endblock %}

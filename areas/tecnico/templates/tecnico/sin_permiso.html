@@ -1,0 +1,9 @@
+{% extends 'tecnico/base_tecnico.html' %}
+{% load tecnico_tags %}
+{% block title %}Acceso restringido · Servicio técnico{% endblock %}
+{% block tecnico_content %}
+<header class="st-head"><div><div class="st-kicker">Servicio técnico</div>
+<h1>Acceso restringido</h1><div class="st-muted">Pedile acceso a un administrador.</div></div>
+<div class="st-row"><a class="st-btn" href="{% url 'core:home' %}">Volver al inicio</a></div></header>
+<div role="alert">{{ mensaje }}</div>
+{% endblock %}

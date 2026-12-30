@@ -9,6 +9,7 @@ urlpatterns = [
     path('cobranzas/', include('areas.cobranzas.urls')),
     path('software/', include('areas.software.urls')),
     path('internet/', include('areas.internet.urls')),
+    path('servicio-tecnico/', include('areas.tecnico.urls')),
 ]
 
 if settings.DEBUG:

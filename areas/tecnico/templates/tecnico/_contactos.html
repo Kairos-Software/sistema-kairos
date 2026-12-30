@@ -1,0 +1,5 @@
+{% load tecnico_tags %}
+<h3>Personales</h3>
+{% for t in personales %}<div class="st-row st-line">{% if forloop.first %}<b class="st-chip good">Titular</b>{% else %}de {{ t.descripcion }}{% endif %}{% include 'tecnico/_telefono.html' %}</div>{% empty %}Sin contactos personales.{% endfor %}
+<h3>Laborales</h3>
+{% for t in laborales %}<div class="st-row st-line">{{ t.descripcion }} {% include 'tecnico/_telefono.html' %}</div>{% empty %}Sin contactos laborales.{% endfor %}

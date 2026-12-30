@@ -105,7 +105,35 @@ AREAS = {
     },
 }
 
-AREAS_ORDEN = ['cobranzas', 'software', 'internet']
+AREAS['tecnico'] = {
+    'slug': 'tecnico',
+    'nombre': 'Servicio técnico',
+    'titular': 'Tu equipo en buenas manos',
+    'intro': 'Reparamos y mantenemos celulares, computadoras, notebooks, impresoras y '
+             'otros equipos, con presupuesto antes de reparar y seguimiento online.',
+    'destacado': 'Seguí el estado de tu equipo en el taller con tu DNI, tu familia '
+                 '(por ejemplo FAMILIALOPEZ) o tu número de cliente.',
+    'features': [
+        ('Celulares y tablets',
+         'Pantallas, baterías, pines de carga, software y recuperación.'),
+        ('PC y notebooks',
+         'Diagnóstico, limpieza, actualización de componentes, formateo y virus.'),
+        ('Impresoras',
+         'Tinta, láser y sistema continuo: cabezales, rodillos, recarga y mantenimiento.'),
+        ('Presupuesto previo',
+         'Te avisamos qué tiene y cuánto sale antes de tocar nada.'),
+        ('Mantenimiento preventivo',
+         'Planes periódicos para que tus equipos no fallen cuando más los necesitás, también a distancia.'),
+        ('Garantía escrita',
+         'Cada reparación tiene su garantía y su comprobante.'),
+    ],
+    'cta_titulo': '¿Dejaste un equipo en el taller?',
+    'cta_texto': 'Consultá en qué estado está, el presupuesto y cuánto falta pagar.',
+    'cta_label': 'Consultá tu equipo',
+    'cta_es_consulta': True,
+}
+
+AREAS_ORDEN = ['cobranzas', 'software', 'internet', 'tecnico']
 
 OTROS_SERVICIOS = [
     'Informática', 'Cámaras de seguridad', 'Telefonía', 'Electricidad',

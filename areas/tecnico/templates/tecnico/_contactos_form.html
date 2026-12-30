@@ -1,0 +1,12 @@
+{% load tecnico_tags %}
+{% for grupo in "PL" %}
+<fieldset><legend>{% if grupo == 'P' %}Personales{% else %}Laborales{% endif %}</legend>
+{% for i in "123" %}{% if grupo == 'P' or i != '3' %}
+<div class="st-grid st-line" data-phone="{% if grupo == 'P' %}personales{% else %}laborales{% endif %}">
+<label>{% if grupo == 'P' and i == '1' %}<b class="st-chip">Titular</b>{% else %}Número {{ i }}{% endif %}
+<input type="tel" maxlength="30" data-key="numero" {% if grupo == 'P' and i == '1' %}required{% endif %}></label>
+{% if grupo == 'P' and i == '1' %}<input type="hidden" data-key="descripcion" value="Titular">{% else %}
+<label>{% if grupo == 'P' %}¿De quién es?{% else %}Lugar / detalle{% endif %}<input data-key="descripcion" maxlength="100"></label>{% endif %}
+<label>Tipo<select data-key="tipo"><option value="movil">Móvil</option><option value="fijo">Fijo</option></select></label>
+<label class="st-check"><input type="checkbox" data-key="tiene_whatsapp"> WhatsApp</label>
+</div>{% endif %}{% endfor %}</fieldset>{% endfor %}

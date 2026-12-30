@@ -20,11 +20,11 @@
     <link rel="stylesheet" href="{% static 'core/css/base.css' %}?v=20261229-2">
     <link rel="stylesheet" href="{% static 'core/css/paginacion.css' %}?v=20261230-5">
     {% block extra_css %}{% endblock %}
-    <link rel="stylesheet" href="{% static 'core/css/responsive.css' %}?v=20261230-5">
-    <link rel="stylesheet" href="{% static 'core/css/temas.css' %}?v=20261229-3">
+    <link rel="stylesheet" href="{% static 'core/css/responsive.css' %}?v=20261230-6">
+    <link rel="stylesheet" href="{% static 'core/css/temas.css' %}?v=20261230-1">
 </head>
-{# Tema visual según el área de la URL (core, cobranzas, software, internet): ver temas.css #}
-<body class="tema-{% if request.resolver_match.namespace in 'cobranzas software internet' and request.resolver_match.namespace %}{{ request.resolver_match.namespace }}{% else %}core{% endif %}">
+{# Tema visual según el área de la URL (core, cobranzas, software, internet, tecnico): ver temas.css #}
+<body class="tema-{% if request.resolver_match.namespace in 'cobranzas software internet tecnico' and request.resolver_match.namespace %}{{ request.resolver_match.namespace }}{% else %}core{% endif %}">
 
     {% with ns=request.resolver_match.namespace un=request.resolver_match.url_name %}
     <nav class="navbar navbar-expand-lg navbar-dark gk-navbar" aria-label="Navegación principal">
@@ -38,7 +38,8 @@
                     aria-controls="gkMenu" aria-label="Abrir menú principal">
                 {% if ns == 'cobranzas' %}<span class="gk-menu-toggler__area">Cobranzas</span>
                 {% elif ns == 'software' %}<span class="gk-menu-toggler__area">Software</span>
-                {% elif ns == 'internet' %}<span class="gk-menu-toggler__area">Internet</span>{% endif %}
+                {% elif ns == 'internet' %}<span class="gk-menu-toggler__area">Internet</span>
+                {% elif ns == 'tecnico' %}<span class="gk-menu-toggler__area">Técnico</span>{% endif %}
                 <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>
                 <span>Menú</span>
             </button>
@@ -65,13 +66,14 @@
                             <a class="nav-link {% if ns == 'core' and un == 'gestion_clientes' or ns == 'core' and un == 'cliente_detalle' %}active{% endif %}" href="{% url 'core:gestion_clientes' %}">Clientes</a>
                         </li>
                         <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle {% if ns == 'cobranzas' or ns == 'software' or ns == 'internet' %}active{% endif %}" href="#" id="areasDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <a class="nav-link dropdown-toggle {% if ns == 'cobranzas' or ns == 'software' or ns == 'internet' or ns == 'tecnico' %}active{% endif %}" href="#" id="areasDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 Áreas
                             </a>
                             <ul class="dropdown-menu" aria-labelledby="areasDropdown">
                                 <li><a class="dropdown-item {% if ns == 'cobranzas' %}active{% endif %}" href="{% url 'cobranzas:index' %}"><i class="bi bi-cash-coin" aria-hidden="true"></i> Cobranzas</a></li>
                                 <li><a class="dropdown-item {% if ns == 'software' %}active{% endif %}" href="{% url 'software:index' %}"><i class="bi bi-code-slash" aria-hidden="true"></i> Software</a></li>
                                 <li><a class="dropdown-item {% if ns == 'internet' %}active{% endif %}" href="{% url 'internet:index' %}"><i class="bi bi-wifi" aria-hidden="true"></i> Internet</a></li>
+                                <li><a class="dropdown-item {% if ns == 'tecnico' %}active{% endif %}" href="{% url 'tecnico:index' %}"><i class="bi bi-tools" aria-hidden="true"></i> Servicio técnico</a></li>
                                 <!-- Aquí se agregarán más áreas en el futuro -->
                             </ul>
                         </li>
@@ -127,6 +129,9 @@
                             </a>
                             <a class="gk-area-tile gk-area-tile--internet {% if ns == 'internet' %}active{% endif %}" href="{% url 'internet:index' %}" {% if ns == 'internet' %}aria-current="page"{% endif %}>
                                 <i class="bi bi-wifi" aria-hidden="true"></i><strong>Internet</strong><small>Abonados, red y soporte</small>
+                            </a>
+                            <a class="gk-area-tile gk-area-tile--tecnico {% if ns == 'tecnico' %}active{% endif %}" href="{% url 'tecnico:index' %}" {% if ns == 'tecnico' %}aria-current="page"{% endif %}>
+                                <i class="bi bi-tools" aria-hidden="true"></i><strong>Servicio técnico</strong><small>Taller, equipos y órdenes</small>
                             </a>
                         </div>
 

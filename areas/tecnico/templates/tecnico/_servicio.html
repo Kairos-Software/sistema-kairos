@@ -1,0 +1,4 @@
+{% load tecnico_tags %}
+<label>Tipo de servicio<select name="tipo_servicio" >{% for key,label in tipos_servicio %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+<label>Prioridad<select name="prioridad" >{% for key,label in prioridades %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>{% include 'tecnico/_tecnico.html' %}<label>Fecha prometida<input name="fecha_prometida" type="date" {% if recepcion %}min="{{ hoy|date:'Y-m-d' }}"{% endif %}></label>
+<label>Garantía (días)<input name="garantia_dias" type="number" required min="0" value="30"></label>

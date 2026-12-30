@@ -1,0 +1,4 @@
+{% load tecnico_tags %}
+<span class="st-chip {{ o.estado }}">{{ o.get_estado_display }}</span>
+{% if o.prioridad == 'urgente' %}<span class="st-chip bad">Urgente</span>{% endif %}
+{% if o.atrasada %}<span class="st-chip bad">Atrasada</span>{% endif %}

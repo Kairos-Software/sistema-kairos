@@ -1,0 +1,28 @@
+{% comment %}
+IDs de acceso remoto del equipo con botón Copiar (y Abrir, que abre la app si está instalada).
+Parámetros: e (equipo), compacto (opcional: sin títulos, para listados).
+{% endcomment %}
+{% with accesos=e.accesos_remotos %}
+{% if accesos %}
+<div class="st-accesos{% if compacto %} st-accesos--compacto{% endif %}">
+    {% if not compacto and not sin_titulo %}<h3 class="st-accesos__titulo">Acceso remoto</h3>{% endif %}
+    {% for a in accesos %}
+    <div class="st-acceso st-acceso--{{ a.clave }}">
+        <span class="st-acceso__app">{{ a.nombre }}
+            {% if a.clave == 'kairosremote' and e.kr %}
+                {% if e.kr_en_linea %}<span class="st-chip good">En línea</span>{% endif %}
+                <span class="st-chip" title="Vinculado con KairosRemote">Vinculado</span>
+            {% endif %}
+        </span>
+        <b class="st-mono st-acceso__id" id="acc-{{ e.pk }}-{{ a.clave }}">{{ a.id }}</b>
+        <span class="st-acceso__acciones">
+            <button type="button" class="st-btn" data-copy="acc-{{ e.pk }}-{{ a.clave }}" aria-label="Copiar el ID de {{ a.nombre }}"><i class="bi bi-clipboard" aria-hidden="true"></i> Copiar</button>
+            {% if a.abrir %}<a class="st-btn" href="{{ a.abrir }}" aria-label="Abrir {{ a.nombre }} con este ID"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Abrir</a>{% endif %}
+        </span>
+    </div>
+    {% endfor %}
+</div>
+{% elif not compacto %}
+<p class="st-muted">Sin IDs de acceso remoto. Cargalos editando el equipo (KairosRemote, TeamViewer, AnyDesk o RustDesk).</p>
+{% endif %}
+{% endwith %}

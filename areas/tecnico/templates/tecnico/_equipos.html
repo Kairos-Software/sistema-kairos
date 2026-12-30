@@ -1,0 +1,8 @@
+{% load tecnico_tags %}
+<div class="st-grid">{% for e in lista %}<article class="st-box {% if not e.activo %}inactive{% endif %}">
+{% include 'tecnico/_equipo_icono.html' %}<h3><a href="{% url 'tecnico:equipo' e.pk %}">{{ e }}</a></h3>
+<small>{{ e.identificacion }}</small>{{ e.cliente.get_nombre_display }} · {{ e.cliente.ficha_tecnica.familia }}
+<p data-open="{{ e.abiertas_n }}">{{ e.ordenes_n }} órdenes · {{ e.abiertas_n }} abiertas</p>
+{% for a in e.accesos_remotos %}<span class="st-chip">{{ a.nombre }}</span>{% endfor %}{% if e.kr %}<span class="st-chip good">Vinculado</span>{% endif %}
+{% if not e.activo %}De baja{% elif puede_ordenes %}<a class="st-btn" href="{% url 'tecnico:orden_nueva' %}?equipo={{ e.pk }}">Recibir</a>{% endif %}
+</article>{% empty %}No hay equipos para mostrar.{% endfor %}</div>

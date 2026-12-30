@@ -1,0 +1,12 @@
+{% load tecnico_tags %}
+<div class="st-scroll" tabindex="0"><table><thead><tr><th scope="col">Tipo</th><th scope="col">Descripción</th><th scope="col">Cantidad</th><th scope="col">Unitario</th><th scope="col">Subtotal</th></tr></thead>
+<tbody>{% for i in items %}<tr><td>{{ i.get_tipo_display }}</td>
+<td>{{ i.descripcion }}{% if i.articulo_id and not imprimir %}<small>{{ i.articulo }}</small>{% endif %}</td>
+<td>{{ i.cantidad|cantidad }}</td>
+<td><span class="money">{{ i.precio_unitario|pesos }}</span></td>
+<td><span class="money">{{ i.subtotal|pesos }}</span>{% if not imprimir and puede_ordenes and orden.editable %}<form data-post="{% url 'tecnico:orden_item' orden.pk %}" data-confirm="¿Quitar este ítem del presupuesto?">
+<input type="hidden" name="accion" value="quitar"><input type="hidden" name="item_id" value="{{ i.pk }}">
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Quitar</button>
+</form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5">Sin registros para mostrar.</td></tr>{% endfor %}</tbody></table></div>

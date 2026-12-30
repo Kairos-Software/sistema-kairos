@@ -1,0 +1,25 @@
+{% load tecnico_tags %}
+<div data-device><div class="st-grid">
+<label>Tipo de equipo<select name="tipo" >{% for key,label in tipos_equipo %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+<label>Marca *<input name="marca" type="text" required maxlength="60"></label>
+<label>Modelo<input name="modelo" type="text" ></label>
+<label>N.º de serie<input name="numero_serie" type="text" maxlength="80"></label>
+<label>N.º de parte / identificación<input name="numero_parte" type="text" maxlength="80" placeholder="P/N, código de producto…"></label>
+<div data-mobile><label>IMEI<input name="imei" type="text" ></label></div>
+<label>Color<input name="color" type="text" ></label>
+<label>Sistema operativo<input name="sistema_operativo" type="text" ></label>
+<label>Especificaciones<textarea name="especificaciones" rows="3" ></textarea></label>
+<div data-printer><label>Tecnología de impresión<select name="tecnologia_impresion" ><option value="">Sin especificar</option>{% for key,label in tecnologias_impresion %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+<label>Cartuchos / tóner<input name="cartuchos" type="text" maxlength="150" placeholder="Ej: 664 · 85A · T544"></label>
+<label>Contador de páginas<input name="contador_paginas" type="number" min="0"></label></div>
+<label>Fecha de compra<input name="fecha_compra" type="date" ></label>
+<label>Garantía de fábrica hasta<input name="garantia_fabrica_hasta" type="date" ></label>
+<label>Notas del equipo<textarea name="notas" rows="3" ></textarea></label></div>
+<details><summary>Acceso remoto (KairosRemote, TeamViewer, AnyDesk, RustDesk)</summary>
+<small>Si el ID de KairosRemote coincide con un equipo registrado en kairosremote.grupokairosarg.com, se vinculan y se traen sus datos.</small>
+<div class="st-grid">
+<label>ID de KairosRemote<input name="remoto_id" type="text" inputmode="numeric" maxlength="60" placeholder="Ej: 121 785 391" data-remote-id></label>{% if alta or puede_credenciales %}<label>Contraseña de KairosRemote<input name="remoto_clave" type="password" autocomplete="new-password"></label>{% endif %}
+<label>ID de TeamViewer<input name="teamviewer_id" type="text" inputmode="numeric" maxlength="40" placeholder="Ej: 1 234 567 890" data-remote-id></label>
+<label>ID de AnyDesk<input name="anydesk_id" type="text" maxlength="60" placeholder="Ej: 123 456 789 o alias@ad" data-remote-id></label>
+<label>ID de RustDesk<input name="rustdesk_id" type="text" inputmode="numeric" maxlength="40" placeholder="Ej: 123 456 789" data-remote-id></label></div>
+{% if not alta and puede_credenciales %}<small>Dejá la contraseña en blanco para conservarla.</small><label class="st-check"><input type="checkbox" name="borrar_clave" value="1" > Eliminar contraseña guardada</label>{% endif %}</details></div>

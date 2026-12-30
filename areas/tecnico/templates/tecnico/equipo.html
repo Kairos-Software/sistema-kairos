@@ -1,0 +1,73 @@
+{% extends 'tecnico/base_tecnico.html' %}
+{% load tecnico_tags %}
+{% block title %}{{ equipo }} · Servicio técnico{% endblock %}
+{% block tecnico_content %}
+<header class="st-head"><div><div class="st-kicker">Servicio técnico</div>
+<h1>{% include 'tecnico/_equipo_icono.html' with e=equipo %} {{ equipo }}</h1><div class="st-muted">{{ equipo.identificacion }} · <a href="{% url 'tecnico:cliente' cliente.pk %}">{{ cliente.get_nombre_display }} · {{ ficha.familia }}</a> · {{ equipo.activo|yesno:"Activo,De baja" }}</div></div>
+<div class="st-row">{% if puede_equipos %}<button type="button" class="st-btn" data-bs-toggle="modal" data-bs-target="#device">Editar</button>{% endif %}
+{% if puede_ordenes and equipo.activo %}<a class="st-btn primary" href="{% url 'tecnico:orden_nueva' %}?equipo={{ equipo.pk }}">Recibir</a>{% endif %}
+{% if puede_eliminar %}<form data-post="{% url 'tecnico:equipo_activo' %}" data-confirm="{{ equipo.activo|yesno:'¿Dar de baja el equipo y desactivar sus planes?,¿Reactivar este equipo?' }}">
+<input type="hidden" name="id" value="{{ equipo.pk }}"><input type="checkbox" name="activo" hidden {% if not equipo.activo %}checked{% endif %}>
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>{{ equipo.activo|yesno:"Dar de baja,Reactivar" }}</button>
+</form>{% endif %}</div></header>
+<div class="st-grid"><section class="st-box"><h2>Datos del equipo</h2>
+<p>Serie · {{ equipo.numero_serie|default:"—" }}<br>N.º de parte · {{ equipo.numero_parte|default:"—" }}<br>IMEI · {{ equipo.imei|default:"—" }}<br>Color · {{ equipo.color|default:"—" }}<br>Sistema operativo · {{ equipo.sistema_operativo|default:"—" }}</p>
+{{ equipo.especificaciones|linebreaksbr }}
+{% if equipo.es_impresora %}<p>Impresión · {{ equipo.get_tecnologia_impresion_display|default:"—" }} · {{ equipo.contador_paginas|default_if_none:"—" }} páginas<br>Cartuchos / tóner · <b class="st-mono">{{ equipo.cartuchos|default:"—" }}</b></p>
+{% if insumos_compatibles %}<div class="st-line"><h3>En stock para esta impresora</h3>{% for a in insumos_compatibles %}<div class="st-row"><a href="{% url 'tecnico:articulo' a.pk %}">{{ a.nombre }}</a><small>{{ a.codigo|default:"" }} · Stock {{ a.stock|cantidad }} · {{ a.precio_venta|pesos }}</small></div>{% endfor %}</div>{% endif %}{% endif %}
+<p>Compra · {{ equipo.fecha_compra|date:"d/m/Y"|default:"—" }}<br>Garantía de fábrica hasta · {{ equipo.garantia_fabrica_hasta|date:"d/m/Y"|default:"—" }}</p>
+Notas · {{ equipo.notas|linebreaksbr }}
+</section>
+<section class="st-box"><h2>Acceso remoto</h2>
+{% include 'tecnico/_accesos_remotos.html' with e=equipo sin_titulo=True %}
+{% if equipo_json.tiene_remoto_clave %}<div class="st-row st-line">Contraseña de KairosRemote <b id="secret" class="st-mono">••••••</b>
+{% if puede_credenciales %}<button class="st-btn" data-secret="{% url 'tecnico:equipo_credenciales' equipo.pk %}">Mostrar</button><button class="st-btn" hidden data-copy="secret">Copiar contraseña</button>{% endif %}</div>{% endif %}
+</section></div>
+
+{% if equipo.remoto_id %}
+<section class="st-box st-kr {% if kr %}st-kr--vinculado{% endif %}" aria-labelledby="krTitulo">
+<header class="st-kr__head">
+  <div><h2 id="krTitulo"><i class="bi bi-hdd-network" aria-hidden="true"></i> KairosRemote</h2>
+  <a class="st-muted" href="https://kairosremote.grupokairosarg.com" target="_blank" rel="noopener">kairosremote.grupokairosarg.com ↗</a></div>
+  <div class="st-row">
+    {% if kr %}{% if kr_en_linea %}<span class="st-chip good"><i class="bi bi-circle-fill" aria-hidden="true"></i> En línea</span>{% elif kr.dado_de_baja %}<span class="st-chip bad">Dado de baja en KairosRemote</span>{% else %}<span class="st-chip">Desconectado</span>{% endif %}{% endif %}
+    {% if puede_equipos %}<form data-post="{% url 'tecnico:equipo_kairosremote' equipo.pk %}"><div role="alert" tabindex="-1"></div><button class="st-btn" data-loading><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Actualizar datos</button></form>{% endif %}
+  </div>
+</header>
+{% if kr %}
+  {% if kr_estado != 'vinculado' %}<p class="st-aviso">{{ kr_mensaje }}{% if equipo.kr_sincronizado %} (al {{ equipo.kr_sincronizado|date:"d/m/Y H:i" }}){% endif %}</p>{% endif %}
+  {% if kr_mismo_titular is False %}<p class="st-aviso bad">Atención: el cliente de KairosRemote no coincide con el titular de este equipo. Revisá que el ID sea el correcto.</p>{% endif %}
+  <dl class="st-kr__datos">
+    <div><dt>ID</dt><dd class="st-mono">{{ kr.codigo }}</dd></div>
+    <div><dt>Nombre del equipo</dt><dd>{{ kr.nombre_equipo|default:"—" }}{% if kr.alias %} · {{ kr.alias }}{% endif %}</dd></div>
+    <div><dt>Sistema</dt><dd>{{ kr.sistema|default:"—" }}{% if kr.arquitectura %} · {{ kr.arquitectura }}{% endif %}</dd></div>
+    <div><dt>Equipo</dt><dd>{{ kr.marca|default:"—" }} {{ kr.modelo }}</dd></div>
+    <div><dt>Serie / parte</dt><dd>{{ kr.serie|default:"—" }} · {{ kr.parte|default:"—" }}</dd></div>
+    <div><dt>Procesador</dt><dd>{{ kr.procesador|default:"—" }}</dd></div>
+    <div><dt>Memoria</dt><dd>{{ kr.memoria|default:"—" }}</dd></div>
+    <div><dt>Discos</dt><dd>{% for d in kr.discos %}{{ d.modelo }} {{ d.capacidad }}{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</dd></div>
+    <div><dt>Última señal</dt><dd>{{ equipo.kr_ultima_senal|date:"d/m/Y H:i"|default:"—" }}{% if kr.ultima_ip %} · IP {{ kr.ultima_ip }}{% endif %}</dd></div>
+    {% if kr.bateria != None %}<div><dt>Batería</dt><dd>{{ kr.bateria }} %{% if kr.cargando %} · cargando{% endif %}</dd></div>{% endif %}
+    <div><dt>Versión de KairosRemote</dt><dd>{{ kr.version_kairos|default:"—" }}</dd></div>
+    <div><dt>Cliente en KairosRemote</dt><dd>{% if kr.cliente %}N.º {{ kr.cliente.numero }} · {{ kr.cliente.apellido }} {{ kr.cliente.nombre }}{% if kr.cliente.familia %} · Familia {{ kr.cliente.familia }}{% endif %}{% if kr.cliente.celular %} · {{ kr.cliente.celular }}{% endif %}{% if kr_mismo_titular %} <span class="st-chip good">Mismo titular</span>{% endif %}{% else %}Sin cliente asignado{% endif %}</dd></div>
+  </dl>
+  <small class="st-muted">Vinculado el {{ equipo.kr_vinculado_en|date:"d/m/Y H:i" }} · datos al {{ equipo.kr_sincronizado|date:"d/m/Y H:i" }}. Lo que estaba vacío en el equipo se completó con estos datos.</small>
+{% else %}
+  <p class="st-aviso">{{ kr_mensaje|default:"Sin datos de KairosRemote." }}</p>
+{% endif %}
+</section>
+{% endif %}
+<h2>Historial de órdenes</h2>{% include 'tecnico/_ordenes.html' with lista=ordenes %}{% include 'tecnico/_planes.html' with fijo=True %}
+{% endblock %}
+{% block tecnico_modales %}{% if puede_equipos %}{{ equipo_json|json_script:"deviceData" }}
+<div class="modal st" id="device" tabindex="-1" aria-labelledby="deviceTitle">
+<div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+<div class="st-head"><h2 id="deviceTitle">Editar equipo</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+<form data-post="{% url 'tecnico:equipo_guardar' %}" data-fill="deviceData">
+<input type="hidden" name="id" value="">{% include 'tecnico/_campos_equipo.html' with alta=False %}
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Guardar</button>
+</form>
+</div></div></div>
+{% include 'tecnico/_modal_plan.html' with fijo=True %}{% endif %}{% endblock %}

@@ -1,0 +1,3 @@
+{% load tecnico_tags %}
+<div class="st-head" id="planes"><h2>Mantenimiento</h2>{% if puede_equipos %}{% if not fijo or equipo.activo %}<button type="button" class="st-btn" data-bs-toggle="modal" data-bs-target="#plan">Nuevo plan</button>{% endif %}{% endif %}</div>
+{% include 'tecnico/_lista_planes.html' with lista=planes editar=True %}

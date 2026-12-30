@@ -1,0 +1,19 @@
+{% load tecnico_tags %}
+<div class="modal st" id="plan" tabindex="-1" aria-labelledby="planTitle">
+<div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+<div class="st-head"><h2 id="planTitle">Plan de mantenimiento</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+<form data-post="{% url 'tecnico:plan_guardar' %}" >
+<input type="hidden" name="id" value=""><div class="st-grid">
+<label>Equipo<select name="equipo_id" required>
+{% if fijo %}<option value="{{ equipo.pk }}">{{ equipo }}</option>{% else %}<option value="">Elegí un equipo</option>{% for e in equipos %}{% if e.activo %}<option value="{{ e.pk }}">{{ e }}</option>{% endif %}{% endfor %}{% endif %}</select></label>
+<label>Nombre<input name="nombre" type="text" value="Mantenimiento preventivo" required></label>
+<label>Tareas<textarea name="tareas" rows="3" ></textarea></label>
+<label>Frecuencia en días<input name="frecuencia_dias" type="number" min="1" value="180" required list="freq"></label><datalist id="freq">{% for k,n in frecuencias %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</datalist>
+<label>Próxima fecha<input name="proxima_fecha" type="date" required></label>
+<label>Precio ($)<input name="precio" type="number" step="0.01" min="0" ></label>
+<label class="st-check"><input type="checkbox" name="remoto" value="1" > Por KairosRemote</label>
+<label class="st-check"><input type="checkbox" name="activo" value="1" checked> Activo</label></div>
+<div role="alert" tabindex="-1"></div>
+<button class="st-btn primary" data-loading>Guardar</button>
+</form>
+</div></div></div>

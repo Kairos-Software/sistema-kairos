@@ -1,0 +1,2 @@
+{% load tecnico_tags %}
+<label>Técnico<select name="tecnico"><option value="">Sin asignar</option>{% for t in tecnicos %}<option value="{{ t.pk }}">{{ t }}</option>{% endfor %}</select></label>

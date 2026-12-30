@@ -88,9 +88,24 @@
     --net-orange-2: var(--acento-2);
 }
 
+.tema-tecnico {
+    /* Turquesa técnico sobre grafito verdoso: el taller. */
+    --acento: #0d9488;
+    --acento-rgb: 13, 148, 136;
+    --acento-osc: #0f766e;
+    --acento-2: #14b8a6;
+    --acento-claro: #5eead4;
+    --acento-suave: #effcf9;
+    --acento-borde: #b5ece2; --acento-borde: light-dark(#b5ece2, #1d5a52);
+    --tinta: #06120f;          /* grafito verdoso del menú lateral */
+    --tinta-2: #0b1c18;
+    --tinta-linea: #163630;
+    --patron: none;            /* el área trae su textura de circuito */
+}
+
 /* --accent (Depósitos / Recaudaciones) se resuelve en cada tema: si quedara
    solo en :root heredaría el naranja ya calculado y no seguiría al área. */
-.tema-core, .tema-cobranzas, .tema-software, .tema-internet { --accent: var(--acento); }
+.tema-core, .tema-cobranzas, .tema-software, .tema-internet, .tema-tecnico { --accent: var(--acento); }
 
 /* ── Marca común con el color del área ───────────────────────────── */
 .gk-navbar { border-bottom-color: var(--acento) !important; box-shadow: 0 2px 20px rgba(var(--acento-rgb), .22) !important; }
@@ -184,6 +199,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .otras-areas__link--cobranzas { --c: #ffc400; }
 .otras-areas__link--software { --c: #a78bfa; }
 .otras-areas__link--internet { --c: #60a5fa; }
+.otras-areas__link--tecnico { --c: #2dd4bf; }
 .otras-areas__link--clientes { --c: #ff8c42; }
 
 /* ── Encabezados de página: el título lleva el color del área ──────── */
@@ -223,6 +239,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .gk-area-tile--cobranzas { --tile: #ffc400 !important; }
 .gk-area-tile--software { --tile: #a78bfa !important; }
 .gk-area-tile--internet { --tile: #60a5fa !important; }
+.gk-area-tile--tecnico { --tile: #2dd4bf !important; }
 
 /* ── Encabezado "hero" de cada pantalla de Cobranzas y Software ───────
    Misma estructura que el de Internet: banda oscura con la tinta del área,
@@ -450,6 +467,15 @@ html[data-modo="oscuro"] { color-scheme: dark; }
     --osc-borde: rgba(196, 181, 253, .10);
     --osc-borde-2: rgba(196, 181, 253, .19);
 }
+.tema-tecnico {
+    --osc-fondo: #050f0d;
+    --osc-sup: #0c1a17;
+    --osc-sup-2: #091512;
+    --osc-sup-3: #132622;
+    --osc-sup-4: #1d352f;
+    --osc-borde: rgba(94, 234, 212, .10);
+    --osc-borde-2: rgba(94, 234, 212, .19);
+}
 .tema-internet {
     --osc-fondo: #060c17;
     --osc-sup: #0e1626;
@@ -490,6 +516,14 @@ html[data-modo="oscuro"] .tema-software {
     --acento-claro: #c4b5fd;
     --acento-suave: rgba(139, 92, 246, .16);
     --acento-borde: rgba(139, 92, 246, .42);
+}
+html[data-modo="oscuro"] .tema-tecnico {
+    --acento: #14b8a6;
+    --acento-rgb: 20, 184, 166;
+    --acento-osc: #0d9488;
+    --acento-claro: #5eead4;
+    --acento-suave: rgba(20, 184, 166, .15);
+    --acento-borde: rgba(20, 184, 166, .40);
 }
 html[data-modo="oscuro"] .tema-internet {
     --acento: #3b82f6;

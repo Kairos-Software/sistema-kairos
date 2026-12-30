@@ -24,5 +24,10 @@ Clientes va siempre: es la ficha única que comparten todas las áreas.
             <i class="bi bi-wifi" aria-hidden="true"></i><span>Internet</span>
         </a>
         {% endif %}
+        {% if actual != 'tecnico' %}
+        <a class="otras-areas__link otras-areas__link--tecnico" href="{% url 'tecnico:index' %}" title="Taller, equipos y órdenes de servicio">
+            <i class="bi bi-tools" aria-hidden="true"></i><span>Técnico</span>
+        </a>
+        {% endif %}
     </div>
 </nav>

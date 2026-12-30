@@ -1,0 +1,28 @@
+{% extends 'tecnico/base_tecnico.html' %}
+{% load tecnico_tags %}
+{% block title %}Cuenta corriente · Servicio técnico{% endblock %}
+{% block tecnico_content %}
+<header class="st-head"><div><div class="st-kicker">Servicio técnico</div>
+<h1>Cuenta corriente</h1><div class="st-muted">Saldos por familia y últimos movimientos.</div></div>
+<div class="st-row"><a class="st-btn" href="{% url 'tecnico:clientes' %}">Ver familias</a></div></header>
+<div class="st-kpis"><div class="st-kpi bad"><span>A cobrar</span><strong>{{ kpis.a_cobrar }}</strong></div>
+<div class="st-kpi"><span>Deudores</span><strong>{{ kpis.deudores }}</strong></div>
+<div class="st-kpi good"><span>Cobrado este mes</span><strong>{{ kpis.cobrado_mes }}</strong></div>
+<div class="st-kpi"><span>Facturado este mes</span><strong>{{ kpis.facturado_mes }}</strong></div></div>
+<form class="st-box st-grid"><label>Ver<select name="ver"><option value="deudores">Deudores</option><option value="favor" {% if ver == 'favor' %}selected{% endif %}>A favor</option><option value="todos" {% if ver == 'todos' %}selected{% endif %}>Todos</option></select></label>
+<label>Familia, DNI, nombre o código<input name="q" type="search" value="{{ q }}"></label>
+<div class="st-row"><button class="st-btn primary">Buscar</button><a class="st-btn" href="{% url 'tecnico:cuentas' %}">Limpiar</a></div></form>
+<div class="st-scroll" tabindex="0"><table><thead><tr><th scope="col">Familia</th><th scope="col">Cliente</th><th scope="col">DNI</th><th scope="col">Saldo</th></tr></thead>
+<tbody>{% for f in pagina %}<tr><td><a class="st-tag" href="{% url 'tecnico:cliente' f.cliente_id %}#cuenta">{{ f.familia }}</a></td>
+<td>{{ f.cliente.get_nombre_display }}</td>
+<td>{{ f.cliente.dni }}</td>
+<td><b class="money {% if f.saldo_calc > 0 %}bad{% else %}good{% endif %}">{{ f.saldo_display }}</b></td></tr>
+{% empty %}<tr><td colspan="4">Sin registros para mostrar.</td></tr>{% endfor %}</tbody></table></div>{% include 'core/_paginacion.html' with pagina=pagina etiqueta='familias' %}
+<h2>Movimientos recientes</h2><div class="st-scroll" tabindex="0"><table><thead><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Concepto</th><th scope="col">Tipo</th><th scope="col">Monto</th></tr></thead>
+<tbody>{% for m in recientes %}<tr><td><span data-void="{{ m.anulado|yesno:'1,0' }}">{{ m.fecha|date:"d/m/Y" }}</span></td>
+<td><a href="{% url 'tecnico:cliente' m.cliente_id %}#cuenta">{{ m.cliente.get_nombre_display }} · {{ m.cliente.ficha_tecnica.familia }}</a></td>
+<td>{{ m.concepto }} {% if m.anulado %}· Anulado{% endif %}</td>
+<td>{{ m.get_tipo_display }}</td>
+<td><b class="money {% if m.tipo == 'cargo' %}bad{% else %}good{% endif %}">{{ m.monto|pesos }}</b></td></tr>
+{% empty %}<tr><td colspan="5">Sin registros para mostrar.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends 'tecnico/base_tecnico.html' %}
+{% load tecnico_tags %}
+{% block title %}Equipos · Servicio técnico{% endblock %}
+{% block tecnico_content %}
+<header class="st-head"><div><div class="st-kicker">Servicio técnico</div>
+<h1>Equipos</h1><div class="st-muted">Buscá por marca, modelo, serie, IMEI, ID de KairosRemote, familia o DNI.</div></div>
+<div class="st-row">{% if puede_ordenes %}<a class="st-btn primary big" href="{% url 'tecnico:orden_nueva' %}"><i class="bi bi-plus-lg"></i> Recibir equipo</a>{% endif %}</div></header>
+<form class="st-box" data-filters>
+<div class="st-row"><label class="st-choice"><input type="radio" name="tipo" value="" {% if filtros.tipo == '' %}checked{% endif %}>Todos</label>{% for k,n in tipos_equipo %}<label class="st-choice"><input type="radio" name="tipo" value="{{ k }}" {% if filtros.tipo ==  k %}checked{% endif %}>{{ n }} · <span data-count="{{ k }}">0</span></label>{% endfor %}</div>
+{{ conteo_tipos|json_script:"counts" }}
+<div class="st-grid">
+<label class="st-check"><input type="checkbox" name="remoto" value="1" {% if filtros.remoto %}checked{% endif %}> Con acceso remoto</label>
+<label class="st-check"><input type="checkbox" name="inactivos" value="1" {% if filtros.inactivos %}checked{% endif %}> Ver dados de baja</label>
+<label>Buscar equipos<input name="q" type="search" value="{{ filtros.q }}" placeholder="Marca, modelo, serie, N.º de parte, IMEI, cartucho, ID remoto, familia…"></label>
+<div class="st-row"><button class="st-btn primary">Buscar</button><a class="st-btn" href="{% url 'tecnico:equipos' %}">Limpiar</a></div></div></form>{% include 'tecnico/_equipos.html' with lista=pagina %}{% include 'core/_paginacion.html' with pagina=pagina etiqueta='equipos' %}
+{% endblock %}

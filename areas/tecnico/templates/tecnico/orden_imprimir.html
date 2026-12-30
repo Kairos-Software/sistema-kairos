@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+{% load tecnico_tags %}
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comprobante {{ orden.numero }}</title>
+<style>
+@page{margin:13mm}
+body{max-width:185mm;margin:auto;padding:12px;color:black;background:white;font:10pt/1.35 Arial,sans-serif;overflow-wrap:anywhere}
+header,.sign{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1em}
+h1,h2,p{margin:.4em 0}h1{font-size:15pt}h2{font-size:12pt}strong{font: bold 17pt monospace}
+section,footer{border-top:1px solid;padding:2mm 0;margin-top:2mm}
+table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:1mm;border-bottom:1px solid}
+.money{white-space:nowrap}.st-scroll{overflow:auto}ol{padding-left:1.4em;font-size:9pt}
+.sign div{width:43%;border-top:1px solid;text-align:center;margin-top:15mm}
+footer{border-top:2px dashed;margin-top:7mm}small{font-size:8pt}
+footer,.sign,tr,li{break-inside:avoid}
+@media print{button{display:none}body{padding:0}.st-scroll{overflow:visible}table{font-size:9pt}}
+</style></head><body>
+<button type="button" onclick="window.print()">Imprimir</button>
+<header><div><h1>Grupo Kairos — Servicio técnico</h1>{{ contacto.whatsapp_display }} · {{ contacto.email }}</div>
+<div><strong>{{ orden.numero }}</strong><br>Ingreso {{ orden.fecha_ingreso|date:"d/m/Y H:i" }}</div></header>
+<section><b>{{ orden.cliente.get_nombre_display }} · {{ ficha.familia }}</b> · DNI {{ orden.cliente.dni|default:"—" }}<br>
+{% if titular %}<b>Titular {{ titular.numero }}</b>{% endif %}
+{% for t in personales %}{% if not forloop.first %} · {{ t.descripcion }} {{ t.numero }}{% endif %}{% endfor %}
+{% for t in laborales %} · Laboral {{ t.descripcion }} {{ t.numero }}{% endfor %}</section>
+<section><h2>{{ orden.equipo }}</h2>Serie {{ orden.equipo.numero_serie|default:"—" }} · IMEI {{ orden.equipo.imei|default:"—" }} · Color {{ orden.equipo.color|default:"—" }}
+<p><b>Falla reportada</b> · {{ orden.falla_reportada|linebreaksbr }}</p>
+<p><b>Accesorios</b> · {{ orden.accesorios|default:"—" }}</p>
+<p><b>Estado físico</b> · {{ orden.estado_fisico|default:"—"|linebreaksbr }}</p>
+<b>Fecha prometida</b> · {{ orden.fecha_prometida|date:"d/m/Y"|default:"A confirmar" }}</section>
+{% if items %}{% include 'tecnico/_items.html' with imprimir=True %}<b class="money">Total {{ total_display }}</b>{% endif %}
+<p>Seña y pagos <b class="money">{{ pagado_display }}</b> · Saldo <b class="money">{{ saldo_display }}</b></p>
+<section><b>Condiciones</b><ol>{% for c in condiciones %}<li>{{ c }}</li>{% endfor %}</ol></section>
+<div class="sign"><div>Firma del cliente</div>
+<div>Recibió {{ orden.recibido_por|default:"" }}</div></div>
+<footer><h2>Talón para el cliente · Grupo Kairos</h2><strong>{{ orden.numero }}</strong> · <b>{{ ficha.familia }}</b> · {{ orden.equipo }}
+<p>Consultá el estado en sistemas.grupokairosarg.com con tu DNI o tu familia</p>
+{{ contacto.whatsapp_display }} · {{ contacto.email }}<br><small>Impreso el {{ impreso|date:"d/m/Y H:i" }}</small></footer>
+</body></html>
