@@ -674,6 +674,15 @@ class KairosRemoteTests(Base):
         pc.refresh_from_db()
         self.assertIsNone(pc.kr_vinculado_en)
 
+    def test_discos_como_texto_y_sistema_sin_repetir(self, _configurado):
+        from . import kairosremote as kr
+        import json
+        fila = dict(FILA_KR, discos=json.dumps(FILA_KR['discos']), version_sistema='Windows 10 (10.0.19044)')
+        foto = kr._foto(fila)
+        self.assertEqual(foto['discos'][0]['modelo'], 'Kingston NV2')
+        self.assertEqual(foto['sistema'], 'Windows 10 (10.0.19044)')
+        self.assertEqual(kr._foto(dict(FILA_KR, sistema='android', version_sistema='16'))['sistema'], 'Android 16')
+
     def test_sin_conexion_configurada(self, _configurado):
         from . import kairosremote as kr
         with mock.patch.object(kr, 'configurado', return_value=False):

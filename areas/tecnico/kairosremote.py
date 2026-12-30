@@ -14,6 +14,7 @@ usuario de PostgreSQL que solo puede leer estas columnas (nunca contraseñas,
 tokens ni datos cifrados). Si la conexión no está configurada o no responde,
 todo sigue funcionando con la última foto guardada en el equipo.
 """
+import json
 import logging
 from datetime import timedelta
 
@@ -83,7 +84,13 @@ def _foto(fila):
     def iso(v):
         return v.isoformat() if v else None
     discos = []
-    for d in (fila.get('discos') or [])[:8]:
+    crudo = fila.get('discos') or []
+    if isinstance(crudo, (str, bytes)):          # jsonb por consulta directa llega como texto
+        try:
+            crudo = json.loads(crudo)
+        except ValueError:
+            crudo = []
+    for d in (crudo if isinstance(crudo, list) else [])[:8]:
         if isinstance(d, dict):
             discos.append({'modelo': str(d.get('modelo') or '')[:120], 'capacidad': str(d.get('capacidad') or '')[:40],
                            'bus': str(d.get('bus') or '')[:20]})
@@ -93,6 +100,9 @@ def _foto(fila):
                    'nombre': fila['cliente_nombre'] or '', 'familia': fila['cliente_familia'] or '',
                    'celular': fila['cliente_celular'] or '', 'provincia': fila['cliente_provincia'] or ''}
     sistema = SISTEMAS.get(fila.get('sistema') or '', fila.get('sistema') or '')
+    version = fila.get('version_sistema') or ''
+    if version.lower().startswith(sistema.lower()):   # "Windows 10 (…)" ya trae el nombre
+        sistema = ''
     return {
         'codigo': fila['codigo'],
         'nombre_equipo': fila.get('nombre_equipo') or '',
@@ -102,7 +112,7 @@ def _foto(fila):
         'modelo': fila.get('modelo_manual') or fila.get('modelo') or '',
         'serie': fila.get('serie') or '',
         'parte': fila.get('parte') or '',
-        'sistema': f'{sistema} {fila.get("version_sistema") or ""}'.strip(),
+        'sistema': f'{sistema} {version}'.strip(),
         'arquitectura': fila.get('arquitectura') or '',
         'version_kairos': fila.get('version_kairos') or '',
         'procesador': fila.get('procesador') or '',
