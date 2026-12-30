@@ -103,8 +103,11 @@ def _resumen_turno(turno):
             'operador_id': r.operador_efectivo.pk if r.operador_efectivo else None,
             'operador':    r.operador_nombre,
             'descontar_sueldo': r.descontar_sueldo,
+            'destino': r.destino,
+            'gasto_negocio': _es_gasto_negocio(r),
         }
-        for r in turno.retiros.filter(activo=True).select_related('operador', 'registrado_por').order_by('fecha')
+        for r in (turno.retiros.filter(activo=True)
+                  .select_related('operador', 'registrado_por', 'gasto_negocio').order_by('fecha'))
     ]
     return {
         'id':                   turno.pk,
@@ -120,6 +123,8 @@ def _resumen_turno(turno):
         'total_qr':             float(turno.total_qr()),
         'total_cuenta_operador': float(turno.total_cuenta_operador()),
         'total_retiros':        tot_ret,
+        'total_retiros_dep_pf': float(turno.total_retiros_deposito(RetiroCaja.DESTINO_DEP_PF)),
+        'total_retiros_dep_rp': float(turno.total_retiros_deposito(RetiroCaja.DESTINO_DEP_RP)),
         'total_ingresos':       tot_ing,
         'total_extracciones':   tot_ext,
         'total_general':        float(turno.total_general()),
@@ -355,6 +360,58 @@ class ReabrirTurnoAjax(LoginRequiredMixin, View):
 # AJAX: registrar movimiento de caja (retiro o ingreso)
 # ─────────────────────────────────────────────────────────────
 
+def _es_gasto_negocio(retiro):
+    """El retiro lo creó un gasto del negocio pagado con la caja del turno."""
+    try:
+        return retiro.gasto_negocio is not None
+    except RetiroCaja.gasto_negocio.RelatedObjectDoesNotExist:
+        return False
+
+
+def _destino_elegido(data, tipo):
+    """'' (retiro común) o para qué depósito se sacó la plata. Un ingreso no tiene destino."""
+    destino = texto(data.get('destino'))
+    if destino not in dict(RetiroCaja.DESTINOS):
+        raise DatoInvalido('Destino del retiro inválido.')
+    return destino if tipo == RetiroCaja.TIPO_RETIRO else RetiroCaja.DESTINO_COMUN
+
+
+def _motivo_movimiento(data, destino):
+    """El motivo es obligatorio, salvo en un retiro para depósito (se completa solo)."""
+    motivo = texto(data.get('motivo'))
+    if not motivo and destino:
+        motivo = f'Retiro para depósito {RetiroCaja.DESTINO_ENTIDAD_NOMBRE[destino]}'
+    if not motivo:
+        raise DatoInvalido('El motivo es obligatorio.')
+    controlar_largo(RetiroCaja, 'motivo', motivo, 'El motivo')
+    return motivo
+
+
+def _respuesta_movimiento(retiro, turno):
+    return JsonResponse({
+        'success':           True,
+        'retiro_id':         retiro.pk,
+        'tipo':              retiro.tipo,
+        'monto':             float(retiro.monto),
+        'motivo':            retiro.motivo,
+        'operador_id':       retiro.operador_efectivo.pk if retiro.operador_efectivo else None,
+        'operador':          retiro.operador_nombre,
+        'descontar_sueldo':  retiro.descontar_sueldo,
+        'destino':           retiro.destino,
+        'gasto_negocio':     False,
+        'fecha':             timezone.localtime(retiro.fecha).strftime('%d/%m/%Y %H:%M'),
+        'efectivo_esperado': float(turno.efectivo_esperado()),
+        'total_retiros':     float(turno.total_retiros()),
+        'total_retiros_dep_pf': float(turno.total_retiros_deposito(RetiroCaja.DESTINO_DEP_PF)),
+        'total_retiros_dep_rp': float(turno.total_retiros_deposito(RetiroCaja.DESTINO_DEP_RP)),
+        'total_ingresos':    float(turno.total_ingresos()),
+    })
+
+
+ERROR_GASTO_NEGOCIO = ('Este retiro es un gasto del negocio pagado con la caja: '
+                       'modificalo o eliminalo desde "Gastos del negocio".')
+
+
 def operadores_caja():
     """Usuarios que pueden figurar como operador de un movimiento de caja."""
     return Usuario.objects.filter(is_active=True).order_by('first_name', 'last_name', 'username')
@@ -393,15 +450,9 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
         if tipo not in (RetiroCaja.TIPO_RETIRO, RetiroCaja.TIPO_INGRESO):
             return JsonResponse({'error': 'Tipo de movimiento inválido.'}, status=400)
 
-        motivo = texto(data.get('motivo'))
-        if not motivo:
-            return JsonResponse({'error': 'El motivo es obligatorio.'}, status=400)
         try:
-            controlar_largo(RetiroCaja, 'motivo', motivo, 'El motivo')
-        except DatoInvalido as e:
-            return error_400(e)
-
-        try:
+            destino = _destino_elegido(data, tipo)
+            motivo = _motivo_movimiento(data, destino)
             monto = parse_monto(data.get('monto'), 'Monto', estricto_positivo=True)
             operador = _operador_elegido(data, request.user)
         except DatoInvalido as e:
@@ -420,24 +471,14 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
                 monto=monto,
                 registrado_por=request.user,
                 operador=operador,
-                # Solo un retiro puede ser adelanto de sueldo (un ingreso no).
-                descontar_sueldo=bool(data.get('descontar_sueldo')) and tipo == RetiroCaja.TIPO_RETIRO,
+                # Solo un retiro común puede ser adelanto de sueldo (un ingreso
+                # o la plata para un depósito, no).
+                descontar_sueldo=(bool(data.get('descontar_sueldo')) and tipo == RetiroCaja.TIPO_RETIRO
+                                  and not destino),
+                destino=destino,
             )
 
-        return JsonResponse({
-            'success':           True,
-            'retiro_id':         retiro.pk,
-            'tipo':              retiro.tipo,
-            'monto':             float(retiro.monto),
-            'motivo':            retiro.motivo,
-            'operador_id':       operador.pk,
-            'operador':          retiro.operador_nombre,
-            'descontar_sueldo':  retiro.descontar_sueldo,
-            'fecha':             timezone.localtime(retiro.fecha).strftime('%d/%m/%Y %H:%M'),
-            'efectivo_esperado': float(turno.efectivo_esperado()),
-            'total_retiros':     float(turno.total_retiros()),
-            'total_ingresos':    float(turno.total_ingresos()),
-        })
+        return _respuesta_movimiento(retiro, turno)
 
     def put(self, request):
         """Edita un movimiento (retiro o ingreso) ya registrado, por si el cajero se equivocó."""
@@ -453,20 +494,18 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
         if tipo not in (RetiroCaja.TIPO_RETIRO, RetiroCaja.TIPO_INGRESO):
             return JsonResponse({'error': 'Tipo de movimiento inválido.'}, status=400)
 
-        motivo = texto(data.get('motivo'))
-        if not motivo:
-            return JsonResponse({'error': 'El motivo es obligatorio.'}, status=400)
+        retiro = get_object_or_404(RetiroCaja, pk=entero(data.get('id')) or 0, turno=turno, activo=True)
+        if _es_gasto_negocio(retiro):
+            return JsonResponse({'error': ERROR_GASTO_NEGOCIO}, status=400)
         try:
-            controlar_largo(RetiroCaja, 'motivo', motivo, 'El motivo')
-        except DatoInvalido as e:
-            return error_400(e)
-
-        try:
+            # Si no se manda destino, se mantiene el que tenía.
+            destino = (_destino_elegido(data, tipo) if 'destino' in data
+                       else (retiro.destino if tipo == RetiroCaja.TIPO_RETIRO else ''))
+            motivo = _motivo_movimiento(data, destino)
             monto = parse_monto(data.get('monto'), 'Monto', estricto_positivo=True)
         except DatoInvalido as e:
             return error_400(e)
 
-        retiro = get_object_or_404(RetiroCaja, pk=entero(data.get('id')) or 0, turno=turno, activo=True)
         try:
             # Si no se manda operador, se mantiene el que tenía.
             operador = (_operador_elegido(data, request.user) if data.get('operador') not in (None, '')
@@ -479,24 +518,12 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
         retiro.operador = operador
         if 'descontar_sueldo' in data:
             retiro.descontar_sueldo = bool(data.get('descontar_sueldo'))
-        if tipo != RetiroCaja.TIPO_RETIRO:
+        retiro.destino = destino
+        if tipo != RetiroCaja.TIPO_RETIRO or destino:
             retiro.descontar_sueldo = False
         retiro.save()
 
-        return JsonResponse({
-            'success':           True,
-            'retiro_id':         retiro.pk,
-            'tipo':              retiro.tipo,
-            'monto':             float(retiro.monto),
-            'motivo':            retiro.motivo,
-            'operador_id':       retiro.operador_efectivo.pk if retiro.operador_efectivo else None,
-            'operador':          retiro.operador_nombre,
-            'descontar_sueldo':  retiro.descontar_sueldo,
-            'fecha':             timezone.localtime(retiro.fecha).strftime('%d/%m/%Y %H:%M'),
-            'efectivo_esperado': float(turno.efectivo_esperado()),
-            'total_retiros':     float(turno.total_retiros()),
-            'total_ingresos':    float(turno.total_ingresos()),
-        })
+        return _respuesta_movimiento(retiro, turno)
 
     def delete(self, request):
         """Anula un movimiento (retiro o ingreso) por su ID."""
@@ -509,6 +536,8 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
             return error_json
 
         retiro = get_object_or_404(RetiroCaja, pk=entero(data.get('id')) or 0, turno=turno)
+        if _es_gasto_negocio(retiro):
+            return JsonResponse({'error': ERROR_GASTO_NEGOCIO}, status=400)
         retiro.activo = False
         retiro.save()
 
@@ -516,6 +545,8 @@ class RetiroCajaAjax(LoginRequiredMixin, View):
             'success':           True,
             'efectivo_esperado': float(turno.efectivo_esperado()),
             'total_retiros':     float(turno.total_retiros()),
+            'total_retiros_dep_pf': float(turno.total_retiros_deposito(RetiroCaja.DESTINO_DEP_PF)),
+            'total_retiros_dep_rp': float(turno.total_retiros_deposito(RetiroCaja.DESTINO_DEP_RP)),
             'total_ingresos':    float(turno.total_ingresos()),
         })
 

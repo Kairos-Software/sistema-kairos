@@ -1511,3 +1511,23 @@
 .caja-total-row > span { min-width: 0; overflow-wrap: anywhere; }
 .caja-total-row > strong { white-space: nowrap; flex: 0 0 auto; }
 .caja-mini-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+
+/* Retiro para depósito (PagoFácil / RapiPago) y gasto del negocio pagado con la caja. */
+.caja-destino { margin-bottom: .8rem; max-width: 420px; }
+.caja-destino select { width: 100%; }
+.caja-destino-ayuda { display: block; margin-top: .35rem; font-size: .76rem; line-height: 1.4;
+    color: light-dark(#92400e, #f5c36b); }
+.caja-destino-ayuda[hidden], .caja-gasto-aviso[hidden], .caja-destino[hidden] { display: none; }
+.caja-eq-sub { padding-left: 1.1rem; font-size: .8rem; opacity: .85; }
+.caja-eq-sub[hidden] { display: none; }
+.caja-mov-deposito, .caja-mov-gasto {
+    display: inline-block; padding: .12rem .5rem; border-radius: 1rem; font-size: .68rem; font-weight: 700;
+    white-space: nowrap;
+}
+.caja-mov-deposito { background: light-dark(#e0f2fe, rgba(14, 165, 233, .16)); color: light-dark(#075985, #7dd3fc); }
+.caja-mov-gasto { background: light-dark(#f3e8ff, rgba(168, 85, 247, .16)); color: light-dark(#6b21a8, #d8b4fe); }
+.caja-gasto-aviso { margin: .5rem 0 0; font-size: .78rem; line-height: 1.45; color: light-dark(#555, var(--osc-txt-3)); }
+/* Con dos etiquetas (Retiro + Depósito / Gasto) el renglón baja en vez de empujar el monto fuera. */
+.caja-retiro-item:not(.caja-retiro-item-editando) { flex-wrap: wrap; }
+.caja-retiro-item .caja-retiro-info { min-width: min(100%, 11rem); }
+.caja-retiro-item .caja-retiro-monto { white-space: nowrap; margin-left: auto; }

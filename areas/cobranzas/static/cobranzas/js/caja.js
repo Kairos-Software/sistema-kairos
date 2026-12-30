@@ -79,6 +79,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const elCta = document.getElementById('turnoTotCuentaOperador');
         if (elCta) elCta.textContent = fmt(t.total_cuenta_operador || 0);
         document.getElementById('turnoTotRetiros').textContent             = fmt(t.total_retiros);
+        pintarRetirosDeposito(t);
         document.getElementById('turnoTotIngresos').textContent            = fmt(t.total_ingresos);
         document.getElementById('turnoTotExtracciones').textContent        = fmt(t.total_extracciones);
         document.getElementById('turnoTotBoletas').textContent             = fmt(t.total_boletas);
@@ -158,10 +159,42 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             const btnRegistrar = document.getElementById('btnRegistrarRetiro');
             btnRegistrar.textContent = movTipoActual === 'ingreso' ? '+ Registrar ingreso' : '+ Registrar retiro';
-            const wrapDesc = document.getElementById('retiroDescontarWrap');
-            if (wrapDesc) wrapDesc.hidden = movTipoActual === 'ingreso';
+            actualizarFormMovimiento();
         });
     });
+
+    // Retiro para depósito (PagoFácil / RapiPago): sin adelanto de sueldo y
+    // con motivo opcional (se completa solo).
+    const DESTINO_PILL = { deposito_pagofacil: 'Depósito PagoFácil', deposito_rapipago: 'Depósito RapiPago' };
+    function actualizarFormMovimiento() {
+        const esRetiro = movTipoActual !== 'ingreso';
+        const sel = document.getElementById('retiroDestino');
+        const destino = esRetiro && sel ? sel.value : '';
+        const wrapDest = document.getElementById('retiroDestinoWrap');
+        if (wrapDest) wrapDest.hidden = !esRetiro;
+        const ayuda = document.getElementById('retiroDestinoAyuda');
+        if (ayuda) ayuda.hidden = !destino;
+        const wrapDesc = document.getElementById('retiroDescontarWrap');
+        if (wrapDesc) wrapDesc.hidden = !esRetiro || !!destino;
+        const aviso = document.getElementById('retiroGastoAviso');
+        if (aviso) aviso.hidden = !esRetiro || !!destino;
+        const inpMotivo = document.getElementById('retiroMotivo');
+        if (inpMotivo) inpMotivo.placeholder = destino
+            ? `Opcional (queda "Retiro para ${DESTINO_PILL[destino].replace('Depósito', 'depósito')}")`
+            : 'Ej: Adelanto, cambio para vueltos...';
+    }
+    document.getElementById('retiroDestino')?.addEventListener('change', actualizarFormMovimiento);
+    actualizarFormMovimiento();
+
+    function pintarRetirosDeposito(d) {
+        [['turnoEqDepPf', 'turnoTotDepPf', d.total_retiros_dep_pf],
+         ['turnoEqDepRp', 'turnoTotDepRp', d.total_retiros_dep_rp]].forEach(([fila, celda, monto]) => {
+            const f = document.getElementById(fila);
+            if (!f) return;
+            f.hidden = !(monto > 0);
+            document.getElementById(celda).textContent = fmt(monto || 0);
+        });
+    }
 
     function limpiarRetiros() {
         Object.keys(retirosPorId).forEach(k => delete retirosPorId[k]);
@@ -172,6 +205,9 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         const btnRegistrar = document.getElementById('btnRegistrarRetiro');
         if (btnRegistrar) btnRegistrar.textContent = '+ Registrar retiro';
+        const sel = document.getElementById('retiroDestino');
+        if (sel) sel.value = '';
+        actualizarFormMovimiento();
     }
 
     // Usuarios que pueden figurar como operador (caja.html, json_script).
@@ -201,6 +237,11 @@ document.addEventListener('DOMContentLoaded', function () {
                         </div>
                         <select class="caja-input-text caja-retiro-edit-operador" aria-label="Usuario / operador">${opcionesOperador(r.operador_id)}</select>
                         <input type="text" class="caja-input-text caja-retiro-edit-motivo" value="${escAttr(r.motivo)}" maxlength="200" placeholder="Motivo">
+                        <select class="caja-input-text caja-retiro-edit-destino" aria-label="Para qué es el retiro">
+                            <option value="">Retiro común</option>
+                            <option value="deposito_pagofacil"${r.destino === 'deposito_pagofacil' ? ' selected' : ''}>Para depósito PagoFácil</option>
+                            <option value="deposito_rapipago"${r.destino === 'deposito_rapipago' ? ' selected' : ''}>Para depósito RapiPago</option>
+                        </select>
                         <label class="caja-descontar caja-descontar-mini"><input type="checkbox" class="caja-retiro-edit-descontar" ${r.descontar_sueldo ? 'checked' : ''}> Se descuenta del sueldo</label>
                         <div class="caja-input-wrap caja-retiro-edit-monto-wrap">
                             <span class="caja-signo">$</span>
@@ -220,13 +261,17 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="caja-retiro-item ${esIngreso ? 'caja-mov-ingreso' : 'caja-mov-retiro'}" data-id="${r.id}">
                 <span class="caja-mov-tipo-pill">${esIngreso ? 'Ingreso' : 'Retiro'}</span>
                 ${r.descontar_sueldo ? '<span class="caja-mov-descuento" title="Se descuenta del sueldo del operador">A descontar</span>' : ''}
+                ${!esIngreso && DESTINO_PILL[r.destino] ? `<span class="caja-mov-deposito" title="Efectivo sacado de esta caja para completar el depósito">${DESTINO_PILL[r.destino]}</span>` : ''}
+                ${r.gasto_negocio ? '<span class="caja-mov-gasto" title="Gasto del negocio pagado con esta caja">Gasto del negocio</span>' : ''}
                 <div class="caja-retiro-info">
                     <span class="caja-retiro-motivo">${escAttr(r.motivo)}</span>
                     <span class="caja-retiro-fecha">${r.fecha}${r.operador ? ` · <i class="bi bi-person" aria-hidden="true"></i> ${escAttr(r.operador)}` : ''}</span>
                 </div>
                 <strong class="caja-retiro-monto">${esIngreso ? '+' : '−'}${fmt(r.monto)}</strong>
-                <button class="caja-retiro-editar" data-id="${r.id}" title="Editar" aria-label="Editar movimiento"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-                <button class="caja-retiro-anular" data-id="${r.id}" title="Anular" aria-label="Anular movimiento"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                ${r.gasto_negocio
+                    ? `<a class="caja-retiro-editar" href="${URLS.gastos_negocio || '#'}" title="Se corrige desde Gastos del negocio" aria-label="Abrir Gastos del negocio"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>`
+                    : `<button class="caja-retiro-editar" data-id="${r.id}" title="Editar" aria-label="Editar movimiento"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                <button class="caja-retiro-anular" data-id="${r.id}" title="Anular" aria-label="Anular movimiento"><i class="bi bi-x-lg" aria-hidden="true"></i></button>`}
             </div>
         `;
         }).join('');
@@ -238,17 +283,22 @@ document.addEventListener('DOMContentLoaded', function () {
         const errEl  = document.getElementById('retiroError');
         errEl.style.display = 'none';
 
-        if (!motivo) { errEl.textContent = 'El motivo es obligatorio.'; errEl.style.display = ''; return; }
+        const destino = movTipoActual === 'retiro' ? (document.getElementById('retiroDestino')?.value || '') : '';
+        if (!motivo && !destino) { errEl.textContent = 'El motivo es obligatorio.'; errEl.style.display = ''; return; }
         if (monto <= 0) { errEl.textContent = 'El monto debe ser mayor a cero.'; errEl.style.display = ''; return; }
 
         const operador = document.getElementById('retiroOperador')?.value || '';
         const chkDesc = document.getElementById('retiroDescontar');
-        const descontar_sueldo = movTipoActual === 'retiro' && !!chkDesc?.checked;
-        const data = await ajax(URLS.retiro, { tipo: movTipoActual, motivo, monto, operador, descontar_sueldo });
+        const descontar_sueldo = movTipoActual === 'retiro' && !destino && !!chkDesc?.checked;
+        const data = await ajax(URLS.retiro, { tipo: movTipoActual, motivo, monto, operador, descontar_sueldo, destino });
         if (data.success) {
             retirosPorId[data.retiro_id] = { id: data.retiro_id, tipo: data.tipo, motivo: data.motivo, monto: data.monto,
                                              fecha: data.fecha, operador_id: data.operador_id, operador: data.operador,
-                                             descontar_sueldo: data.descontar_sueldo };
+                                             descontar_sueldo: data.descontar_sueldo, destino: data.destino };
+            const selDest = document.getElementById('retiroDestino');
+            if (selDest) selDest.value = '';
+            actualizarFormMovimiento();
+            pintarRetirosDeposito(data);
             renderizarRetiros();
             if (chkDesc) chkDesc.checked = false;
             document.getElementById('retiroMotivo').value = '';
@@ -299,17 +349,19 @@ document.addEventListener('DOMContentLoaded', function () {
             const monto = parseFloat(item.querySelector('.caja-retiro-edit-monto').value) || 0;
             const errEl = item.querySelector('.caja-retiro-edit-error');
 
-            if (!motivo) { errEl.textContent = 'El motivo es obligatorio.'; errEl.style.display = ''; return; }
+            const destino = tipo === 'retiro' ? (item.querySelector('.caja-retiro-edit-destino')?.value || '') : '';
+            if (!motivo && !destino) { errEl.textContent = 'El motivo es obligatorio.'; errEl.style.display = ''; return; }
             if (monto <= 0) { errEl.textContent = 'El monto debe ser mayor a cero.'; errEl.style.display = ''; return; }
 
             const operador = item.querySelector('.caja-retiro-edit-operador')?.value || '';
-            const descontar_sueldo = tipo === 'retiro' && !!item.querySelector('.caja-retiro-edit-descontar')?.checked;
-            const data = await ajax(URLS.retiro, { id, tipo, motivo, monto, operador, descontar_sueldo }, 'PUT');
+            const descontar_sueldo = tipo === 'retiro' && !destino && !!item.querySelector('.caja-retiro-edit-descontar')?.checked;
+            const data = await ajax(URLS.retiro, { id, tipo, motivo, monto, operador, descontar_sueldo, destino }, 'PUT');
             if (data.success) {
                 editandoId = null;
                 retirosPorId[id] = { id, tipo: data.tipo, motivo: data.motivo, monto: data.monto, fecha: data.fecha,
                                      operador_id: data.operador_id, operador: data.operador,
-                                     descontar_sueldo: data.descontar_sueldo };
+                                     descontar_sueldo: data.descontar_sueldo, destino: data.destino };
+                pintarRetirosDeposito(data);
                 renderizarRetiros();
                 turnoActual.total_retiros     = data.total_retiros;
                 turnoActual.total_ingresos    = data.total_ingresos;
@@ -332,6 +384,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const data = await ajax(URLS.retiro, { id }, 'DELETE');
             if (data.success) {
+                pintarRetirosDeposito(data);
                 delete retirosPorId[id];
                 if (editandoId === id) editandoId = null;
                 renderizarRetiros();

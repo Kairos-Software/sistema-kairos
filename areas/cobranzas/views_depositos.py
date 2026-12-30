@@ -79,6 +79,21 @@ def _marcar_tickets_cargados(depositos):
     return depositos
 
 
+def retiros_caja_para_deposito(entidad: str):
+    """Efectivo sacado de la caja del día para completar el próximo depósito
+    de la entidad (retiros "Para depósito ..." posteriores al último depósito)."""
+    from .models import RetiroCaja
+    destino = {v: k for k, v in RetiroCaja.DESTINO_ENTIDAD.items()}.get(entidad)
+    if not destino:
+        return RetiroCaja.objects.none()
+    qs = (RetiroCaja.objects.filter(activo=True, tipo=RetiroCaja.TIPO_RETIRO, destino=destino)
+          .select_related('turno', 'operador', 'registrado_por').order_by('fecha'))
+    ultimo = _ultimo_deposito(entidad)
+    if ultimo:
+        qs = qs.filter(fecha__gt=ultimo.fecha_registro)
+    return qs
+
+
 class DepositosView(LoginRequiredMixin, View):
     def get(self, request):
         PF = DepositoBancario.ENTIDAD_PAGOFACIL
@@ -118,6 +133,8 @@ class DepositosView(LoginRequiredMixin, View):
         recaudado_pendiente = _recaudado_pendiente(entidad)
         periodo             = _periodo_pendiente(entidad)
 
+        retiros_dep = list(retiros_caja_para_deposito(entidad))
+
         usos_saldo = (
             AjusteSaldoFavor.objects
             .filter(entidad=entidad)
@@ -140,6 +157,8 @@ class DepositosView(LoginRequiredMixin, View):
             'periodo_desde':       periodo[0] if periodo else None,
             'periodo_hasta':       periodo[1] if periodo else None,
             'usos_saldo':          usos_saldo,
+            'retiros_dep':         retiros_dep,
+            'retiros_dep_total':   sum((r.monto for r in retiros_dep), Decimal('0')),
             'ENTIDAD_PF':          PF,
             'ENTIDAD_RP':          RP,
             'ENTIDAD_WU':          WU,

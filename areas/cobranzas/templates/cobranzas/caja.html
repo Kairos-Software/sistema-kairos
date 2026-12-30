@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-4">
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-8">
 {% endblock %}
 
 {% block cobranzas_content %}
@@ -216,6 +216,14 @@
                             <span>Retiros de caja <em>(depósitos, gastos…)</em></span>
                             <strong id="turnoTotRetiros">$ 0,00</strong>
                         </div>
+                        <div class="caja-eq-row caja-eq-sub" id="turnoEqDepPf" hidden>
+                            <span>de eso, para depósito PagoFácil</span>
+                            <strong id="turnoTotDepPf">$ 0,00</strong>
+                        </div>
+                        <div class="caja-eq-row caja-eq-sub" id="turnoEqDepRp" hidden>
+                            <span>de eso, para depósito RapiPago</span>
+                            <strong id="turnoTotDepRp">$ 0,00</strong>
+                        </div>
                         <div class="caja-eq-row caja-eq-menos">
                             <span>Extracciones <em>(efectivo entregado al cliente)</em></span>
                             <strong id="turnoTotExtracciones">$ 0,00</strong>
@@ -322,6 +330,18 @@
                     </button>
                 </div>
             </div>
+            <div class="caja-field caja-destino" id="retiroDestinoWrap">
+                <label class="caja-label" for="retiroDestino">¿Para qué es el retiro?</label>
+                <select id="retiroDestino" class="caja-input-text">
+                    <option value="">Retiro común (adelanto, otro)</option>
+                    <option value="deposito_pagofacil">Para depósito PagoFácil</option>
+                    <option value="deposito_rapipago">Para depósito RapiPago</option>
+                </select>
+                <small class="caja-destino-ayuda" id="retiroDestinoAyuda" hidden>
+                    El efectivo guardado no alcanza para el depósito y se completa con la caja de hoy:
+                    el cierre de este turno descuenta este monto. El motivo es opcional.
+                </small>
+            </div>
             <div class="caja-retiros-form">
                 <div class="caja-field">
                     <label class="caja-label" for="retiroOperador">Usuario / operador</label>
@@ -358,6 +378,12 @@
                     PagoFácil, RapiPago o Western Union, cargala en <a href="{% url 'cobranzas:gestion_cobros' %}">Nuevo cobro</a>
                     con el medio de pago <strong>"A cuenta del operador"</strong>.</span>
             </label>
+            <p class="caja-gasto-aviso" id="retiroGastoAviso">
+                <i class="bi bi-receipt" aria-hidden="true"></i>
+                ¿Es un <strong>gasto del negocio</strong> (rollos, resmas, impuestos)? Cargalo en
+                <a href="{% url 'cobranzas:gastos_negocio' %}">Gastos del negocio</a> con
+                "Efectivo de la caja del turno": se descuenta de esta caja y de la ganancia del mes.
+            </p>
             {{ operadores|json_script:"cajaOperadores" }}
             <div class="caja-retiros-divider"><span>Movimientos del turno</span></div>
             <div id="listaRetiros" class="caja-retiros-lista"></div>
@@ -439,13 +465,14 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'cobranzas/js/caja.js' %}?v=20261230-2"></script>
+<script src="{% static 'cobranzas/js/caja.js' %}?v=20261230-7"></script>
 <script>
     window.cajaUrls = {
         estado:              "{% url 'cobranzas:caja_estado' %}",
         abrir:               "{% url 'cobranzas:caja_abrir' %}",
         cerrarTurno:         "{% url 'cobranzas:caja_cerrar_turno' %}",
         retiro:              "{% url 'cobranzas:caja_retiro' %}",
+        gastos_negocio:      "{% url 'cobranzas:gastos_negocio' %}",
         cierrePrevisualizar: "{% url 'cobranzas:cierre_previsualizar' %}",
         cierreEjecutar:      "{% url 'cobranzas:cierre_ejecutar' %}",
         historialCierres:    "{% url 'cobranzas:historial_cierres' %}",

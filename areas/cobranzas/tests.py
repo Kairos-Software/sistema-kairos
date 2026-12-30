@@ -1725,3 +1725,181 @@ class QuitarBoletasTests(TestCase):
         js = Path(finders.find('cobranzas/js/gestion_cobros.js')).read_text(encoding='utf-8')
         self.assertIn('function quitarBoleta', js)
         self.assertIn('Deshacer', js)
+
+
+class GastosNegocioTests(TestCase):
+    """Gastos para que funcione el negocio (rollos, resmas, impuestos): se
+    cargan, modifican y eliminan, y en el balance del mes se restan de la
+    ganancia por adicionales. Pagados con la caja, la caja del turno los descuenta."""
+
+    def setUp(self):
+        from .models import GastoNegocio, RetiroCaja
+        self.GastoNegocio, self.RetiroCaja = GastoNegocio, RetiroCaja
+        self.admin = Usuario.objects.create_superuser('gn_admin', 'gn@test.local', 'x')
+        self.client.force_login(self.admin)
+        self.hoy = timezone.localdate()
+        self.mes = self.hoy.strftime('%Y-%m')
+
+    def _guardar(self, **datos):
+        base = {'fecha': str(self.hoy), 'categoria': 'insumos', 'descripcion': '10 rollos térmicos',
+                'monto': '15000', 'medio_pago': 'efectivo'}
+        base.update(datos)
+        return _post(self.client, 'cobranzas:gastos_negocio_guardar', base)
+
+    def _cobro_con_adicional(self, adicional):
+        srv = Servicio.objects.get_or_create(codigo='GN1', defaults={
+            'descripcion': 'Luz', 'monto': D('0'), 'familia': 'LU'})[0]
+        r = _post(self.client, 'cobranzas:cobro_confirmar', {
+            'items': [{'servicio_id': srv.pk, 'monto_servicio': '10000', 'monto_adicional': adicional,
+                       'canal': 'pagofacil'}],
+            'pagos': [{'metodo': 'efectivo', 'monto': str(D('10000') + D(adicional))}]})
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_balance_del_mes_resta_los_gastos_de_los_adicionales(self):
+        from .views_gastos import balance_mes
+        Turno.objects.create(monto_inicial=D('0'), cajero=self.admin)
+        self._cobro_con_adicional('500')
+        self._cobro_con_adicional('700')
+        self.assertEqual(self._guardar(monto='300').status_code, 200)
+        self.assertEqual(self._guardar(categoria='impuestos', descripcion='Tasa municipal', monto='200',
+                                       medio_pago='transferencia').status_code, 200)
+        b = balance_mes(self.hoy.year, self.hoy.month)
+        self.assertEqual(b['ganancia'], D('1200'))
+        self.assertEqual(b['gastos'], D('500'))
+        self.assertEqual(b['neto'], D('700'))
+        self.assertEqual([c['clave'] for c in b['por_categoria']], ['insumos', 'impuestos'])
+        # Un mes sin movimientos
+        b = balance_mes(2001, 1)
+        self.assertEqual((b['ganancia'], b['gastos'], b['neto']), (D('0'), D('0'), D('0')))
+        # La página muestra el balance y la lista
+        r = self.client.get(reverse('cobranzas:gastos_negocio'), {'mes': self.mes})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Tasa municipal')
+        self.assertEqual(r.context['balance']['neto'], D('700'))
+        r = self.client.get(reverse('cobranzas:gastos_negocio'), {'mes': self.mes, 'categoria': 'impuestos'})
+        self.assertEqual([g.descripcion for g in r.context['gastos']], ['Tasa municipal'])
+        # Ganancias también los descuenta del saldo disponible
+        from .views_ganancias import _totales
+        t = _totales()
+        self.assertEqual(t['gastos_negocio'], D('500'))
+        self.assertEqual(t['saldo'], t['ganado'] - t['gastado'] - D('500'))
+
+    def test_pagado_con_la_caja_descuenta_del_turno_y_se_corrige_solo_desde_gastos(self):
+        turno = Turno.objects.create(monto_inicial=D('20000'), cajero=self.admin)
+        r = self._guardar(medio_pago='caja', monto='3000', fecha='2001-01-01')
+        self.assertEqual(r.status_code, 200, r.content)
+        gasto = self.GastoNegocio.objects.get(pk=r.json()['id'])
+        self.assertEqual(gasto.fecha, self.hoy)          # sale del cajón de hoy
+        self.assertEqual(gasto.retiro.turno, turno)
+        self.assertEqual(turno.efectivo_esperado(), D('17000'))
+        # Desde Caja no se puede editar ni anular ese retiro
+        url = reverse('cobranzas:caja_retiro')
+        r = self.client.put(url, json.dumps({'id': gasto.retiro_id, 'tipo': 'retiro', 'motivo': 'x', 'monto': '1'}),
+                            content_type='application/json')
+        self.assertEqual(r.status_code, 400)
+        r = self.client.delete(url, json.dumps({'id': gasto.retiro_id}), content_type='application/json')
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(turno.efectivo_esperado(), D('17000'))
+        # Se corrige el monto desde Gastos: el retiro acompaña
+        self.assertEqual(self._guardar(id=gasto.pk, medio_pago='caja', monto='2500').status_code, 200)
+        self.assertEqual(turno.efectivo_esperado(), D('17500'))
+        # Si en realidad se pagó por transferencia, el retiro se anula
+        self.assertEqual(self._guardar(id=gasto.pk, medio_pago='transferencia', monto='2500').status_code, 200)
+        self.assertEqual(turno.efectivo_esperado(), D('20000'))
+        gasto.refresh_from_db()
+        self.assertIsNone(gasto.retiro)
+        # Vuelve a la caja y se elimina: también se anula su retiro
+        self.assertEqual(self._guardar(id=gasto.pk, medio_pago='caja', monto='1000').status_code, 200)
+        self.assertEqual(turno.efectivo_esperado(), D('19000'))
+        r = _post(self.client, 'cobranzas:gastos_negocio_eliminar', {'id': gasto.pk})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(self.GastoNegocio.objects.exists())
+        self.assertEqual(turno.efectivo_esperado(), D('20000'))
+
+    def test_controles(self):
+        # Con la caja pero sin turno abierto
+        self.assertEqual(self._guardar(medio_pago='caja').status_code, 400)
+        self.assertEqual(self._guardar(descripcion='').status_code, 400)
+        self.assertEqual(self._guardar(categoria='nada').status_code, 400)
+        self.assertEqual(self._guardar(monto='0').status_code, 400)
+        from datetime import timedelta
+        self.assertEqual(self._guardar(fecha=str(self.hoy + timedelta(days=1))).status_code, 400)
+        self.assertFalse(self.GastoNegocio.objects.exists())
+        # Solo administradores eliminan
+        gid = self._guardar().json()['id']
+        cajero = Usuario.objects.create_user('gn_cajero', 'gc@test.local', 'x')
+        self.client.force_login(cajero)
+        self.assertEqual(_post(self.client, 'cobranzas:gastos_negocio_eliminar', {'id': gid}).status_code, 403)
+        self.assertTrue(self.GastoNegocio.objects.filter(pk=gid).exists())
+
+    def test_turno_consolidado_no_deja_cambiar_el_monto(self):
+        from datetime import date
+        turno = Turno.objects.create(monto_inicial=D('5000'), cajero=self.admin)
+        gid = self._guardar(medio_pago='caja', monto='1000').json()['id']
+        cierre = CierreDiario.objects.create(fecha_desde=self.hoy, fecha_hasta=self.hoy, realizado_por=self.admin)
+        Turno.objects.filter(pk=turno.pk).update(estado=Turno.ESTADO_CERRADO, cierre_diario=cierre)
+        self.assertEqual(self._guardar(id=gid, medio_pago='caja', monto='900').status_code, 400)
+        self.assertEqual(_post(self.client, 'cobranzas:gastos_negocio_eliminar', {'id': gid}).status_code, 400)
+        # La descripción sí se puede corregir
+        self.assertEqual(self._guardar(id=gid, medio_pago='caja', monto='1000', descripcion='Resma A4').status_code, 200)
+
+
+class RetiroParaDepositoTests(TestCase):
+    """Retiro anticipado de la caja del día para completar un depósito de
+    PagoFácil o RapiPago: el cierre del turno lo descuenta y queda separado."""
+
+    def setUp(self):
+        from .models import RetiroCaja
+        self.RetiroCaja = RetiroCaja
+        self.admin = Usuario.objects.create_superuser('rd_admin', 'rd@test.local', 'x')
+        self.client.force_login(self.admin)
+        self.turno = Turno.objects.create(monto_inicial=D('50000'), cajero=self.admin)
+
+    def _post(self, **datos):
+        return _post(self.client, 'cobranzas:caja_retiro', datos)
+
+    def test_retiro_para_deposito_descuenta_de_la_caja_y_se_separa_por_entidad(self):
+        r = self._post(tipo='retiro', motivo='', monto='30000', destino='deposito_pagofacil', descontar_sueldo=True)
+        self.assertEqual(r.status_code, 200, r.content)
+        d = r.json()
+        self.assertEqual(d['motivo'], 'Retiro para depósito PagoFácil')
+        self.assertFalse(d['descontar_sueldo'])
+        self.assertEqual(d['total_retiros_dep_pf'], 30000)
+        self.assertEqual(d['total_retiros_dep_rp'], 0)
+        self.assertEqual(d['efectivo_esperado'], 20000)
+        r = self._post(tipo='retiro', motivo='Completar RP', monto='5000', destino='deposito_rapipago')
+        self.assertEqual(r.json()['total_retiros_dep_rp'], 5000)
+        self.assertEqual(self.turno.efectivo_esperado(), D('15000'))
+        # El resumen del turno lo trae para la pantalla de Caja
+        from .views_caja import _resumen_turno
+        res = _resumen_turno(self.turno)
+        self.assertEqual((res['total_retiros_dep_pf'], res['total_retiros_dep_rp']), (30000, 5000))
+        self.assertEqual({m['destino'] for m in res['retiros']}, {'deposito_pagofacil', 'deposito_rapipago'})
+        # Editar: pasa a ser un retiro común
+        rid = d['retiro_id']
+        r = self.client.put(reverse('cobranzas:caja_retiro'), json.dumps(
+            {'id': rid, 'tipo': 'retiro', 'motivo': 'Adelanto', 'monto': '30000', 'destino': ''}),
+            content_type='application/json')
+        self.assertEqual(r.json()['total_retiros_dep_pf'], 0)
+
+    def test_controles(self):
+        self.assertEqual(self._post(tipo='retiro', motivo='x', monto='10', destino='otra').status_code, 400)
+        # Un retiro común sigue necesitando motivo
+        self.assertEqual(self._post(tipo='retiro', motivo='', monto='10').status_code, 400)
+        # Un ingreso nunca es "para depósito"
+        r = self._post(tipo='ingreso', motivo='Cambio', monto='10', destino='deposito_pagofacil')
+        self.assertEqual(r.json()['destino'], '')
+
+    def test_depositos_muestra_lo_sacado_de_la_caja_hasta_el_proximo_deposito(self):
+        from .models import DepositoBancario
+        self._post(tipo='retiro', monto='12000', destino='deposito_pagofacil')
+        self._post(tipo='retiro', monto='4000', destino='deposito_rapipago')
+        r = self.client.get(reverse('cobranzas:depositos'), {'entidad': 'pagofacil'})
+        self.assertEqual(r.context['retiros_dep_total'], D('12000'))
+        self.assertContains(r, 'Sacado de la caja del día para este depósito')
+        DepositoBancario.objects.create(entidad='pagofacil', fecha=timezone.localdate(), monto=D('12000'),
+                                        realizado_por=self.admin)
+        r = self.client.get(reverse('cobranzas:depositos'), {'entidad': 'pagofacil'})
+        self.assertEqual(r.context['retiros_dep'], [])
+        r = self.client.get(reverse('cobranzas:depositos'), {'entidad': 'rapipago'})
+        self.assertEqual(r.context['retiros_dep_total'], D('4000'))

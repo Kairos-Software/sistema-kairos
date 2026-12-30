@@ -1,5 +1,5 @@
 {% extends 'cobranzas/base_cobranzas.html' %}
-{% load static %}
+{% load static cobranzas_tags %}
 
 {% block title %}Depósitos Bancarios — Cobranzas{% endblock %}
 
@@ -125,6 +125,24 @@
             </span>
         </div>
     </div>
+
+    {% if retiros_dep %}
+    <div class="dep-retiros-caja" role="note">
+        <div class="dep-retiros-caja-titulo">
+            <i class="bi bi-cash-stack" aria-hidden="true"></i>
+            Sacado de la caja del día para este depósito:
+            <strong>{{ retiros_dep_total|pesos }}</strong>
+            <span>({{ retiros_dep|length }} retiro{{ retiros_dep|pluralize }})</span>
+        </div>
+        <p>Ya se descontó del cierre de esos turnos. Va incluido en el <strong>efectivo físico</strong> que depositás.</p>
+        <ul>
+            {% for r in retiros_dep %}
+            <li>{{ r.fecha|date:"d/m H:i" }} · Turno #{{ r.turno.numero }} · {{ r.operador_nombre }} ·
+                <strong>{{ r.monto|pesos }}</strong></li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
 
     {# ── Selector de días de recaudación a cubrir ── #}
     <div class="caja-field" style="margin-top:.3rem;">
@@ -576,6 +594,14 @@
 .dep-dif-contra { color: #dc2626; color: light-dark(#dc2626, #ea7b7b); font-weight: 700; }
 
 /* ── Mensajes clave (Recaudado pendiente / Neto a depositar / Última diferencia / Período) ── */
+.dep-retiros-caja { margin: .2rem 0 .9rem; padding: .65rem .85rem; border-radius: 10px; font-size: .82rem;
+    border: 1px solid light-dark(#bae6fd, rgba(14,165,233,.35)); background: light-dark(#f0f9ff, rgba(14,165,233,.08)); }
+.dep-retiros-caja-titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; font-weight: 700; }
+.dep-retiros-caja-titulo strong { white-space: nowrap; }
+.dep-retiros-caja p { margin: .3rem 0; color: light-dark(#555, var(--osc-txt-3)); }
+.dep-retiros-caja ul { margin: .2rem 0 0; padding-left: 1.1rem; }
+.dep-retiros-caja li { margin: .1rem 0; }
+.dep-retiros-caja li strong { white-space: nowrap; }
 .dep-mensajes-clave {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr 1fr;

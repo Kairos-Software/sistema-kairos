@@ -1,0 +1,109 @@
+.gn-pagina {
+    --gn-linea: light-dark(#e2e5ec, var(--osc-borde));
+    --gn-suave: light-dark(#f7f8fb, var(--osc-sup));
+    --gn-secundario: light-dark(#596174, var(--osc-txt-2));
+    --gn-acento: light-dark(#4745ac, #b8b6ff);
+    font-size: .86rem;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+.gn-pagina [hidden] { display: none !important; }
+.gn-pagina .caja-card { min-width: 0; scroll-margin-top: 5rem; }
+.gn-barra, .gn-grupo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .55rem;
+    min-width: 0;
+}
+.gn-barra { justify-content: space-between; margin-bottom: 1rem; }
+.gn-barra h2 { margin: 0; }
+.gn-pagina h3 { margin: 1.2rem 0 .65rem; font-size: .92rem; }
+.gn-pagina small {
+    display: block;
+    margin-top: .25rem;
+    color: var(--gn-secundario);
+    font-weight: 400;
+    font-size: .76rem;
+}
+.gn-resumen, .gn-campos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: .85rem;
+}
+/* El balance va en tira horizontal: en el celular, de a 2 por renglón. */
+.gn-resumen { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .6rem; }
+.gn-dato {
+    container-type: inline-size;
+    padding: .95rem;
+    background: var(--gn-suave);
+    border: 1px solid var(--gn-linea);
+    border-radius: 12px;
+    font-size: .82rem;
+    font-weight: 600;
+}
+.gn-dato strong {
+    display: block;
+    margin: .45rem 0;
+    font-size: min(1.35rem, 10.5cqi);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden; text-overflow: clip;
+}
+.gn-dato a { color: var(--gn-acento); }
+.gn-saldo, .gn-aviso, .gn-pill, .gn-btn[aria-current] {
+    background: light-dark(#efefff, #302e50);
+    color: var(--gn-acento);
+}
+.gn-pagina .gn-verde { color: light-dark(#13763d, #79eca3); }
+.gn-pagina .gn-rojo { color: light-dark(#bb2635, #ff919b); }
+.gn-campos { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 1rem 0; }
+.gn-doble { grid-column: span 2; }
+.gn-ancho { grid-column: 1 / -1; }
+.gn-campos label { display: grid; gap: .35rem; font-weight: 600; min-width: 0; }
+.gn-pagina :is(input, select, textarea), .gn-btn {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    padding: .6rem .75rem;
+    border: 1px solid var(--gn-linea);
+    border-radius: 8px;
+    background: light-dark(white, var(--osc-sup));
+    color: inherit;
+    font: inherit;
+    font-weight: 400;
+}
+.gn-campos :is(input, select, textarea) { width: 100%; }
+.gn-pagina textarea { resize: vertical; }
+.gn-pagina :disabled { opacity: .65; cursor: not-allowed; }
+.gn-btn { cursor: pointer; font-weight: 600; text-decoration: none; }
+.gn-btn:hover, .gn-btn[aria-current] { border-color: var(--gn-acento); }
+.gn-principal { background: #504cc0; color: white; border-color: transparent; }
+.gn-aviso { border-radius: 8px; padding: .75rem; margin-bottom: .8rem; }
+.gn-pagina [role="alert"]:not(:empty) { margin-bottom: .7rem; }
+.gn-tabla { overflow-x: auto; }
+.gn-tabla table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.gn-tabla :is(th, td) {
+    text-align: left;
+    padding: .8rem .6rem;
+    border-bottom: 1px solid var(--gn-linea);
+    min-width: 8rem;
+}
+.gn-tabla th { background: var(--gn-suave); color: var(--gn-secundario); }
+.gn-tabla :first-child:is(th, td) { min-width: 6rem; white-space: nowrap; }
+.gn-tabla :nth-child(3):is(th, td) { min-width: 11rem; }
+.gn-tabla .gn-monto { text-align: right; white-space: nowrap; font-weight: 700; }
+.gn-pill { display: inline-block; padding: .3rem .6rem; border-radius: 12px; font-size: .76rem; }
+.gn-confirmar { min-width: 10rem; }
+.gn-tabla .gn-btn { padding: .4rem .55rem; }
+@media (max-width: 1050px) {
+    .gn-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+    .gn-pagina .caja-card { padding: 1rem; }
+    .gn-dato { padding: .65rem .7rem; font-size: .76rem; }
+    .gn-dato strong { margin: .3rem 0; }
+    .gn-campos { grid-template-columns: minmax(0, 1fr); }
+    .gn-doble { grid-column: auto; }
+    .gn-grupo { max-width: 100%; }
+}

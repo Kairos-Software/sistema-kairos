@@ -48,6 +48,10 @@
             <span class="gan-stat-textos">
                 <span class="gan-stat-label">Total gastado</span>
                 <span class="gan-stat-valor" id="ganGastado">${{ totales.gastado|floatformat:2 }}</span>
+                <span class="gan-stat-desglose">
+                    <span><a href="{% url 'cobranzas:gastos_negocio' %}">Gastos del negocio</a>
+                        <strong>${{ totales.gastos_negocio|floatformat:2 }}</strong> (aparte)</span>
+                </span>
             </span>
         </div>
         <div class="gan-stat-card gan-stat-saldo">
@@ -67,7 +71,9 @@
     <p class="gan-hint">
         El total ganado suma el adicional cobrado en todos los cobros cerrados (histórico completo, no
         se reinicia), separado en lo que es adicional propio y lo que vino de redondear el total cobrado.
-        Cada gasto registrado abajo se descuenta del saldo disponible.
+        Cada gasto registrado abajo se descuenta del saldo disponible, y también los
+        <a href="{% url 'cobranzas:gastos_negocio' %}">gastos del negocio</a> (rollos, resmas, impuestos...),
+        que tienen su propio apartado con el balance de cada mes.
     </p>
 </div>
 

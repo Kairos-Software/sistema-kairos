@@ -1,0 +1,167 @@
+{% extends 'cobranzas/base_cobranzas.html' %}
+{% load static cobranzas_tags %}
+
+{% block title %}Gastos del negocio — Cobranzas{% endblock %}
+{% block extra_css %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'cobranzas/css/caja.css' %}?v=20261230-4">
+<link rel="stylesheet" href="{% static 'cobranzas/css/gastos_negocio.css' %}?v=20261230-3">
+{% endblock %}
+
+{% block cobranzas_content %}
+<div class="page-header">
+    <div>
+        <h1>Gastos del <span>negocio</span></h1>
+        <p class="page-subtitle">Rollos térmicos, resmas, impuestos municipales... se restan de la ganancia del mes</p>
+    </div>
+</div>
+
+<div class="gn-pagina" data-eliminar="{% url 'cobranzas:gastos_negocio_eliminar' %}">
+    {% csrf_token %}
+    <section class="caja-card">
+        <div class="gn-barra">
+            <h2 class="caja-card-titulo">Balance del mes</h2>
+            <nav class="gn-grupo" aria-label="Mes del balance">
+                <a class="gn-btn" href="?mes={{ mes_anterior }}" aria-label="Mes anterior">‹</a>
+                <strong>{{ balance.titulo }}</strong>
+                {% if mes_siguiente %}<a class="gn-btn" href="?mes={{ mes_siguiente }}" aria-label="Mes siguiente">›</a>{% endif %}
+                <input type="month" id="gn-mes" aria-label="Elegí el mes" value="{{ balance.mes_iso }}" max="{{ hoy|date:'Y-m' }}">
+            </nav>
+        </div>
+        <div class="gn-resumen">
+            <div class="gn-dato">
+                Ganancia por adicionales
+                <strong>{{ balance.ganancia|pesos }}</strong>
+                <small>Adicionales {{ balance.adicionales|pesos }} · Redondeos {{ balance.redondeos|pesos }}</small>
+            </div>
+            <div class="gn-dato">
+                Gastos del negocio
+                <strong class="gn-rojo">−&nbsp;{{ balance.gastos|pesos }}</strong>
+                <small>{{ balance.cant_gastos }} gasto{{ balance.cant_gastos|pluralize }}</small>
+            </div>
+            <div class="gn-dato">
+                Resultado del mes
+                <strong class="{% if balance.neto >= 0 %}gn-verde{% else %}gn-rojo{% endif %}">{{ balance.neto|pesos }}</strong>
+            </div>
+            <div class="gn-dato">
+                Retiros de ganancias (personas)
+                <strong>−&nbsp;{{ balance.retiros_ganancias|pesos }}</strong>
+                <a href="{% url 'cobranzas:ganancias' %}">Ver ganancias</a>
+            </div>
+            <div class="gn-dato gn-saldo">
+                Queda del mes
+                <strong class="{% if balance.disponible >= 0 %}gn-verde{% else %}gn-rojo{% endif %}">{{ balance.disponible|pesos }}</strong>
+            </div>
+        </div>
+        <h3>Gastos por categoría</h3>
+        <div class="gn-grupo">
+            {% for c in balance.por_categoria %}
+            <a class="gn-btn" href="?mes={{ balance.mes_iso }}&amp;categoria={{ c.clave|urlencode }}"{% if categoria == c.clave %} aria-current="true"{% endif %}>
+                {{ c.nombre }} · {{ c.total|pesos }} · {{ c.pct|floatformat:1 }}%
+            </a>
+            {% empty %}Todavía no hay gastos cargados en este mes.{% endfor %}
+        </div>
+    </section>
+
+    {% if puede_registrar %}
+    <form class="caja-card" id="gn-form" method="post" action="{% url 'cobranzas:gastos_negocio_guardar' %}">
+        <h2 class="caja-card-titulo">Cargar gasto</h2>
+        <input type="hidden" name="id" value="">
+        <div class="gn-campos">
+            <label>Fecha<input name="fecha" type="date" required max="{{ hoy|date:'Y-m-d' }}" value="{{ hoy|date:'Y-m-d' }}"></label>
+            <label>Categoría
+                <select name="categoria" required>
+                    <option value="">Elegí una categoría</option>
+                    {% for clave, nombre in categorias %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}
+                </select>
+            </label>
+            <label class="gn-doble">Descripción<input name="descripcion" required maxlength="200" placeholder="Ej: 10 rollos térmicos 57mm"></label>
+            <label>Monto ($)<input name="monto" type="number" step="0.01" min="0.01" required></label>
+            <label>Medio de pago
+                <select name="medio_pago" required>
+                    <option value="">Elegí cómo pagaste</option>
+                    {% for clave, nombre in medios %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}
+                </select>
+            </label>
+            <label>Proveedor (opcional)<input name="proveedor" maxlength="150"></label>
+            <label>N° comprobante (opcional)<input name="comprobante" maxlength="100"></label>
+            <label class="gn-ancho">Observaciones (opcional)<textarea name="observaciones" rows="2"></textarea></label>
+        </div>
+        <p hidden id="gn-caja" class="gn-aviso{% if not turno_abierto %} gn-rojo{% endif %}">
+            {% if turno_abierto %}Se registra un retiro en la caja del turno #{{ turno_abierto.numero }} y el cierre de ese turno lo descuenta. La fecha queda la de hoy.
+            {% else %}No hay un turno abierto: abrí la caja o elegí otro medio de pago.{% endif %}
+        </p>
+        <p hidden class="gn-aviso" id="gn-retiro">Se conserva la fecha y se actualiza el retiro del turno original.</p>
+        <div role="alert" class="gn-rojo"></div>
+        <div class="gn-grupo">
+            <button class="gn-btn gn-principal" type="submit">Guardar gasto</button>
+            <button class="gn-btn" type="button" id="gn-cancelar" hidden>Cancelar edición</button>
+        </div>
+    </form>
+    {% endif %}
+
+    <section class="caja-card">
+        <div class="gn-barra">
+            <h2 class="caja-card-titulo">{{ pagina.paginator.count }} gasto{{ pagina.paginator.count|pluralize }} · total {{ total_filtrado|pesos }}</h2>
+            <div class="gn-grupo">
+                <select id="gn-filtro" aria-label="Filtrá por categoría">
+                    <option value="">Todas las categorías</option>
+                    {% for clave, nombre in categorias %}<option value="{{ clave }}"{% if clave == categoria %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                </select>
+                {% if categoria %}<a class="gn-btn" href="?mes={{ balance.mes_iso }}">Quitar filtro</a>{% endif %}
+            </div>
+        </div>
+        <div class="gn-tabla">
+            <table>
+                <thead><tr>
+                    <th>Fecha</th><th>Categoría</th><th>Descripción</th><th>Pagado con</th>
+                    <th class="gn-monto">Monto</th><th>Cargado por</th>
+                    {% if puede_registrar or puede_eliminar %}<th>Acciones</th>{% endif %}
+                </tr></thead>
+                <tbody>
+                {% for g in gastos %}
+                    <tr data-id="{{ g.pk|stringformat:'d' }}">
+                        <td>{{ g.fecha|date:'d/m/Y' }}</td>
+                        <td><span class="gn-pill">{{ g.get_categoria_display }}</span></td>
+                        <td title="{{ g.observaciones }}">{{ g.descripcion }}
+                            {% if g.proveedor %}<small>{{ g.proveedor }}</small>{% endif %}
+                            {% if g.comprobante %}<small>Comprobante N° {{ g.comprobante }}</small>{% endif %}
+                        </td>
+                        <td>{{ g.get_medio_pago_display }}{% if g.retiro %} · Turno #{{ g.retiro.turno.numero }}{% endif %}</td>
+                        <td class="gn-monto">{{ g.monto|pesos }}</td>
+                        <td>{{ g.registrado_por|default:"—" }}{% if g.modificado_por %}<small>modificado por {{ g.modificado_por }}</small>{% endif %}</td>
+                        {% if puede_registrar or puede_eliminar %}
+                        <td>
+                            <div class="gn-grupo gn-acciones">
+                                {% if puede_registrar %}
+                                    {{ g.datos|json_script }}
+                                    <button class="gn-btn" data-accion="editar">Editar</button>
+                                {% endif %}
+                                {% if puede_eliminar %}<button class="gn-btn gn-rojo" data-accion="preguntar">Eliminar</button>{% endif %}
+                            </div>
+                            {% if puede_eliminar %}
+                            <div hidden class="gn-grupo gn-confirmar">
+                                <span>¿Eliminar este gasto?{% if g.medio_pago == 'caja' %} También se anula su retiro de caja.{% endif %}</span>
+                                <button class="gn-btn gn-rojo" data-accion="eliminar">Sí, eliminar</button>
+                                <button class="gn-btn" data-accion="no">No</button>
+                                <div role="alert" class="gn-rojo"></div>
+                            </div>
+                            {% endif %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="{% if puede_registrar or puede_eliminar %}7{% else %}6{% endif %}">No hay gastos en {% if categoria %}esta categoría{% else %}este mes{% endif %}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'core/_paginacion.html' with pagina=pagina etiqueta='gastos' %}
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script src="{% static 'cobranzas/js/gastos_negocio.js' %}?v=20261230-1" defer></script>
+{% endblock %}

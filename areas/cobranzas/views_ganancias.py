@@ -62,15 +62,18 @@ def _totales() -> dict:
     redondeo_recaudaciones = (
         RecaudacionDiaria.objects.aggregate(t=Sum('redondeo'))['t'] or Decimal('0')
     )
+    from .views_gastos import total_gastos_negocio
     ganado  = _ganado_total() + redondeo_recaudaciones
     gastado = _gastado_total()
-    saldo   = ganado - gastado
+    gastos_negocio = total_gastos_negocio()
+    saldo   = ganado - gastado - gastos_negocio
     # Parte de 'ganado' que vino de redondear el total cobrado. La de los
     # cobros ya está incluida en monto_adicional: es solo informativa.
     redondeos = _sumar_adicionales('monto_redondeo', 'total_redondeos') + redondeo_recaudaciones
     return {
         'ganado':      ganado,
         'gastado':     gastado,
+        'gastos_negocio': gastos_negocio,
         'saldo':       saldo,
         'redondeos':   redondeos,
         'adicionales': ganado - redondeos,   # adicional propio, sin redondeos

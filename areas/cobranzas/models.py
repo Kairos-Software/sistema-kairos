@@ -301,6 +301,13 @@ class Turno(models.Model):
             activo=True, tipo=RetiroCaja.TIPO_RETIRO
         ).aggregate(t=Sum('monto'))['t'] or 0
 
+    def total_retiros_deposito(self, destino):
+        """Parte de total_retiros() que se sacó para un depósito (PF o RP)."""
+        from django.db.models import Sum
+        return self.retiros.filter(
+            activo=True, tipo=RetiroCaja.TIPO_RETIRO, destino=destino
+        ).aggregate(t=Sum('monto'))['t'] or 0
+
     def total_ingresos(self):
         from django.db.models import Sum
         return self.retiros.filter(
@@ -385,6 +392,19 @@ class RetiroCaja(models.Model):
         (TIPO_RETIRO,  'Retiro'),
         (TIPO_INGRESO, 'Ingreso'),
     ]
+    # Retiro anticipado para completar un depósito: el efectivo guardado no
+    # alcanza y se saca de la caja del día. El turno lo descuenta al cerrar
+    # (como cualquier retiro) y queda separado por entidad.
+    DESTINO_COMUN      = ''
+    DESTINO_DEP_PF     = 'deposito_pagofacil'
+    DESTINO_DEP_RP     = 'deposito_rapipago'
+    DESTINOS = [
+        (DESTINO_COMUN,  'Retiro común'),
+        (DESTINO_DEP_PF, 'Para depósito PagoFácil'),
+        (DESTINO_DEP_RP, 'Para depósito RapiPago'),
+    ]
+    DESTINO_ENTIDAD = {DESTINO_DEP_PF: 'pagofacil', DESTINO_DEP_RP: 'rapipago'}
+    DESTINO_ENTIDAD_NOMBRE = {DESTINO_DEP_PF: 'PagoFácil', DESTINO_DEP_RP: 'RapiPago'}
 
     turno       = models.ForeignKey(Turno, on_delete=models.CASCADE, related_name='retiros')
     tipo        = models.CharField(max_length=10, choices=TIPOS, default=TIPO_RETIRO)
@@ -401,6 +421,8 @@ class RetiroCaja(models.Model):
                                     verbose_name='Usuario / operador')
     # El operador se llevó esa plata (adelanto): se le descuenta del sueldo.
     descontar_sueldo = models.BooleanField(default=False, verbose_name='Se descuenta del sueldo')
+    destino     = models.CharField(max_length=20, choices=DESTINOS, default=DESTINO_COMUN, blank=True,
+                                   verbose_name='Para qué es el retiro')
     activo      = models.BooleanField(default=True,
                                       help_text="False = anulado, no cuenta en el balance")
 
@@ -416,6 +438,10 @@ class RetiroCaja(models.Model):
     def operador_nombre(self):
         u = self.operador_efectivo
         return (u.get_full_name() or u.username) if u else ''
+
+    @property
+    def es_para_deposito(self):
+        return self.destino in self.DESTINO_ENTIDAD
 
     def __str__(self):
         return f"{self.get_tipo_display()} ${self.monto} — {self.motivo[:40]} (Turno #{self.turno.numero})"
@@ -1003,6 +1029,67 @@ class GastoGanancia(models.Model):
 
     def __str__(self):
         return f"Gasto ${self.monto} — {self.persona} — {self.fecha:%d/%m/%Y}"
+
+
+# ─────────────────────────────────────────────────────────────
+# GASTOS DEL NEGOCIO
+#
+# Lo que se gasta para que el negocio funcione (rollos térmicos, resmas,
+# impuestos municipales, luz, internet...). En el balance del mes se
+# restan de la ganancia por adicionales. Si se pagó con el efectivo de la
+# caja del turno abierto, el gasto crea su propio retiro de caja (campo
+# 'retiro') para que el cierre del turno cuadre; ese retiro solo se
+# modifica o elimina desde el gasto.
+# ─────────────────────────────────────────────────────────────
+
+class GastoNegocio(models.Model):
+    CATEGORIAS = [
+        ('insumos',       'Insumos (rollos térmicos, resmas, tinta)'),
+        ('libreria',      'Librería y oficina'),
+        ('impuestos',     'Impuestos y tasas (municipales, ARCA, IIBB)'),
+        ('servicios',     'Servicios (luz, agua, internet, teléfono)'),
+        ('alquiler',      'Alquiler y expensas'),
+        ('mantenimiento', 'Mantenimiento y reparaciones'),
+        ('limpieza',      'Limpieza'),
+        ('comisiones',    'Comisiones y gastos bancarios'),
+        ('otros',         'Otros'),
+    ]
+    MEDIO_CAJA          = 'caja'
+    MEDIO_EFECTIVO      = 'efectivo'
+    MEDIO_TRANSFERENCIA = 'transferencia'
+    MEDIO_TARJETA       = 'tarjeta'
+    MEDIOS = [
+        (MEDIO_CAJA,          'Efectivo de la caja del turno'),
+        (MEDIO_EFECTIVO,      'Efectivo de otro lado (ganancias guardadas, del dueño)'),
+        (MEDIO_TRANSFERENCIA, 'Transferencia / débito automático'),
+        (MEDIO_TARJETA,       'Tarjeta'),
+    ]
+
+    fecha          = models.DateField(default=timezone.localdate, help_text="Fecha del gasto")
+    categoria      = models.CharField(max_length=20, choices=CATEGORIAS, default='otros')
+    descripcion    = models.CharField(max_length=200, help_text="Qué se compró o pagó")
+    monto          = models.DecimalField(max_digits=12, decimal_places=2)
+    medio_pago     = models.CharField(max_length=20, choices=MEDIOS, default=MEDIO_EFECTIVO)
+    proveedor      = models.CharField(max_length=150, blank=True)
+    comprobante    = models.CharField(max_length=100, blank=True, help_text="N° de factura o ticket")
+    observaciones  = models.TextField(blank=True)
+    retiro         = models.OneToOneField(RetiroCaja, on_delete=models.SET_NULL, null=True, blank=True,
+                                          related_name='gasto_negocio',
+                                          help_text="Retiro de caja creado al pagarlo con la caja del turno")
+    registrado_por = models.ForeignKey('core.Usuario', on_delete=models.SET_NULL, null=True,
+                                       related_name='gastos_negocio_registrados')
+    fecha_registro = models.DateTimeField(auto_now_add=True)
+    modificado_por = models.ForeignKey('core.Usuario', on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name='gastos_negocio_modificados')
+    fecha_modificacion = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-fecha', '-fecha_registro']
+        verbose_name        = 'Gasto del negocio'
+        verbose_name_plural = 'Gastos del negocio'
+
+    def __str__(self):
+        return f"{self.get_categoria_display()} ${self.monto} — {self.descripcion[:40]} ({self.fecha:%d/%m/%Y})"
 
 
 # ─────────────────────────────────────────────────────────────

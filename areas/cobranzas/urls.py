@@ -6,6 +6,7 @@ from . import views_caja_grande
 from . import views_depositos
 from . import views_servicios_io
 from . import views_ganancias
+from . import views_gastos
 from .views_recaudaciones import (
     RecaudacionesView,
     RegistrarRecaudacionAjax,
@@ -92,6 +93,11 @@ urlpatterns = [
     path('ganancias/registrar/', views_ganancias.RegistrarGastoAjax.as_view(), name='ganancias_registrar'),
     path('ganancias/listar/',    views_ganancias.ListarGastosAjax.as_view(),  name='ganancias_listar'),
     path('ganancias/eliminar/',  views_ganancias.EliminarGastoAjax.as_view(), name='ganancias_eliminar'),
+
+    # ── Gastos del negocio y balance del mes ────────────────
+    path('gastos/',          views_gastos.GastosNegocioView.as_view(),       name='gastos_negocio'),
+    path('gastos/guardar/',  views_gastos.GuardarGastoNegocioAjax.as_view(), name='gastos_negocio_guardar'),
+    path('gastos/eliminar/', views_gastos.EliminarGastoNegocioAjax.as_view(), name='gastos_negocio_eliminar'),
 
     # Dentro de urlpatterns
     path('historial/turnos/exportar/', views_caja.export_turnos_csv, name='exportar_turnos_csv'),
