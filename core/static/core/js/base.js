@@ -26,51 +26,73 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Modo tarjeta: en pantallas de 720 px o menos, o cuando la tabla no entra
-    // en su contenedor (tablet, columnas largas). Así nunca queda una columna
-    // —en especial la de acciones— cortada fuera de la pantalla.
-    const ANCHO_TARJETAS = 720;
+    // Vista de las tablas: depende SOLO del ancho de la pantalla, nunca de
+    // mediciones. En celulares (720 px o menos) pasan a tarjetas; en cualquier
+    // pantalla más ancha se ven siempre como tabla horizontal y, si no entran,
+    // se desplazan de costado dentro de su caja. Antes se medía si la tabla
+    // "entraba" y se volvía a medir al cargar las fuentes, al seleccionar filas
+    // o al cambiar el ancho de un panel: la vista cambiaba sola un segundo
+    // después de entrar y eso confundía.
+    const CELULAR = window.matchMedia('(max-width: 720px)');
+
+    function asegurarDesplazamiento(table) {
+        const padre = table.parentElement;
+        if (!padre || padre.classList.contains('tabla-desplazable')) return;
+        const ox = getComputedStyle(padre).overflowX;
+        if (ox === 'auto' || ox === 'scroll') return;          // ya tiene su propio scroll
+        const caja = document.createElement('div');
+        caja.className = 'tabla-desplazable';
+        padre.insertBefore(caja, table);
+        caja.appendChild(table);
+    }
+
+    // Aviso "deslizá para ver más columnas": solo aparece o desaparece un
+    // renglón arriba de la tabla; la vista de la tabla no cambia nunca.
+    function avisoDeslizar(table) {
+        const caja = table.parentElement;
+        if (!caja) return;
+        let aviso = caja.previousElementSibling;
+        if (!aviso || !aviso.classList.contains('tabla-aviso-deslizar')) {
+            aviso = document.createElement('p');
+            aviso.className = 'tabla-aviso-deslizar';
+            aviso.hidden = true;
+            aviso.textContent = 'Deslizá la tabla hacia los costados para ver todas las columnas →';
+            caja.parentElement.insertBefore(aviso, caja);
+        }
+        const hayMas = !CELULAR.matches && table.offsetParent !== null && caja.scrollWidth > caja.clientWidth + 4;
+        aviso.hidden = !hayMas;
+        if (hayMas && !caja.hasAttribute('tabindex')) {
+            caja.setAttribute('tabindex', '0');          // con el teclado: flechas para desplazar
+            caja.setAttribute('aria-label', 'Tabla desplazable');
+        }
+    }
+
     function ajustarModoTarjetas() {
         document.querySelectorAll('table.responsive-card-table').forEach(table => {
-            if (window.innerWidth <= ANCHO_TARJETAS) { table.classList.add('modo-tarjetas'); return; }
-            const caja = table.parentElement;
-            if (!caja || !table.offsetParent) return;        // oculta (pestaña o modal cerrados)
-            table.classList.remove('modo-tarjetas');
-            if (table.scrollWidth > caja.clientWidth + 4) table.classList.add('modo-tarjetas');
+            table.classList.toggle('modo-tarjetas', CELULAR.matches);
+            asegurarDesplazamiento(table);
+            avisoDeslizar(table);
         });
     }
 
     prepararTablasResponsive();
     ajustarModoTarjetas();
 
-    let tarjetasPendiente = null;
     function programarAjuste() {
-        cancelAnimationFrame(tarjetasPendiente);
-        tarjetasPendiente = requestAnimationFrame(ajustarModoTarjetas);
+        ajustarModoTarjetas();
     }
-    window.addEventListener('resize', programarAjuste);
-    window.addEventListener('load', ajustarModoTarjetas);
-    // Las fuentes web llegan después: el texto se ensancha y una tabla que
-    // "entraba" puede dejar de entrar. Se vuelve a medir al terminar de cargar.
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustarModoTarjetas);
-    // Si cambia el ancho de la caja de una tabla (menú lateral, panel que se
-    // abre, rotación) también. Se ignoran cambios chicos (la barra de scroll
-    // vertical aparece/desaparece) para no entrar en un ida y vuelta.
-    if ('ResizeObserver' in window) {
-        const anchos = new WeakMap();
-        const observadorCajas = new ResizeObserver(entradas => {
-            if (entradas.some(e => Math.abs((anchos.get(e.target) || 0) - e.contentRect.width) > 24)) {
-                entradas.forEach(e => anchos.set(e.target, e.contentRect.width));
-                programarAjuste();
-            }
-        });
-        document.querySelectorAll('table.responsive-card-table').forEach(t => {
-            if (t.parentElement) {
-                anchos.set(t.parentElement, t.parentElement.clientWidth);
-                observadorCajas.observe(t.parentElement);
-            }
-        });
-    }
+    if (CELULAR.addEventListener) CELULAR.addEventListener('change', ajustarModoTarjetas);
+    else if (CELULAR.addListener) CELULAR.addListener(ajustarModoTarjetas);
+    // El aviso se recalcula al cambiar el tamaño de la ventana o al terminar de cargar.
+    let avisoPendiente = null;
+    const recalcularAvisos = () => {
+        cancelAnimationFrame(avisoPendiente);
+        avisoPendiente = requestAnimationFrame(() =>
+            document.querySelectorAll('table.responsive-card-table').forEach(avisoDeslizar));
+    };
+    window.addEventListener('resize', recalcularAvisos);
+    window.addEventListener('load', recalcularAvisos);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(recalcularAvisos);
     // Tablas que recién se ven: pestañas, modales, paneles colapsables.
     ['shown.bs.tab', 'shown.bs.modal', 'shown.bs.collapse'].forEach(ev => document.addEventListener(ev, programarAjuste));
     window.kairosAjustarTablas = programarAjuste;

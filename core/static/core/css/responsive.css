@@ -967,3 +967,22 @@ textarea {
 .plan-card__precio strong { white-space: nowrap; }
 .plan-card__vel { margin-bottom: .45rem; }
 .plan-card__vel strong { line-height: 1 !important; }
+
+/* Caja de desplazamiento horizontal que base.js pone alrededor de las tablas
+   que no tienen una propia: en escritorio la tabla nunca pasa a tarjetas ni
+   se corta; si no entra, se desplaza de costado. */
+.tabla-desplazable {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.tabla-desplazable > table { margin-bottom: 0; }
+.tabla-aviso-deslizar {
+    margin: 0 0 .4rem;
+    font-size: .8rem;
+    font-weight: 600;
+    color: #6b7280; color: light-dark(#6b7280, var(--osc-txt-3));
+}
+.tabla-desplazable:focus-visible,
+.tabla-scroll:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
