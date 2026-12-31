@@ -93,6 +93,101 @@ document.addEventListener('DOMContentLoaded', function () {
     window.addEventListener('resize', recalcularAvisos);
     window.addEventListener('load', recalcularAvisos);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(recalcularAvisos);
+    // ── Barra de desplazamiento horizontal flotante ──────────────────
+    // Cuando una tabla tiene más columnas de las que entran, su barra de
+    // desplazamiento queda abajo de todo (después de todas las filas) y no se
+    // ve. Mientras la tabla está en pantalla y su barra queda fuera de la
+    // vista, se muestra una barra fija al pie de la ventana, del mismo ancho
+    // que la tabla, que la mueve de costado (con flechas ◀ ▶ para el mouse).
+    const flotante = document.createElement('div');
+    flotante.className = 'barra-desliza';
+    flotante.hidden = true;
+    flotante.setAttribute('aria-hidden', 'true');
+    flotante.innerHTML = '<button type="button" class="barra-desliza__btn" data-paso="-1" tabindex="-1">◀</button>' +
+        '<div class="barra-desliza__pista"><div class="barra-desliza__largo"></div></div>' +
+        '<button type="button" class="barra-desliza__btn" data-paso="1" tabindex="-1">▶</button>';
+    document.body.appendChild(flotante);
+    const pista = flotante.querySelector('.barra-desliza__pista');
+    const largo = flotante.querySelector('.barra-desliza__largo');
+    let cajaActiva = null;
+    let moviendo = false;
+
+    function cajaDeTabla(table) {
+        for (let el = table.parentElement; el && el !== document.body; el = el.parentElement) {
+            const ox = getComputedStyle(el).overflowX;
+            if (ox === 'auto' || ox === 'scroll') return el;
+        }
+        return null;
+    }
+
+    function elegirCaja() {
+        const alto = window.innerHeight;
+        let elegida = null;
+        if (!CELULAR.matches) {
+            document.querySelectorAll('table').forEach(table => {
+                if (elegida || !table.offsetParent) return;
+                const caja = cajaDeTabla(table);
+                if (!caja || caja.scrollWidth <= caja.clientWidth + 8) return;
+                if (caja.closest('.modal')) return;                 // los modales tienen su propio scroll
+                const r = caja.getBoundingClientRect();
+                // En pantalla, con su barra (el borde de abajo) fuera de la vista.
+                if (r.top < alto - 80 && r.bottom > alto && r.bottom > 0) elegida = caja;
+            });
+        }
+        if (elegida !== cajaActiva) {
+            if (cajaActiva) cajaActiva.removeEventListener('scroll', copiarDesdeCaja);
+            cajaActiva = elegida;
+            if (cajaActiva) cajaActiva.addEventListener('scroll', copiarDesdeCaja, { passive: true });
+        }
+        if (!cajaActiva) { flotante.hidden = true; return; }
+        const r = cajaActiva.getBoundingClientRect();
+        flotante.style.left = Math.max(r.left, 0) + 'px';
+        flotante.style.width = Math.min(r.width, window.innerWidth - Math.max(r.left, 0)) + 'px';
+        flotante.hidden = false;
+        largo.style.width = (cajaActiva.scrollWidth * (pista.clientWidth / cajaActiva.clientWidth)) + 'px';
+        copiarDesdeCaja();
+    }
+    function copiarDesdeCaja() {
+        if (!cajaActiva || moviendo) return;
+        const max = cajaActiva.scrollWidth - cajaActiva.clientWidth;
+        const maxPista = pista.scrollWidth - pista.clientWidth;
+        moviendo = true;
+        pista.scrollLeft = max > 0 ? cajaActiva.scrollLeft / max * maxPista : 0;
+        requestAnimationFrame(() => { moviendo = false; });
+    }
+    pista.addEventListener('scroll', () => {
+        if (!cajaActiva || moviendo) return;
+        const max = cajaActiva.scrollWidth - cajaActiva.clientWidth;
+        const maxPista = pista.scrollWidth - pista.clientWidth;
+        moviendo = true;
+        cajaActiva.scrollLeft = maxPista > 0 ? pista.scrollLeft / maxPista * max : 0;
+        requestAnimationFrame(() => { moviendo = false; });
+    }, { passive: true });
+    flotante.addEventListener('click', e => {
+        const btn = e.target.closest('[data-paso]');
+        if (!btn || !cajaActiva) return;
+        cajaActiva.scrollBy({ left: Number(btn.dataset.paso) * cajaActiva.clientWidth * 0.6, behavior: 'smooth' });
+    });
+    let flotantePendiente = null;
+    const programarFlotante = () => {
+        cancelAnimationFrame(flotantePendiente);
+        flotantePendiente = requestAnimationFrame(elegirCaja);
+    };
+    window.addEventListener('scroll', programarFlotante, { passive: true });
+    window.addEventListener('resize', programarFlotante);
+    window.addEventListener('load', programarFlotante);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(programarFlotante);
+    document.addEventListener('click', () => setTimeout(programarFlotante, 60));   // filas de detalle que se abren
+    window.kairosBarraDesliza = programarFlotante;
+    // Si una tabla cambia de tamaño (estilos o fuentes que terminan de cargar,
+    // filas que se agregan) la barra se vuelve a calcular. Solo la barra: la
+    // vista de la tabla no cambia.
+    if ('ResizeObserver' in window) {
+        const observadorBarra = new ResizeObserver(programarFlotante);
+        document.querySelectorAll('table').forEach(t => observadorBarra.observe(t));
+    }
+    programarFlotante();
+
     // Tablas que recién se ven: pestañas, modales, paneles colapsables.
     ['shown.bs.tab', 'shown.bs.modal', 'shown.bs.collapse'].forEach(ev => document.addEventListener(ev, programarAjuste));
     window.kairosAjustarTablas = programarAjuste;

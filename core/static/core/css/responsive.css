@@ -986,3 +986,98 @@ textarea {
 }
 .tabla-desplazable:focus-visible,
 .tabla-scroll:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+/* Barra de desplazamiento horizontal flotante (base.js): al pie de la
+   ventana, del ancho de la tabla, cuando la barra propia de la tabla no se ve. */
+.barra-desliza {
+    position: fixed;
+    bottom: 0;
+    z-index: 1035;
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .3rem .45rem calc(.3rem + env(safe-area-inset-bottom, 0px));
+    background: rgba(255, 255, 255, .96); background: light-dark(rgba(255, 255, 255, .96), rgba(14, 16, 21, .94));
+    border: 1px solid rgba(0, 0, 0, .12); border-color: light-dark(rgba(0, 0, 0, .12), var(--osc-borde-2));
+    border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+    box-shadow: 0 -6px 18px -10px rgba(0, 0, 0, .5);
+    backdrop-filter: blur(6px);
+}
+.barra-desliza[hidden] { display: none !important; }
+.barra-desliza__pista {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 14px;
+    overflow-x: scroll;
+    overflow-y: hidden;
+    scrollbar-width: auto;
+    scrollbar-color: var(--acento) transparent;
+}
+.barra-desliza__pista::-webkit-scrollbar { height: 12px; }
+.barra-desliza__pista::-webkit-scrollbar-thumb { background: var(--acento); border-radius: 6px; }
+.barra-desliza__pista::-webkit-scrollbar-track { background: rgba(127, 127, 127, .18); border-radius: 6px; }
+.barra-desliza__largo { height: 1px; }
+.barra-desliza__btn {
+    flex: none;
+    width: 28px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--acento-borde, rgba(127, 127, 127, .4));
+    border-radius: 6px;
+    background: transparent;
+    color: var(--acento);
+    font-size: .75rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.barra-desliza__btn:hover { background: rgba(var(--acento-rgb), .12); }
+
+/* Tablas con muchas columnas (vista tabla, desde 721 px): el encabezado puede
+   ir en dos renglones (nunca parte una palabra) y los márgenes son más
+   ajustados, así entran más columnas sin achicar los datos. Montos y fechas
+   siguen sin partirse. */
+@media (min-width: 721px) {
+    /* Sin ancho mínimo fijo: la tabla ocupa lo que necesita su contenido. */
+    table.responsive-card-table:not(.modo-tarjetas) { min-width: 0 !important; }
+    table.responsive-card-table:not(.modo-tarjetas) > thead > tr > th {
+        white-space: normal !important;
+        overflow-wrap: normal;
+        word-break: keep-all;
+        line-height: 1.25;
+        vertical-align: bottom;
+        letter-spacing: .03em;
+        padding: .55rem .5rem !important;
+    }
+    table.responsive-card-table:not(.modo-tarjetas) > tbody > tr > td {
+        padding-left: .5rem !important;
+        padding-right: .5rem !important;
+    }
+    table.responsive-card-table:not(.modo-tarjetas) > thead > tr > th:first-child,
+    table.responsive-card-table:not(.modo-tarjetas) > tbody > tr > td:first-child { padding-left: .8rem !important; }
+    table.responsive-card-table:not(.modo-tarjetas) > thead > tr > th:last-child,
+    table.responsive-card-table:not(.modo-tarjetas) > tbody > tr > td:last-child { padding-right: .8rem !important; }
+}
+
+/* Celdas que agrupan varios importes (medios de pago, movimientos…):
+   un renglón por concepto, con el nombre a la izquierda y el importe a la
+   derecha. Solo se muestran los que tienen importe. */
+.celda-lista { margin: 0; display: grid; gap: .1rem; min-width: 8.5rem; }
+.celda-lista > div { display: flex; justify-content: space-between; gap: .6rem; line-height: 1.35; }
+.celda-lista dt { margin: 0; font-weight: 500; font-size: .78em; color: #64748b; color: light-dark(#64748b, var(--osc-txt-3)); }
+.celda-lista dd { margin: 0; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.celda-lista__vacia { font-size: .78em; color: #94a3b8; color: light-dark(#94a3b8, var(--osc-txt-4)); }
+.celda-nota { display: block; font-size: .78em; font-weight: 500; opacity: .85; white-space: nowrap; }
+.celda-nota--texto { white-space: normal; max-width: 16rem; }
+td.celda-texto { white-space: normal !important; min-width: 7rem; max-width: 14rem; }
+td.dep-tickets-cell { white-space: normal !important; }
+/* Historial de cobros: la lista de boletas usa el espacio sin estirar la tabla. */
+@media (min-width: 721px) {
+    #tablaHistorial td.hist-boletas-cell { min-width: 11rem; max-width: 15rem; white-space: normal; }
+    #tablaHistorial .hist-metodos { max-width: 12rem; display: flex; flex-wrap: wrap; gap: .2rem; }
+    #tablaHistorial .hist-metodo-pill { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+}
+td.dep-tickets-cell .btn-ver-ticket { display: flex; width: max-content; margin: .1rem 0; }
+.tabla-base td.celda-fechas small, .tabla-base td .celda-nota { display: block; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.responsive-card-table.modo-tarjetas td.num { text-align: left; }

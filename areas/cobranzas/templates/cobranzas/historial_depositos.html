@@ -90,17 +90,12 @@
                 <th style="width:44px;">Detalle</th>
                 <th>#</th>
                 <th>Entidad</th>
-                <th>Fecha depósito</th>
-                <th>Período cubierto</th>
-                <th>Recaudado pendiente</th>
-                <th>Saldo anterior</th>
-                <th>Neto a depositar</th>
-                <th>Monto</th>
+                <th>Depósito</th>
+                <th>Cálculo</th>
+                <th class="num">Monto</th>
                 <th>Diferencia</th>
-                <th>Comprobante</th>
-                <th>Observaciones</th>
-                <th>Registrado por</th>
-                <th>Registrado el</th>
+                <th>Comprobante y notas</th>
+                <th>Registrado</th>
                 <th>Ticket</th>
                 {% if user.is_staff or user.is_superuser %}<th style="width:44px;"></th>{% endif %}
             </tr>
@@ -128,21 +123,22 @@
                         {{ d.get_entidad_display }}
                     </span>
                 </td>
-                <td>{{ d.fecha|date:"d/m/Y" }}</td>
-                <td>
-                    {% if d.periodo_desde_momento %}{{ d.periodo_desde_momento|date:"d/m/Y" }} al {{ d.periodo_hasta_momento|date:"d/m/Y" }}
-                    {% else %}—{% endif %}
+                <td class="celda-fechas">{{ d.fecha|date:"d/m/Y" }}
+                    {% if d.periodo_desde_momento %}<small>Cubre {{ d.periodo_desde_momento|date:"d/m" }} al {{ d.periodo_hasta_momento|date:"d/m/Y" }}</small>{% endif %}
                 </td>
-                <td>{% if d.recaudado_pendiente_momento is not None %}${{ d.recaudado_pendiente_momento|floatformat:2 }}{% else %}—{% endif %}</td>
                 <td>
-                    {% if d.saldo_anterior_momento is None %}—
-                    {% elif d.saldo_anterior_momento > 0 %}<span class="dep-dif-favor">${{ d.saldo_anterior_momento|floatformat:2 }} (A FAVOR)</span>
-                    {% elif d.saldo_anterior_momento < 0 %}<span class="dep-dif-contra">${{ d.saldo_anterior_momento|floatformat:2 }} (EN CONTRA)</span>
-                    {% else %}<span class="dep-dif-sindif">$0,00</span>
+                    {% if d.recaudado_pendiente_momento is None and d.saldo_anterior_momento is None and d.neto_a_depositar_momento is None %}—{% else %}
+                    <dl class="celda-lista">
+                        {% if d.recaudado_pendiente_momento is not None %}<div><dt>Recaudado pendiente</dt><dd>${{ d.recaudado_pendiente_momento|floatformat:2 }}</dd></div>{% endif %}
+                        {% if d.saldo_anterior_momento is not None %}<div><dt>Saldo anterior</dt><dd>
+                            {% if d.saldo_anterior_momento > 0 %}<span class="dep-dif-favor">${{ d.saldo_anterior_momento|floatformat:2 }} a favor</span>
+                            {% elif d.saldo_anterior_momento < 0 %}<span class="dep-dif-contra">${{ d.saldo_anterior_momento|floatformat:2 }} en contra</span>
+                            {% else %}<span class="dep-dif-sindif">$0,00</span>{% endif %}</dd></div>{% endif %}
+                        {% if d.neto_a_depositar_momento is not None %}<div><dt>Neto a depositar</dt><dd>${{ d.neto_a_depositar_momento|floatformat:2 }}</dd></div>{% endif %}
+                    </dl>
                     {% endif %}
                 </td>
-                <td>{% if d.neto_a_depositar_momento is not None %}${{ d.neto_a_depositar_momento|floatformat:2 }}{% else %}—{% endif %}</td>
-                <td><strong>${{ d.monto|floatformat:2 }}</strong></td>
+                <td class="num"><strong>${{ d.monto|floatformat:2 }}</strong></td>
                 <td>
                     {% if d.diferencia is None %}—
                     {% elif d.diferencia > 0 %}<span class="dep-dif-favor">+${{ d.diferencia|floatformat:2 }} (A FAVOR)</span>
@@ -151,10 +147,9 @@
                     {% endif %}
                     {% if d.diferencia_calculada is not None %}<small class="dep-dif-corregido">Corregido. El sistema calculaba ${{ d.diferencia_calculada|floatformat:2 }}</small>{% endif %}
                 </td>
-                <td>{{ d.numero_comprobante|default:"—" }}</td>
-                <td>{{ d.observaciones|default:"—" }}</td>
-                <td>{{ d.realizado_por }}</td>
-                <td>{{ d.fecha_registro|date:"d/m/Y H:i" }}</td>
+                <td class="celda-texto">{{ d.numero_comprobante|default:"—" }}
+                    {% if d.observaciones %}<small class="celda-nota celda-nota--texto" title="{{ d.observaciones }}">{{ d.observaciones|truncatechars:60 }}</small>{% endif %}</td>
+                <td class="celda-fechas">{{ d.realizado_por }}<small>{{ d.fecha_registro|date:"d/m/Y H:i" }}</small></td>
                 <td class="dep-tickets-cell">
                     {% if d.entidad == ENTIDAD_RP %}
                     {% if d.monto_efectivo_fisico %}
@@ -200,7 +195,7 @@
                 {% endif %}
             </tr>
             <tr class="hist-detalle-fila" id="hist-detalle-{{ d.pk }}" style="display:none;">
-                <td colspan="{% if user.is_staff or user.is_superuser %}17{% else %}15{% endif %}">
+                <td colspan="{% if user.is_staff or user.is_superuser %}12{% else %}10{% endif %}">
                     <div class="hist-detalle-titulo">Detalle del depósito #{{ d.pk }}</div>
                     <div class="hist-detalle-grid">
                         <div class="hist-detalle-box">

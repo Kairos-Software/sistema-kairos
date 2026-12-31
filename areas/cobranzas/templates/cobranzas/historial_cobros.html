@@ -269,9 +269,7 @@
                 <th>Fecha y hora</th>
                 <th>Usuario</th>
                 <th>Boletas</th>
-                <th>Total facturas</th>
-                <th>Total adicionales</th>
-                <th>Total cobrado</th>
+                <th class="num">Importes</th>
                 <th>Métodos de pago</th>
                 <th></th>
             </tr>
@@ -313,14 +311,14 @@
                         {% endfor %}
                     </ul>
                 </td>
-                <td><strong>${{ cobro.total_boletas|floatformat:2 }}</strong></td>
-                <td>
-                    <span class="hist-adicional">${{ cobro.total_adicionales_propios|floatformat:2 }}</span>
+                <td class="num hist-importes">
+                    <strong class="hist-total">${{ cobro.total_general|floatformat:2 }}</strong>
+                    <small class="celda-nota">Facturas <span class="hist-facturas">${{ cobro.total_boletas|floatformat:2 }}</span></small>
+                    <small class="celda-nota">Adicionales <span class="hist-adicional">${{ cobro.total_adicionales_propios|floatformat:2 }}</span></small>
                     {% with red=cobro.total_redondeo %}
-                    <small class="hist-redondeo-mini"{% if not red %} style="display:none;"{% endif %}>+${{ red|floatformat:2 }} redondeo</small>
+                    <small class="hist-redondeo-mini celda-nota"{% if not red %} style="display:none;"{% endif %}>+${{ red|floatformat:2 }} redondeo</small>
                     {% endwith %}
                 </td>
-                <td><strong class="hist-total">${{ cobro.total_general|floatformat:2 }}</strong></td>
                 <td>
                     <div class="hist-metodos">
                         {% for pago in cobro.pagos.all %}
@@ -1260,6 +1258,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     // Buscamos por strong dentro de la celda de total cobrado
                     fila.querySelectorAll('.hist-total').forEach(el => {
                         el.textContent = fmt(data.total_general);
+                    });
+                    fila.querySelectorAll('.hist-facturas').forEach(el => {
+                        el.textContent = fmt(data.total_boletas);
                     });
                     // Celda adicional (propio) + redondeo aparte
                     fila.querySelectorAll('.hist-adicional').forEach(el => {

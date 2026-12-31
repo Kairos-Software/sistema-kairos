@@ -249,15 +249,11 @@
                 <tr>
                     <th>#</th>
                     <th>Fecha</th>
-                    <th>Período cubierto</th>
-                    <th>Recaudado pendiente</th>
-                    <th>Saldo anterior</th>
-                    <th>Neto a depositar</th>
-                    <th>Monto</th>
+                    <th>Cálculo</th>
+                    <th class="num">Monto</th>
                     <th>Composición</th>
                     <th>Diferencia</th>
-                    <th>Comprobante</th>
-                    <th>Observaciones</th>
+                    <th>Comprobante y notas</th>
                     <th>Registrado por</th>
                     <th>Ticket</th>
                 </tr>
@@ -266,21 +262,22 @@
                 {% for d in ultimos %}
                 <tr>
                     <td><strong>#{{ d.pk }}</strong></td>
-                    <td>{{ d.fecha|date:"d/m/Y" }}</td>
-                    <td>
-                        {% if d.periodo_desde_momento %}{{ d.periodo_desde_momento|date:"d/m/Y" }} al {{ d.periodo_hasta_momento|date:"d/m/Y" }}
-                        {% else %}—{% endif %}
+                    <td class="celda-fechas">{{ d.fecha|date:"d/m/Y" }}
+                        {% if d.periodo_desde_momento %}<small>Cubre {{ d.periodo_desde_momento|date:"d/m" }} al {{ d.periodo_hasta_momento|date:"d/m/Y" }}</small>{% endif %}
                     </td>
-                    <td>{% if d.recaudado_pendiente_momento is not None %}${{ d.recaudado_pendiente_momento|floatformat:2 }}{% else %}—{% endif %}</td>
                     <td>
-                        {% if d.saldo_anterior_momento is None %}—
-                        {% elif d.saldo_anterior_momento > 0 %}<span class="dep-dif-favor">${{ d.saldo_anterior_momento|floatformat:2 }} (A FAVOR)</span>
-                        {% elif d.saldo_anterior_momento < 0 %}<span class="dep-dif-contra">${{ d.saldo_anterior_momento|floatformat:2 }} (EN CONTRA)</span>
-                        {% else %}<span class="dep-dif-sindif">$0,00</span>
+                        {% if d.recaudado_pendiente_momento is None and d.saldo_anterior_momento is None and d.neto_a_depositar_momento is None %}—{% else %}
+                        <dl class="celda-lista">
+                            {% if d.recaudado_pendiente_momento is not None %}<div><dt>Recaudado pendiente</dt><dd>${{ d.recaudado_pendiente_momento|floatformat:2 }}</dd></div>{% endif %}
+                            {% if d.saldo_anterior_momento is not None %}<div><dt>Saldo anterior</dt><dd>
+                                {% if d.saldo_anterior_momento > 0 %}<span class="dep-dif-favor">${{ d.saldo_anterior_momento|floatformat:2 }} a favor</span>
+                                {% elif d.saldo_anterior_momento < 0 %}<span class="dep-dif-contra">${{ d.saldo_anterior_momento|floatformat:2 }} en contra</span>
+                                {% else %}<span class="dep-dif-sindif">$0,00</span>{% endif %}</dd></div>{% endif %}
+                            {% if d.neto_a_depositar_momento is not None %}<div><dt>Neto a depositar</dt><dd>${{ d.neto_a_depositar_momento|floatformat:2 }}</dd></div>{% endif %}
+                        </dl>
                         {% endif %}
                     </td>
-                    <td>{% if d.neto_a_depositar_momento is not None %}${{ d.neto_a_depositar_momento|floatformat:2 }}{% else %}—{% endif %}</td>
-                    <td><strong>${{ d.monto|floatformat:2 }}</strong></td>
+                    <td class="num"><strong>${{ d.monto|floatformat:2 }}</strong></td>
                     <td class="dep-composicion">
                         {% if d.monto_efectivo_fisico %}<span class="badge-tipo-deposito badge-tipo-efectivo">Efectivo ${{ d.monto_efectivo_fisico|floatformat:2 }}</span>{% endif %}
                         {% if d.monto_ya_en_banco %}<span class="badge-tipo-deposito badge-tipo-banco">Banco ${{ d.monto_ya_en_banco|floatformat:2 }}</span>{% endif %}
@@ -295,8 +292,8 @@
                         {% endif %}
                         {% if d.diferencia_calculada is not None %}<small class="dep-dif-corregido">Corregido. El sistema calculaba ${{ d.diferencia_calculada|floatformat:2 }}</small>{% endif %}
                     </td>
-                    <td>{{ d.numero_comprobante|default:"—" }}</td>
-                    <td>{{ d.observaciones|default:"—" }}</td>
+                    <td class="celda-texto">{{ d.numero_comprobante|default:"—" }}
+                        {% if d.observaciones %}<small class="celda-nota celda-nota--texto" title="{{ d.observaciones }}">{{ d.observaciones|truncatechars:60 }}</small>{% endif %}</td>
                     <td>{{ d.realizado_por }}</td>
                     <td class="dep-tickets-cell">
                         {% if d.entidad == ENTIDAD_RP %}
@@ -333,7 +330,7 @@
                 </tr>
                 {% empty %}
                 <tr id="trVacio">
-                    <td colspan="13" class="dep-vacio">
+                    <td colspan="9" class="dep-vacio">
                         No hay depósitos registrados para esta entidad.
                     </td>
                 </tr>
@@ -1186,31 +1183,32 @@
             if (data.monto_ya_en_banco > 0)     composicionHtml += `<span class="badge-tipo-deposito badge-tipo-banco">Banco ${fmt(data.monto_ya_en_banco)}</span>`;
             if (!(data.monto > 0))              composicionHtml += `<span class="badge-tipo-deposito badge-tipo-plataforma">Solo corrección de saldo</span>`;
 
-            let saldoAntHtml = '—';
+            let saldoAntHtml = '';
             if (data.saldo_anterior_momento !== null && data.saldo_anterior_momento !== undefined) {
                 if (data.saldo_anterior_momento > 0) {
-                    saldoAntHtml = `<span class="dep-dif-favor">${fmt(data.saldo_anterior_momento)} (A FAVOR)</span>`;
+                    saldoAntHtml = `<span class="dep-dif-favor">${fmt(data.saldo_anterior_momento)} a favor</span>`;
                 } else if (data.saldo_anterior_momento < 0) {
-                    saldoAntHtml = `<span class="dep-dif-contra">${fmt(data.saldo_anterior_momento)} (EN CONTRA)</span>`;
+                    saldoAntHtml = `<span class="dep-dif-contra">${fmt(data.saldo_anterior_momento)} en contra</span>`;
                 } else {
                     saldoAntHtml = `<span class="dep-dif-sindif">$0,00</span>`;
                 }
             }
+            const hay = v => v !== null && v !== undefined;
+            let calculoHtml = '';
+            if (hay(data.recaudado_pendiente_momento)) calculoHtml += `<div><dt>Recaudado pendiente</dt><dd>${fmt(data.recaudado_pendiente_momento)}</dd></div>`;
+            if (saldoAntHtml) calculoHtml += `<div><dt>Saldo anterior</dt><dd>${saldoAntHtml}</dd></div>`;
+            if (hay(data.neto_a_depositar_momento)) calculoHtml += `<div><dt>Neto a depositar</dt><dd>${fmt(data.neto_a_depositar_momento)}</dd></div>`;
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td><strong>#${data.deposito_id}</strong></td>
-                <td>${data.fecha}</td>
-                <td>${data.periodo_momento || '—'}</td>
-                <td>${data.recaudado_pendiente_momento !== null && data.recaudado_pendiente_momento !== undefined ? fmt(data.recaudado_pendiente_momento) : '—'}</td>
-                <td>${saldoAntHtml}</td>
-                <td>${data.neto_a_depositar_momento !== null && data.neto_a_depositar_momento !== undefined ? fmt(data.neto_a_depositar_momento) : '—'}</td>
-                <td><strong>${fmt(data.monto)}</strong></td>
+                <td class="celda-fechas">${esc(data.fecha)}${data.periodo_momento ? `<small>Cubre ${esc(data.periodo_momento)}</small>` : ''}</td>
+                <td>${calculoHtml ? `<dl class="celda-lista">${calculoHtml}</dl>` : '—'}</td>
+                <td class="num"><strong>${fmt(data.monto)}</strong></td>
                 <td class="dep-composicion">${composicionHtml || '—'}</td>
                 <td>${difHtml}</td>
-                <td>${data.numero_comprobante || '—'}</td>
-                <td>${data.observaciones || '—'}</td>
-                <td>${data.realizado_por}</td>
+                <td class="celda-texto">${esc(data.numero_comprobante || '—')}${data.observaciones ? `<small class="celda-nota celda-nota--texto">${esc(data.observaciones)}</small>` : ''}</td>
+                <td>${esc(data.realizado_por)}</td>
                 <td class="dep-tickets-cell">
                     ${entidadActual === '{{ ENTIDAD_PF }}' ? `
                         <button type="button" class="btn-ver-ticket" data-deposito-id="${data.deposito_id}" data-tipo="ticket_1" data-label-cargado="Ticket 1 cargado"><i class="bi bi-receipt" aria-hidden="true"></i> Ticket 1</button>

@@ -87,23 +87,14 @@
                 </th>
                 {% endif %}
                 <th>#</th>
-                <th>Fecha</th>
-                <th>Rango</th>
+                <th>Fecha y rango</th>
                 <th>Turnos</th>
-                <th>Efectivo</th>
-                <th>Transferencia</th>
-                <th>Débito</th>
-                <th>Crédito</th>
-                <th>QR</th>
-                <th title="Boletas personales de operarios, se descuentan del sueldo">A cuenta oper.</th>
-                <th>Retiros</th>
-                <th>Ingresos</th>
-                <th>Extracciones</th>
-                <th>Total general</th>
-                <th>Adicionales</th>
-                <th>Redondeos</th>
-                <th>Ef. Físico</th>
-                <th>Diferencia</th>
+                <th>Medios de pago</th>
+                <th>Movimientos de caja</th>
+                <th class="num">Total general</th>
+                <th class="num">Adicionales</th>
+                <th class="num">Ef. físico</th>
+                <th class="num">Diferencia</th>
                 <th>Realizado por</th>
                 {% if user.is_staff or user.is_superuser %}<th style="width:44px;"></th>{% endif %}
             </tr>
@@ -118,23 +109,33 @@
                 </td>
                 {% endif %}
                 <td><strong>#{{ c.pk }}</strong></td>
-                <td>{{ c.fecha|date:"d/m/Y H:i" }}</td>
-                <td>{{ c.fecha_desde|date:"d/m/Y" }} → {{ c.fecha_hasta|date:"d/m/Y" }}</td>
-                <td>{{ c.cant_turnos }}</td>
-                <td>${{ c.total_efectivo|floatformat:2 }}</td>
-                <td>${{ c.total_transferencia|floatformat:2 }}</td>
-                <td>${{ c.total_debito|floatformat:2 }}</td>
-                <td>${{ c.total_credito|floatformat:2 }}</td>
-                <td>${{ c.total_qr|floatformat:2 }}</td>
-                <td>${{ c.total_cuenta_operador|floatformat:2 }}</td>
-                <td>${{ c.total_retiros|floatformat:2 }}</td>
-                <td>${{ c.total_ingresos|floatformat:2 }}</td>
-                <td>${{ c.total_extracciones|floatformat:2 }}</td>
-                <td><strong>${{ c.total_general|floatformat:2 }}</strong></td>
-                <td class="texto-adicionales"><strong>${{ c.adicionales_propios|floatformat:2 }}</strong></td>
-                <td class="texto-adicionales">${{ c.total_redondeos|floatformat:2 }}</td>
-                <td>${{ c.efectivo_fisico|floatformat:2 }}</td>
+                <td class="celda-fechas">{{ c.fecha|date:"d/m/Y H:i" }}
+                    <small>{% if c.fecha_desde == c.fecha_hasta %}Día {{ c.fecha_desde|date:"d/m/Y" }}{% else %}{{ c.fecha_desde|date:"d/m" }} → {{ c.fecha_hasta|date:"d/m/Y" }}{% endif %}</small></td>
+                <td class="num">{{ c.cant_turnos }}</td>
                 <td>
+                    <dl class="celda-lista">
+                        {% if c.total_efectivo %}<div><dt>Efectivo</dt><dd>${{ c.total_efectivo|floatformat:2 }}</dd></div>{% endif %}
+                        {% if c.total_transferencia %}<div><dt>Transferencia</dt><dd>${{ c.total_transferencia|floatformat:2 }}</dd></div>{% endif %}
+                        {% if c.total_debito %}<div><dt>Débito</dt><dd>${{ c.total_debito|floatformat:2 }}</dd></div>{% endif %}
+                        {% if c.total_credito %}<div><dt>Crédito</dt><dd>${{ c.total_credito|floatformat:2 }}</dd></div>{% endif %}
+                        {% if c.total_qr %}<div><dt>QR</dt><dd>${{ c.total_qr|floatformat:2 }}</dd></div>{% endif %}
+                        {% if c.total_cuenta_operador %}<div title="Boletas personales de operarios, se descuentan del sueldo"><dt>A cuenta oper.</dt><dd>${{ c.total_cuenta_operador|floatformat:2 }}</dd></div>{% endif %}
+                        {% if not c.total_efectivo and not c.total_transferencia and not c.total_debito and not c.total_credito and not c.total_qr and not c.total_cuenta_operador %}<div class="celda-lista__vacia">Sin cobros</div>{% endif %}
+                    </dl>
+                </td>
+                <td>
+                    <dl class="celda-lista">
+                        {% if c.total_retiros %}<div><dt>Retiros</dt><dd class="texto-faltante">−${{ c.total_retiros|floatformat:2 }}</dd></div>{% endif %}
+                        {% if c.total_ingresos %}<div><dt>Ingresos</dt><dd class="texto-sobrante">+${{ c.total_ingresos|floatformat:2 }}</dd></div>{% endif %}
+                        {% if c.total_extracciones %}<div><dt>Extracciones</dt><dd>${{ c.total_extracciones|floatformat:2 }}</dd></div>{% endif %}
+                        {% if not c.total_retiros and not c.total_ingresos and not c.total_extracciones %}<div class="celda-lista__vacia">Sin movimientos</div>{% endif %}
+                    </dl>
+                </td>
+                <td class="num"><strong>${{ c.total_general|floatformat:2 }}</strong></td>
+                <td class="num texto-adicionales"><strong>${{ c.adicionales_propios|floatformat:2 }}</strong>
+                    {% if c.total_redondeos %}<small class="celda-nota">Redondeos ${{ c.total_redondeos|floatformat:2 }}</small>{% endif %}</td>
+                <td class="num">${{ c.efectivo_fisico|floatformat:2 }}</td>
+                <td class="num">
                     <span class="{% if c.diferencia_caja > 0 %}texto-sobrante{% elif c.diferencia_caja < 0 %}texto-faltante{% else %}texto-ok{% endif %}">
                         {% if c.diferencia_caja > 0 %}+{% endif %}${{ c.diferencia_caja|floatformat:2 }}
                     </span>

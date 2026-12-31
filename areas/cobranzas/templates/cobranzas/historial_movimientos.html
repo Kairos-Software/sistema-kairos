@@ -250,7 +250,7 @@
                     <span class="badge-mov badge-mov-{{ m.tipo }}">{{ m.get_tipo_display }}</span>
                 </td>
                 <td><strong>{{ m.operador_nombre|default:"—" }}</strong>{% if m.descontar_sueldo %} <span class="caja-mov-descuento" title="Se descuenta del sueldo">A descontar</span>{% endif %}</td>
-                <td>{{ m.motivo|default:"—" }}</td>
+                <td class="celda-texto">{{ m.motivo|default:"—" }}</td>
                 <td>
                     <strong class="{% if m.tipo == TIPO_INGRESO %}mov-monto-ingreso{% else %}mov-monto-retiro{% endif %}">
                         {% if m.tipo == TIPO_INGRESO %}+{% else %}−{% endif %}${{ m.monto|floatformat:2 }}
